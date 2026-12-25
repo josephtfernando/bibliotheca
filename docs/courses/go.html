@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Go — Bibliotheca</title>
+<meta name="description" content="The Go course: eight weeks from following tutorials to writing tested, concurrent Go servers from a blank file. Modules, hand-written projects and resources.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="courses/go">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="../dsa/index.html">DSA</a><a href="index.html" aria-current="page">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Courses</a> / Expert track / Go</p>
+
+	<header class="hero">
+		<p class="kicker">Course · Expert track</p>
+		<h1>Go</h1>
+		<p class="dek">From following tutorials to writing tested, concurrent Go servers from a blank file, with nothing open but the docs.</p>
+		<div class="meta"><span>Weeks 1–8</span><span>≈ 10 h a week + Sunday build</span><span>≈ 100 h in all</span><span>Main text: <em>Learning Go</em> 2e</span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>Why this, and what “good” looks like</h2>
+	<p>Go is the language of the infrastructure you want to work on. Kubernetes, Docker, etcd, Prometheus and Terraform are written in it, and so are a growing share of LLM gateways and agent runtimes. It is small enough to hold in your head, which is exactly why it is the right first language to learn properly: there is nowhere to hide a gap.</p>
+	<p>The main text is <strong><em>Learning Go</em>, 2nd edition, by Jon Bodner</strong>. Your copy is <code>go/Learning_Go.pdf</code> in your Bibliotheca folder, next to your early notes. Every module below points at its chapters. The Tour and Go by Example are for quick reps, not a replacement for the book.</p>
+	<p>At the end of week 8, each of these should be true. Test yourself against them honestly:</p>
+	<ol>
+		<li>From a blank file, with no AI, you can write a CLI that reads flags, files and stdin, and exits non-zero on error, in under 30 minutes.</li>
+		<li>Given a short program that appends to slices sharing a backing array, you can predict its output on paper and explain why.</li>
+		<li>You can define a small interface where it is used, satisfy it implicitly, and swap in a fake for a test.</li>
+		<li>You wrap errors with <code>%w</code> and check them with <code>errors.Is</code> and <code>errors.As</code>, and you can say when to use which.</li>
+		<li>You write table-driven tests, a benchmark and a fuzz test, and <code>go test -race ./...</code> passes.</li>
+		<li>You can write a bounded worker pool with cancellation through <code>context</code>, and prove it leaks no goroutines.</li>
+		<li>You can write an HTTP or TCP server with timeouts and graceful shutdown on Ctrl-C, from a blank file.</li>
+		<li>You can pick up an unfamiliar standard-library package from pkg.go.dev alone and use it correctly.</li>
+	</ol>
+
+	<figure>
+		<svg class="illus draw" viewBox="0 0 420 230" aria-labelledby="fig1">
+			<title id="fig1">Three goroutines send into one channel; main receives. An unbuffered send waits until the receiver takes the value.</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+				<circle cx="36" cy="50" r="20"/><circle cx="36" cy="110" r="20"/><circle cx="36" cy="170" r="20"/>
+				<path d="M56 54 C 90 62, 110 90, 138 104"/><path d="M56 110 L 138 110"/><path d="M56 166 C 90 158, 110 130, 138 116"/>
+				<path d="M130 100 L 140 106 L 132 114"/>
+				<rect x="142" y="90" width="132" height="40" rx="20" stroke="#0000ee"/>
+				<line x1="175" y1="94" x2="175" y2="126" stroke="#0000ee"/><line x1="208" y1="94" x2="208" y2="126" stroke="#0000ee"/><line x1="241" y1="94" x2="241" y2="126" stroke="#0000ee"/>
+				<path d="M278 110 L 356 110"/><path d="M348 104 L 358 110 L 348 116"/>
+				<circle cx="382" cy="110" r="22"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif">
+				<text x="36" y="54" text-anchor="middle">G1</text><text x="36" y="114" text-anchor="middle">G2</text><text x="36" y="174" text-anchor="middle">G3</text>
+				<text x="382" y="114" text-anchor="middle">main</text>
+				<text x="208" y="80" text-anchor="middle" fill="#0000ee">chan int</text>
+				<text x="84" y="44">ch &lt;- v</text><text x="290" y="100">v := &lt;-ch</text>
+				<text x="208" y="150" text-anchor="middle">the slots are the buffer</text>
+				<text x="208" y="166" text-anchor="middle">unbuffered: a send waits for a receive</text>
+				<text x="0" y="222">goroutines: functions running independently</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — The model the whole course builds toward. Goroutines do work; channels hand values between them, and the handoff is the synchronisation.</figcaption>
+	</figure>
+	<p>A <strong>goroutine</strong> is a function running independently of the one that started it, scheduled by the Go runtime onto a few OS threads. A <strong>channel</strong> is a typed pipe between goroutines. With no buffer, a send blocks until another goroutine receives, so the two meet at that moment: you get the value <em>and</em> the guarantee that both sides were there. Weeks 1–6 make you fluent in the plain language; weeks 7–8 are about when that handoff is the right tool and when a mutex is.</p>
+
+	<h2><span class="section-no">§ 2</span>The modules</h2>
+	<p>Fourteen modules, in order, about two a week. Each one: read, then do the by-hand exercise twice, once with the book open and again two days later from a blank file. Answer the self-check out loud before opening it.</p>
+
+	<h3>01 · Toolchain and first programs</h3>
+	<ul>
+		<li><strong>When.</strong> Week 1.</li>
+		<li><strong>Goal.</strong> Install Go, understand what a module is, and use <code>go run</code>, <code>build</code>, <code>vet</code> and <code>gofmt</code> without thinking.</li>
+		<li><strong>Read.</strong> <em>Learning Go</em> ch. 1, Setting Up Your Go Environment. Tour of Go: Welcome, and Packages, variables, and functions. Go by Example: Hello World to Constants.</li>
+		<li><strong>By hand.</strong> In an empty folder: <code>go mod init</code>, then write a <code>main.go</code> that prints its command-line arguments numbered, one per line. Run <code>go vet</code> and <code>gofmt -l .</code>, build a binary, run it.</li>
+	</ul>
+	<details class="recall"><summary><span>What does <code>go mod init</code> create, and why does every program need it?</span></summary><div class="a">A <code>go.mod</code> file naming the module path and the Go version. Your own packages are imported by paths that start with the module path, and every dependency you add is recorded there.</div></details>
+
+	<h3>02 · Types, declarations and constants</h3>
+	<ul>
+		<li><strong>When.</strong> Week 1.</li>
+		<li><strong>Goal.</strong> Know the predeclared types, zero values, <code>var</code> versus <code>:=</code>, and why Go has no implicit conversions.</li>
+		<li><strong>Read.</strong> <em>Learning Go</em> ch. 2, Predeclared Types and Declarations. Tour: Basic types, Zero values, Type conversions, Constants.</li>
+		<li><strong>By hand.</strong> Define <code>type Celsius float64</code> and <code>type Fahrenheit float64</code> with conversion functions. Make the compiler refuse to add one to the other, and read the error.</li>
+	</ul>
+	<details class="recall"><summary><span><code>var x int8 = 127; x++</code> compiles. What is <code>x</code> now, and why does <code>var y int8 = 128</code> not compile?</span></summary><div class="a"><code>x</code> is −128: arithmetic on fixed-size integers wraps at run time. <code>128</code> is a constant, and constants are checked at compile time, so the overflow is caught there.</div></details>
+
+	<h3>03 · Composite types: arrays, slices, maps, strings</h3>
+	<ul>
+		<li><strong>When.</strong> Week 2.</li>
+		<li><strong>Goal.</strong> See a slice as a pointer, a length and a capacity. Know when <code>append</code> shares memory and when it copies. Know bytes from runes.</li>
+		<li><strong>Read.</strong> <em>Learning Go</em> ch. 3, Composite Types. Go blog, <a href="https://go.dev/blog/slices-intro">Go Slices: usage and internals</a>. Go by Example: Slices, Maps, Strings and Runes.</li>
+		<li><strong>By hand.</strong> On paper, draw the backing array for <code>a := make([]int, 3, 5); b := append(a, 1); c := append(a, 2)</code>, then predict <code>b[3]</code>. Then write a function that counts bytes, runes and words in a string, and test it on <code>"héllo wörld"</code>.</li>
+	</ul>
+	<details class="recall"><summary><span>In the paper exercise, what is <code>b[3]</code>, and why?</span></summary><div class="a">2. <code>a</code> has capacity 5, so both appends write into the same backing array at index 3. The second append overwrites the first, and <code>b</code> sees it.</div></details>
+
+	<h3>04 · Blocks, shadowing and control flow</h3>
+	<ul>
+		<li><strong>When.</strong> Week 2.</li>
+		<li><strong>Goal.</strong> Write <code>if</code>, <code>for</code> and <code>switch</code> the Go way, and spot a shadowed variable on sight.</li>
+		<li><strong>Read.</strong> <em>Learning Go</em> ch. 4, Blocks, Shadows, and Control Structures. Tour: Flow control statements. Effective Go, Control structures.</li>
+		<li><strong>By hand.</strong> FizzBuzz with a <code>switch</code> that has no condition. Then write a function where <code>err</code> is declared with <code>:=</code> inside an <code>if</code> and the outer <code>err</code> is returned unchanged. Explain the bug in one sentence, then fix it.</li>
+	</ul>
+	<details class="recall"><summary><span>Since Go 1.22, what does each goroutine print in <code>for i := range 3 { go func() { fmt.Println(i) }() }</code> (assuming main waits)?</span></summary><div class="a">0, 1 and 2, in some order. Since 1.22 each iteration has its own <code>i</code>. Before 1.22 the goroutines shared one variable and often all printed the last value.</div></details>
+
+	<h3>05 · Functions, closures and defer</h3>
+	<ul>
+		<li><strong>When.</strong> Week 3.</li>
+		<li><strong>Goal.</strong> Use multiple returns, closures and <code>defer</code>, and treat functions as values.</li>
+		<li><strong>Read.</strong> <em>Learning Go</em> ch. 5, Functions. Effective Go, Defer. Go by Example: Closures, Variadic Functions, Defer.</li>
+		<li><strong>By hand.</strong> Write <code>counter() func() int</code> that returns 1, 2, 3 on successive calls. Write a function that opens a file, defers <code>Close</code>, and returns the first line or an error. Predict the output of <code>for i := range 3 { defer fmt.Print(i) }</code>.</li>
+	</ul>
+	<details class="recall"><summary><span>When are a deferred call's arguments evaluated, and in what order do deferred calls run?</span></summary><div class="a">The arguments are evaluated when the <code>defer</code> statement runs. The calls run when the function returns, last-in first-out, so the loop above prints <code>210</code>.</div></details>
+
+	<h3>06 · Pointers</h3>
+	<ul>
+		<li><strong>When.</strong> Week 3.</li>
+		<li><strong>Goal.</strong> Know exactly what is copied when you pass a value, and choose pointer or value on purpose.</li>
+		<li><strong>Read.</strong> <em>Learning Go</em> ch. 6, Pointers, including the sections on maps versus slices and on the garbage collector. Tour: Pointers, Structs.</li>
+		<li><strong>By hand.</strong> Write one function that takes a struct by value and one by pointer; predict what the caller sees after each. Then explain on paper why <code>m["k"].Count++</code> does not compile when <code>m</code> is a <code>map[string]Item</code>.</li>
+	</ul>
+	<details class="recall"><summary><span>Go passes everything by value. Why can a function change the caller's map, but not the caller's slice length?</span></summary><div class="a">A map value is a pointer to the runtime's map, so the copy points at the same map. A slice is a small header (pointer, length, capacity): the callee shares the elements, but a new length lives only in its own copy of the header.</div></details>
+
+	<h3>07 · Types, methods and interfaces</h3>
+	<ul>
+		<li><strong>When.</strong> Week 4.</li>
+		<li><strong>Goal.</strong> Define small interfaces where they are used. Satisfy them implicitly. Know pointer versus value receivers and embedding.</li>
+		<li><strong>Read.</strong> <em>Learning Go</em> ch. 7, Types, Methods, and Interfaces. Effective Go: Methods, Interfaces and other types, Embedding.</li>
+		<li><strong>By hand.</strong> Give your todo CLI a <code>Store</code> interface with two methods, write a JSON-file implementation and an in-memory fake, and test the command logic against the fake.</li>
+	</ul>
+	<details class="recall"><summary><span>Why can an <code>error</code> holding a nil <code>*MyErr</code> be non-nil?</span></summary><div class="a">An interface value is a pair (type, value). With the type set to <code>*MyErr</code> and the value nil, the pair is not the zero pair, so it is not nil. Return a literal <code>nil</code> when there is no error.</div></details>
+
+	<h3>08 · Generics</h3>
+	<ul>
+		<li><strong>When.</strong> Week 5.</li>
+		<li><strong>Goal.</strong> Write generic functions and types with constraints, and know when an interface is the better tool.</li>
+		<li><strong>Read.</strong> <em>Learning Go</em> ch. 8, Generics. The official <a href="https://go.dev/doc/tutorial/generics">generics tutorial</a>.</li>
+		<li><strong>By hand.</strong> Write <code>Map</code>, <code>Filter</code> and <code>Reduce</code>, a <code>Stack[T]</code> with <code>Push</code> and <code>Pop</code> that returns <code>(T, bool)</code>, and a <code>Sum</code> over a <code>Number</code> constraint you declare yourself.</li>
+	</ul>
+	<details class="recall"><summary><span>When should you use an interface instead of a type parameter?</span></summary><div class="a">When the behaviour differs per type, so you call methods. Type parameters fit the same code over many types: containers and algorithms like <code>slices.Sort</code>.</div></details>
+
+	<h3>09 · Errors</h3>
+	<ul>
+		<li><strong>When.</strong> Week 5.</li>
+		<li><strong>Goal.</strong> Treat errors as values. Wrap with context, and inspect the chain.</li>
+		<li><strong>Read.</strong> <em>Learning Go</em> ch. 9, Errors. Go blog, <a href="https://go.dev/blog/go1.13-errors">Working with Errors in Go 1.13</a>.</li>
+		<li><strong>By hand.</strong> Write a sentinel <code>ErrNotFound</code>, a <code>ValidationError</code> type with a <code>Field</code>, wrap both with <code>fmt.Errorf("…: %w", err)</code> three calls deep, and test them with <code>errors.Is</code> and <code>errors.As</code>.</li>
+	</ul>
+	<details class="recall"><summary><span>What is the difference between <code>errors.Is</code> and <code>errors.As</code>?</span></summary><div class="a"><code>Is</code> asks whether a specific value (a sentinel) is anywhere in the chain. <code>As</code> finds the first error in the chain of a given type and assigns it to your variable, so you can read its fields.</div></details>
+
+	<h3>10 · Modules, packages and tooling</h3>
+	<ul>
+		<li><strong>When.</strong> Week 6.</li>
+		<li><strong>Goal.</strong> Lay out a real module, manage dependencies, and use the tools a team expects.</li>
+		<li><strong>Read.</strong> <em>Learning Go</em> ch. 10, Modules, Packages, and Imports, and ch. 11, Go Tooling. <a href="https://go.dev/doc/modules/layout">Organizing a Go module</a>.</li>
+		<li><strong>By hand.</strong> Restructure your CLI tools into <code>cmd/wc</code>, <code>cmd/grep</code>, <code>cmd/todo</code> and <code>internal/…</code>. Add one dependency, run <code>go mod tidy</code>, and add a GitHub Actions workflow that runs <code>go vet</code> and <code>go test -race</code>.</li>
+	</ul>
+	<details class="recall"><summary><span>What does a directory named <code>internal</code> do?</span></summary><div class="a">Packages under <code>internal/</code> can only be imported by code rooted at the parent of <code>internal</code>. The compiler enforces it; it is how you keep an API private.</div></details>
+
+	<h3>11 · Testing</h3>
+	<ul>
+		<li><strong>When.</strong> Week 6.</li>
+		<li><strong>Goal.</strong> Make tests the way you think: table-driven tests, subtests, <code>httptest</code>, benchmarks and fuzzing.</li>
+		<li><strong>Read.</strong> <em>Learning Go</em> ch. 15, Writing Tests. Go blog, <a href="https://go.dev/blog/subtests">Using Subtests and Sub-benchmarks</a>. The <a href="https://go.dev/doc/tutorial/fuzz">fuzzing tutorial</a>.</li>
+		<li><strong>By hand.</strong> Table-driven tests for your <code>wc</code> counts, including empty input and invalid UTF-8. A benchmark comparing two word-splitting approaches. A fuzz test that checks your counter never panics.</li>
+	</ul>
+	<details class="recall"><summary><span>Why give each table case its own <code>t.Run</code> with a name?</span></summary><div class="a">Failures then name the case, you can run one with <code>-run 'TestCount/empty'</code>, and subtests can call <code>t.Parallel()</code>.</div></details>
+
+	<h3>12 · Goroutines, channels and select</h3>
+	<ul>
+		<li><strong>When.</strong> Week 7.</li>
+		<li><strong>Goal.</strong> Start goroutines, hand data between them with channels, wait with <code>sync.WaitGroup</code>, guard shared state with <code>sync.Mutex</code>, and read the race detector's output.</li>
+		<li><strong>Read.</strong> <em>Learning Go</em> ch. 12, Concurrency in Go. <em>Concurrency in Go</em> ch. 1, An Introduction to Concurrency; ch. 2, Modeling Your Code: Communicating Sequential Processes; ch. 3, Go's Concurrency Building Blocks. The opening sections of <a href="https://go.dev/ref/mem">The Go Memory Model</a>.</li>
+		<li><strong>By hand.</strong> On paper, mark where each goroutine blocks in a three-stage program with unbuffered channels. Then write a deliberate data race (two goroutines incrementing one counter), watch <code>go run -race</code> catch it, and fix it twice: once with a mutex, once with a channel.</li>
+	</ul>
+	<details class="recall"><summary><span>Who should close a channel, and what happens on a send to a closed one?</span></summary><div class="a">The sender closes it, once nothing more will be sent; receivers never close. A send on a closed channel panics. A receive from one returns the zero value at once, with <code>ok == false</code>.</div></details>
+
+	<h3>13 · Patterns, cancellation and context</h3>
+	<ul>
+		<li><strong>When.</strong> Week 8.</li>
+		<li><strong>Goal.</strong> Build pipelines, fan-out and fan-in, and worker pools that stop cleanly. Never leak a goroutine.</li>
+		<li><strong>Read.</strong> <em>Concurrency in Go</em> ch. 4, Concurrency Patterns in Go (confinement, for-select, preventing goroutine leaks, pipelines, fan-out/fan-in, the context package). <em>Learning Go</em> ch. 14, The Context. Go blog, <a href="https://go.dev/blog/pipelines">Go Concurrency Patterns: Pipelines and cancellation</a>.</li>
+		<li><strong>By hand.</strong> A three-stage pipeline (generate, square, print) that stops when a <code>done</code> channel closes. Rewrite it with <code>context.WithTimeout</code>. Print <code>runtime.NumGoroutine()</code> before and after to prove nothing leaked.</li>
+	</ul>
+	<details class="recall"><summary><span>What is a goroutine leak, and what rule prevents it?</span></summary><div class="a">A goroutine blocked forever, on a channel nobody will use again, that never exits. The rule: whoever starts a goroutine must know how it stops. In practice every blocking <code>select</code> also waits on <code>ctx.Done()</code> or a <code>done</code> channel.</div></details>
+
+	<h3>14 · The standard library, and the mistakes to avoid</h3>
+	<ul>
+		<li><strong>When.</strong> Week 8.</li>
+		<li><strong>Goal.</strong> Use <code>io</code>, <code>time</code>, <code>encoding/json</code> and <code>net/http</code> without a tutorial, and know the common traps.</li>
+		<li><strong>Read.</strong> <em>Learning Go</em> ch. 13, The Standard Library. Skim ch. 16, Here Be Dragons: Reflect, Unsafe, and Cgo, to know what exists. <a href="https://100go.co/">100 Go Mistakes</a>: the sections on slices, maps and concurrency.</li>
+		<li><strong>By hand.</strong> From a blank file in 30 minutes: an <code>http.Server</code> with <code>ReadHeaderTimeout</code> set, one handler that returns JSON, and graceful shutdown on Ctrl-C using <code>signal.NotifyContext</code> and <code>srv.Shutdown</code>.</li>
+	</ul>
+	<details class="recall"><summary><span>Why not serve production traffic with plain <code>http.ListenAndServe</code>?</span></summary><div class="a">It uses a server with no timeouts, so a slow client can hold a connection open indefinitely. Build an <code>http.Server</code> yourself and set at least <code>ReadHeaderTimeout</code>, plus read, write and idle timeouts that suit the service.</div></details>
+
+	<h2><span class="section-no">§ 3</span>Projects, by hand</h2>
+	<p>These are the plan's build-day projects for weeks 1–8. Each one is its own public GitHub repository with a README that explains the design, its limits, and how to run the tests.</p>
+
+	<h3>A · Unix tools: <code>wc</code>, <code>grep-lite</code> and a todo CLI</h3>
+	<p class="crumbs">Weeks 1–4</p>
+	<p><strong>Spec.</strong> Three binaries in one module. <code>wc</code> supports <code>-l -w -c -m</code>, reads files or stdin, and prints totals like GNU <code>wc</code>. <code>grep-lite</code> takes a regular expression with <code>-i -n -v -r</code> and uses grep's exit codes (0 match, 1 none, 2 error). <code>todo</code> supports <code>add</code>, <code>list</code>, <code>done</code> and <code>rm</code>, stored in a JSON file that is written atomically (write a temp file, then rename).</p>
+	<ol>
+		<li><code>wc</code> with table-driven tests on fixture files.</li>
+		<li><code>grep-lite</code>, including <code>-r</code> with <code>filepath.WalkDir</code>.</li>
+		<li><code>todo</code> behind a <code>Store</code> interface, tested against a fake.</li>
+		<li>README, and CI running <code>go vet</code> and <code>go test -race</code>.</li>
+	</ol>
+	<p><strong>Stretch.</strong> Make <code>grep-lite -r</code> search files concurrently with a bounded pool while keeping output in file order, and benchmark it against GNU grep. Add due dates and <code>todo list --overdue</code>.</p>
+
+	<h3>B · A concurrent web crawler</h3>
+	<p class="crumbs">Weeks 5–6</p>
+	<p><strong>Spec.</strong> Crawl from a seed URL to depth <em>N</em>, staying on one host. Concurrency is bounded by a <code>-c</code> flag, URLs are deduplicated, and the output is a JSON sitemap. Ctrl-C cancels every in-flight request through <code>context</code> and still prints what was found.</p>
+	<ol>
+		<li>Sequential crawler with an HTML link extractor (<code>golang.org/x/net/html</code>).</li>
+		<li>Parallel with a <code>WaitGroup</code> and a mutex-guarded seen-set.</li>
+		<li>Bounded worker pool, per-request timeouts, cancellation.</li>
+		<li>Tests against an <code>httptest.Server</code> serving a fake site with cycles, redirects and broken links.</li>
+	</ol>
+	<p><strong>Stretch.</strong> Obey <code>robots.txt</code>; add a per-host politeness delay; export the link graph as Graphviz <code>dot</code>.</p>
+
+	<h3>C · An in-memory key–value server over TCP</h3>
+	<p class="crumbs">Weeks 7–8</p>
+	<p><strong>Spec.</strong> A TCP server with a line protocol: <code>GET</code>, <code>SET</code>, <code>DEL</code> and <code>EXPIRE</code>. Many clients at once, a mutex-guarded map, keys with time-to-live, an append-only log replayed on start, and graceful shutdown. This is the seed of the Raft-backed store in the systems course.</p>
+	<ol>
+		<li>One-client echo server with <code>net.Listen</code> and <code>bufio</code>.</li>
+		<li>Protocol parser, with tests and a fuzz test.</li>
+		<li>A goroutine per connection, passing <code>-race</code> under a load-test client you write.</li>
+		<li>TTL expiry, then the append-only log and replay.</li>
+	</ol>
+	<p><strong>Stretch.</strong> Speak enough of the Redis protocol (RESP) that <code>redis-cli</code> and <code>redis-benchmark</code> work against it, and publish the numbers. Shard the map to cut lock contention, and show the before and after.</p>
+
+	<div class="noai"><span class="label">Rules for this track · AI off</span>
+	<p><code>gopls</code> is allowed for errors and go-to-definition; nothing else completes code for you. No assistant, no Copilot, no chat. Docs are allowed: the book, pkg.go.dev, go.dev. Code from blog posts or answers is read, the tab is closed, and then you write it. Every by-hand exercise is done twice, the second time from a blank file. After a project milestone works, you may ask an AI to review it; log that in your journal, with one thing you changed because of it.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="m01" aria-label="Module 01 done"><div><p><strong>01 · Toolchain.</strong> Exercise done twice; self-check answered.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m02" aria-label="Module 02 done"><div><p><strong>02 · Types and declarations.</strong> Exercise done twice; self-check answered.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m03" aria-label="Module 03 done"><div><p><strong>03 · Composite types.</strong> Paper trace correct; counter written from a blank file.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m04" aria-label="Module 04 done"><div><p><strong>04 · Control flow.</strong> Shadowing bug found and explained.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m05" aria-label="Module 05 done"><div><p><strong>05 · Functions.</strong> Closure and defer exercises done twice.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m06" aria-label="Module 06 done"><div><p><strong>06 · Pointers.</strong> Predictions right before running.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m07" aria-label="Module 07 done"><div><p><strong>07 · Interfaces.</strong> <code>Store</code> interface with a fake, tested.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m08" aria-label="Module 08 done"><div><p><strong>08 · Generics.</strong> <code>Map</code>, <code>Filter</code>, <code>Reduce</code>, <code>Stack[T]</code> from memory.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m09" aria-label="Module 09 done"><div><p><strong>09 · Errors.</strong> Wrapped chain inspected with <code>Is</code> and <code>As</code>.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m10" aria-label="Module 10 done"><div><p><strong>10 · Modules and tooling.</strong> Module restructured; CI green.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m11" aria-label="Module 11 done"><div><p><strong>11 · Testing.</strong> Table test, benchmark and fuzz test in one package.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m12" aria-label="Module 12 done"><div><p><strong>12 · Goroutines and channels.</strong> Race caught and fixed two ways.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m13" aria-label="Module 13 done"><div><p><strong>13 · Patterns and context.</strong> Pipeline cancels with no leaked goroutines.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m14" aria-label="Module 14 done"><div><p><strong>14 · Standard library.</strong> HTTP server with graceful shutdown in 30 minutes, blank file.</p></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 4</span>Resources</h2>
+	<p>In the order you will first need them.</p>
+	<ol>
+		<li><strong><em>Learning Go</em>, 2nd ed., Jon Bodner (O'Reilly, 2024).</strong> The main text: ch. 1–7 in weeks 1–4, ch. 8–16 in weeks 5–8. Modern Go (generics, 1.22 loops) explained with the why.</li>
+		<li><a href="https://go.dev/tour/"><strong>A Tour of Go</strong></a>. Week 1 alongside the book: short interactive reps on syntax.</li>
+		<li><a href="https://gobyexample.com/"><strong>Go by Example</strong></a>. A lookup sheet for when you forget a form. Read, close the tab, write.</li>
+		<li><a href="https://pkg.go.dev/std"><strong>The standard library on pkg.go.dev</strong></a>. Daily. Learning to read these docs is itself an outcome.</li>
+		<li><a href="https://go.dev/doc/effective_go"><strong>Effective Go</strong></a>. After module 7. It predates modules and generics, but it is still the idiom.</li>
+		<li><strong><em>Concurrency in Go</em>, Katherine Cox-Buday (O'Reilly).</strong> Ch. 1–4 in weeks 7–8; ch. 5–6 before the systems course.</li>
+		<li><a href="https://go.dev/ref/mem"><strong>The Go Memory Model</strong></a>. After module 12, to know what “happens before” means.</li>
+		<li><a href="https://100go.co/"><strong>100 Go Mistakes and How to Avoid Them</strong></a>, Teiva Harsanyi. From week 8 on, one section a week, as review.</li>
+		<li><a href="https://go.dev/ref/spec"><strong>The Go Programming Language Specification</strong></a>. When the book and your intuition disagree, the spec settles it.</li>
+	</ol>
+
+	<div class="note"><span class="label">Deep-dive tutorials (coming)</span>
+	<ul>
+		<li>Slices and their backing arrays, step by step: <code>append</code>, aliasing and growth, animated.</li>
+		<li>Inside a channel: the buffer, the waiting senders and receivers, and what “blocked” means.</li>
+		<li>Go's scheduler, visualised: goroutines, threads and processors (G, M, P) and work stealing.</li>
+	</ul></div>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've finished this course: every module ticked and all three projects shipped.</label>
+
+	<nav class="pager" aria-label="Courses">
+		<a class="prev" href="index.html"><small>Back</small>All courses</a>
+		<a class="next" href="backend.html"><small>Next</small>Backend</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+</body>
+</html>

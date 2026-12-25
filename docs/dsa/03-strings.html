@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Strings, bytes &amp; runes — Bibliotheca</title>
+<meta name="description" content="Go strings from the bytes up: immutable byte sequences, UTF-8, runes against bytes, why += in a loop is quadratic and strings.Builder is not, and the counting, palindrome and anagram patterns. With step-through animations.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="dsa/03-strings">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Data structures &amp; algorithms</a> / Part I / Lesson 03</p>
+
+	<header class="hero">
+		<p class="kicker">Lesson 03 · Foundations</p>
+		<h1>Strings, bytes &amp; runes</h1>
+		<p class="dek">What a Go string actually is, why <code>len("é")</code> is 2, why building a string with <code>+=</code> can take minutes, and the three patterns behind most string problems.</p>
+		<div class="meta"><span>Reading ≈ 25 min</span><span>Practice ≈ 4 h</span><span>Needs: <a href="02-arrays.html">Arrays &amp; slices</a></span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>The idea</h2>
+	<p>A bookshelf of equal-width slots, where most books take one slot but some fat ones take two, three or four. Ask for “slot 5” and you get a slot, which may be the middle of a fat book. Ask for “book 5” and someone has to walk the shelf from the start, counting books.</p>
+	<p>A Go <strong>string</strong> is that shelf: a read-only sequence of <strong>bytes</strong>. Text is stored in <strong>UTF-8</strong>, an encoding where each character takes 1 to 4 bytes: plain English letters take 1, <code>é</code> takes 2, <code>€</code> takes 3, an emoji takes 4. Go calls one character (a Unicode code point) a <strong>rune</strong>. <code>s[i]</code> gives you byte <code>i</code>, in <code>O(1)</code>. Finding rune number <code>i</code> means walking from the start.</p>
+
+	<figure>
+		<svg class="illus draw" viewBox="0 0 470 170" aria-labelledby="fig1">
+			<title id="fig1">The string a-e-acute-euro is six bytes: a takes one byte, e-acute two, the euro sign three</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+				<path d="M40 90 L430 90 L430 135 L40 135 Z"/>
+				<path d="M105 90 L105 135"/><path d="M170 90 L170 135"/><path d="M235 90 L235 135"/><path d="M300 90 L300 135"/><path d="M365 90 L365 135"/>
+				<path d="M44 74 L44 64 L101 64 L101 74"/>
+				<path d="M109 74 L109 64 L231 64 L231 74" stroke="#0000ee"/>
+				<path d="M239 74 L239 64 L426 64 L426 74" stroke="#c8102e"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif" text-anchor="middle">
+				<text x="72" y="50" fill="#141414" font-size="16">a</text><text x="170" y="50" fill="#0000ee" font-size="16">é</text><text x="332" y="50" fill="#c8102e" font-size="16">€</text>
+				<text x="72" y="117" fill="#141414">61</text><text x="137" y="117" fill="#141414">C3</text><text x="202" y="117" fill="#141414">A9</text>
+				<text x="267" y="117" fill="#141414">E2</text><text x="332" y="117" fill="#141414">82</text><text x="397" y="117" fill="#141414">AC</text>
+				<text x="72" y="152">0</text><text x="137" y="152">1</text><text x="202" y="152">2</text><text x="267" y="152">3</text><text x="332" y="152">4</text><text x="397" y="152">5</text>
+				<text x="462" y="117" text-anchor="end">hex</text><text x="462" y="152" text-anchor="end">i</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — <code>"aé€"</code> is 3 runes but 6 bytes. <code>len</code> counts bytes, and <code>s[1]</code> is <code>0xC3</code>, half of an <code>é</code>.</figcaption>
+	</figure>
+
+	<p>Strings are <strong>immutable</strong>: <code>s[0] = 'x'</code> does not compile. Every operation that “changes” a string makes a new one. That's what lets Go share strings freely (slicing <code>s[2:5]</code> is <code>O(1)</code> and copies nothing), and it's also the source of the one performance trap in this lesson.</p>
+
+	<h2><span class="section-no">§ 2</span>Watch it: bytes and runes</h2>
+	<p>Bottom row: the bytes, in hex, with their indices. Top row: the runes they encode. <code>for i, r := range s</code> decodes one rune per iteration, and <code>i</code> is the byte index where that rune starts. Try your own text, including accents or an emoji.</p>
+	<div id="viz-runes"></div>
+	<p>So there are two ways to loop over a string, and they are different loops. <code>for i := 0; i &lt; len(s); i++</code> visits <strong>bytes</strong>, and <code>s[i]</code> is a <code>byte</code>. <code>for i, r := range s</code> visits <strong>runes</strong>, and <code>i</code> jumps. For contest problems the input is almost always ASCII (“lowercase English letters”), so bytes and runes coincide and you should work with bytes: they are faster and index directly.</p>
+
+	<h3>Why <code>+=</code> in a loop is slow</h3>
+	<p>Because strings are immutable, <code>s += c</code> can't add to <code>s</code>. It allocates a new string one byte longer and copies all of <code>s</code> into it. A <code>strings.Builder</code> instead keeps a growable byte buffer, like a slice with spare capacity, and only copies when that fills up. Same word, two ways; watch the byte counters.</p>
+	<div id="viz-builder"></div>
+	<p>With <code>+=</code>, building <code>n</code> bytes copies <code>1 + 2 + … + n = n(n+1)/2</code> bytes: <code>O(n²)</code>. For <code>n = 10<sup>5</sup></code> that is 5·10<sup>9</sup> bytes copied. The Builder's buffer grows like <code>append</code> (<a href="02-arrays.html">lesson 02</a>), so its total is <code>O(n)</code>.</p>
+
+	<h2><span class="section-no">§ 3</span>The code</h2>
+<pre><code class="language-go">func isPalindrome(s string) bool {
+	for i, j := 0, len(s)-1; i &lt; j; i, j = i+1, j-1 {
+		if s[i] != s[j] {
+			return false
+		}
+	}
+	return true
+}
+
+// isAnagram reports whether a and b use the same letters a–z, the same number of times.
+func isAnagram(a, b string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	var cnt [26]int
+	for i := 0; i &lt; len(a); i++ {
+		cnt[a[i]-'a']++
+		cnt[b[i]-'a']--
+	}
+	return cnt == [26]int{} // arrays compare element by element
+}
+
+func build(n int) string {
+	var sb strings.Builder
+	for i := range n {
+		sb.WriteByte('a' + byte(i%26))
+	}
+	return sb.String()
+}</code></pre>
+	<p>What carries the correctness:</p>
+	<ol>
+		<li><strong><code>a[i]-'a'</code> is a number from 0 to 25.</strong> <code>a[i]</code> is a byte and <code>'a'</code> is 97, so <code>'c' − 'a' = 2</code>. This is how a letter becomes an array index. It assumes lowercase ASCII input; uppercase would give a negative index and a panic.</li>
+		<li><strong><code>[26]int</code>, not a map.</strong> An array of 26 counters is faster than a map, needs no <code>make</code>, and two arrays compare with <code>==</code>. Counting up for <code>a</code> and down for <code>b</code> means one loop and one comparison with all zeros.</li>
+		<li><strong>The palindrome check is lesson 02's <code>reverse</code> loop,</strong> comparing instead of swapping. It works on bytes; for non-ASCII text, convert to <code>[]rune</code> first or a 2-byte character would be compared half-by-half.</li>
+	</ol>
+
+	<h2><span class="section-no">§ 4</span>Bytes, runes and conversions</h2>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Expression</th><th>Gives</th><th>Cost</th></tr></thead>
+		<tbody>
+			<tr><td><code>len(s)</code></td><td>number of <strong>bytes</strong></td><td><code>O(1)</code></td></tr>
+			<tr><td><code>s[i]</code></td><td>a <code>byte</code> (<code>uint8</code>)</td><td><code>O(1)</code></td></tr>
+			<tr><td><code>s[i:j]</code></td><td>a string sharing <code>s</code>'s bytes</td><td><code>O(1)</code></td></tr>
+			<tr><td><code>for i, r := range s</code></td><td>byte index and <code>rune</code> (<code>int32</code>)</td><td><code>O(n)</code> total</td></tr>
+			<tr><td><code>[]byte(s)</code>, <code>[]rune(s)</code>, <code>string(b)</code></td><td>a converted copy you can modify</td><td><code>O(n)</code></td></tr>
+			<tr><td><code>utf8.RuneCountInString(s)</code></td><td>number of runes</td><td><code>O(n)</code></td></tr>
+			<tr><td><code>s + t</code></td><td>a new string</td><td><code>O(len(s) + len(t))</code></td></tr>
+		</tbody>
+	</table></div>
+	<p>To change characters, convert once, change the slice, convert back once: <code>b := []byte(s); b[0] = 'J'; s = string(b)</code>. Three byte facts worth memorising: <code>c - '0'</code> turns the digit character <code>'7'</code> into the number 7; <code>c - 'a'</code> gives a letter's position; <code>'a' - 'A' == 32</code>, so <code>c + 32</code> lowercases an uppercase ASCII letter (or call <code>strings.ToLower</code> on the whole string). To turn a number into text use <code>strconv.Itoa(n)</code>: <code>string(65)</code> is <code>"A"</code>, not <code>"65"</code>, and <code>go vet</code> flags it.</p>
+
+	<h2><span class="section-no">§ 5</span>Patterns and recognition cues</h2>
+	<ul>
+		<li><strong>“Lowercase English letters”</strong> in the constraints: a <code>[26]int</code> count array. Problems about anagrams, “can you rearrange”, “same characters”, or “first unique character” are all counting problems.</li>
+		<li><strong>“Palindrome”</strong>: compare from both ends inwards. “Can be rearranged into a palindrome” is counting again: at most one letter may have an odd count.</li>
+		<li><strong>“Build the output string”</strong> character by character, or many lines of output: <code>strings.Builder</code>, or write straight into your <code>bufio.Writer</code>.</li>
+		<li><strong>Splitting words</strong>: <code>strings.Fields(s)</code> splits on any run of spaces and drops empties; <code>strings.Split(s, " ")</code> does not drop them.</li>
+	</ul>
+	<p>Common bugs: printing <code>s[i]</code> prints a number (<code>fmt.Println("abc"[0])</code> prints 97; use <code>string(s[i])</code> or <code>%c</code>). Comparing a byte to a string (<code>s[i] == "a"</code>) doesn't compile; use <code>'a'</code>. Reversing a string by bytes scrambles any multi-byte character.</p>
+
+	<h2><span class="section-no">§ 6</span>Complexity</h2>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Operation</th><th>Time</th><th>Extra space</th></tr></thead>
+		<tbody>
+			<tr><td>byte access <code>s[i]</code>, slicing</td><td><code>O(1)</code></td><td><code>O(1)</code></td></tr>
+			<tr><td>palindrome check, letter count</td><td><code>O(n)</code></td><td><code>O(1)</code> (26 counters)</td></tr>
+			<tr><td>build <code>n</code> bytes with <code>+=</code></td><td><code>O(n²)</code></td><td><code>O(n)</code> live, <code>O(n²)</code> garbage</td></tr>
+			<tr><td>build <code>n</code> bytes with <code>strings.Builder</code></td><td><code>O(n)</code></td><td><code>O(n)</code></td></tr>
+			<tr><td>compare two strings, <code>s == t</code></td><td><code>O(min(len))</code></td><td><code>O(1)</code></td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 7</span>Check yourself</h2>
+	<p>Answer out loud before you open each one.</p>
+	<details class="recall"><summary><span>What is <code>len("héllo")</code>, and why?</span></summary><div class="a">6. <code>é</code> takes 2 bytes in UTF-8 and <code>len</code> counts bytes. It has 5 runes.</div></details>
+	<details class="recall"><summary><span>Why is <code>s += c</code> in a loop of <code>n</code> iterations <code>O(n²)</code>?</span></summary><div class="a">Strings are immutable, so each <code>+=</code> allocates a new string and copies all the old bytes: 1 + 2 + … + n ≈ n²/2 byte copies.</div></details>
+	<details class="recall"><summary><span>What does <code>for i, r := range "aé€"</code> give for <code>i</code>?</span></summary><div class="a">0, 1, 3: the byte offset where each rune starts. <code>a</code> is 1 byte, <code>é</code> 2, <code>€</code> 3.</div></details>
+	<details class="recall"><summary><span>When can a string be rearranged into a palindrome?</span></summary><div class="a">When at most one character has an odd count. Each pair of a character goes on both sides; one odd one can sit in the middle.</div></details>
+	<details class="recall"><summary><span>Why use <code>[26]int</code> instead of <code>map[byte]int</code> for counting letters?</span></summary><div class="a">Indexing an array is a single address computation; a map hashes and looks up. Arrays need no allocation, and two of them compare with <code>==</code>.</div></details>
+
+	<div class="noai"><span class="label">Drill by hand · AI off</span>
+	<p>Do these with no assistant, no autocomplete, and no peeking at the code above. Paper is fine for the traces. Tick each one as you finish; your progress is saved on this device.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="drill-1" aria-label="Drill 1 done"><div><p><strong>Trace on paper.</strong> For <code>s := "naïve"</code> (the <code>ï</code> is 2 bytes), write: <code>len(s)</code>; every <code>i</code> that <code>for i, r := range s</code> produces; and what <code>s[3]</code> is (a whole character, or part of one?).</p>
+		<details class="recall"><summary><span>Check your trace</span></summary><div class="a"><code>len(s) = 6</code>. The <code>i</code> values are 0, 1, 2, 4, 5 (<code>ï</code> starts at 2 and covers bytes 2 and 3). <code>s[3]</code> is the second byte of <code>ï</code>, not a character on its own.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-2" aria-label="Drill 2 done"><div><p><strong>Blank file, ten minutes.</strong> Write <code>isPalindrome</code> and <code>isAnagram</code> from memory. Test: empty strings, one letter, <code>"ab"</code>, <code>"aa"</code>, <code>"listen"</code>/<code>"silent"</code>, <code>"rat"</code>/<code>"car"</code>, different lengths.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-3" aria-label="Drill 3 done"><div><p><strong>Measure the trap.</strong> Build a 200,000-byte string once with <code>+=</code> and once with <code>strings.Builder</code>. Time both with <code>time.Since</code>. Double the length and time again. Which one quadruples?</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-4" aria-label="Drill 4 done"><div><p><strong>Counting.</strong> Write <code>canBePalindrome(s string) bool</code> for lowercase input, using <code>[26]int</code> and the odd-count rule. Then return the palindrome itself, built with a <code>strings.Builder</code>.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-5" aria-label="Drill 5 done"><div><p><strong>Explain it.</strong> In five sentences, to nobody, explain the difference between a byte and a rune, and when a contest solution should care.</p></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 8</span>Problems</h2>
+	<p>Do them in order. Give each one 30–45 minutes of honest effort before reading any hint. If you read a solution, close it, wait two days, then solve it again from scratch.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th></th><th>Problem</th><th>Where</th><th>Level</th><th>Why it's here</th></tr></thead>
+		<tbody>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-71A" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/71/A">71A. Way Too Long Words</a></td><td>Codeforces</td><td><span class="tag easy">800</span></td><td><code>len</code>, first and last byte, <code>strconv.Itoa</code>.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-112A" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/112/A">112A. Petya and Strings</a></td><td>Codeforces</td><td><span class="tag easy">800</span></td><td>Case-insensitive compare.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-236A" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/236/A">236A. Boy or Girl</a></td><td>Codeforces</td><td><span class="tag easy">800</span></td><td>Distinct letters: a <code>[26]bool</code>.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-242" aria-label="Done"></td><td><a href="https://leetcode.com/problems/valid-anagram/">242. Valid Anagram</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>§ 3's <code>isAnagram</code>.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-387" aria-label="Done"></td><td><a href="https://leetcode.com/problems/first-unique-character-in-a-string/">387. First Unique Character in a String</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Count, then scan again.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-383" aria-label="Done"></td><td><a href="https://leetcode.com/problems/ransom-note/">383. Ransom Note</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Counts that must not go negative.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-118A" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/118/A">118A. String Task</a></td><td>Codeforces</td><td><span class="tag easy">1000</span></td><td>Build output with a <code>strings.Builder</code>.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-125" aria-label="Done"></td><td><a href="https://leetcode.com/problems/valid-palindrome/">125. Valid Palindrome</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Two ends, skipping what isn't a letter or digit.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-680" aria-label="Done"></td><td><a href="https://leetcode.com/problems/valid-palindrome-ii/">680. Valid Palindrome II</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>One mismatch allowed: try both skips.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1755" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1755">Palindrome Reorder</a></td><td>CSES</td><td><span class="tag medium">Easy+</span></td><td>Drill 4, at <code>n = 10<sup>6</sup></code>: Builder or bust.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-arc065_a" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc049/tasks/arc065_a">ABC049 C. Daydream</a></td><td>AtCoder</td><td><span class="tag medium">300 pts</span></td><td>Match words from the end of the string.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-49" aria-label="Done"></td><td><a href="https://leetcode.com/problems/group-anagrams/">49. Group Anagrams</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>A <code>[26]int</code> as a map key (lesson 04 preview).</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-151" aria-label="Done"></td><td><a href="https://leetcode.com/problems/reverse-words-in-a-string/">151. Reverse Words in a String</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td><code>strings.Fields</code>, then join backwards.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-5" aria-label="Done"></td><td><a href="https://leetcode.com/problems/longest-palindromic-substring/">5. Longest Palindromic Substring</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Expand from every centre: <code>O(n²)</code>, fine for <code>n ≤ 1000</code>.</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 9</span>Go deeper</h2>
+	<ul>
+		<li><a href="https://go.dev/blog/strings">Go blog — Strings, bytes, runes and characters in Go</a>, Rob Pike. The definitive explanation, with examples to run.</li>
+		<li><a href="https://pkg.go.dev/strings">pkg.go.dev — strings</a>: <code>Builder</code>, <code>Fields</code>, <code>Split</code>, <code>Repeat</code>, <code>Count</code>. Know they exist; write the simple ones yourself first.</li>
+		<li><a href="https://pkg.go.dev/unicode/utf8">pkg.go.dev — unicode/utf8</a>, for the rare problem that really is about Unicode.</li>
+	</ul>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've read this lesson and done the drills.</label>
+
+	<nav class="pager" aria-label="Lessons">
+		<a class="prev" href="02-arrays.html"><small>Previous</small>02 · Arrays &amp; slices</a>
+		<a class="next" href="04-hashing.html"><small>Next</small>04 · Hash maps &amp; sets</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+<script>
+(function () {
+	const hex2 = (b) => b.toString(16).toUpperCase().padStart(2, '0');
+	const esc = (c) => c.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+	/* ---------- viz 1: bytes and runes ---------- */
+	function traceRunes(input) {
+		const str = String(input ?? '');
+		const bytes = [...new TextEncoder().encode(str)];
+		if (!bytes.length || bytes.length > 12) throw new Error(`Enter text of 1 to 12 bytes (this is ${bytes.length}). Accents take 2 bytes, € 3, emoji 4.`);
+		const runes = [];
+		let off = 0;
+		for (const ch of str) {
+			const n = new TextEncoder().encode(ch).length;
+			runes.push({ ch, cp: ch.codePointAt(0), start: off, n });
+			off += n;
+		}
+		const S = [];
+		const snap = (line, note, cur, vars) => S.push({ bytes, runes, cur, line, note, vars });
+		const label = (r) => (r.ch === ' ' ? '␣' : r.ch);
+		snap(1, `<code>s</code> holds <b>${bytes.length}</b> byte${bytes.length > 1 ? 's' : ''} (bottom row, in hex), which encode <b>${runes.length}</b> rune${runes.length > 1 ? 's' : ''}. <code>len(s) = ${bytes.length}</code>.`, -1, { 'len(s)': bytes.length, runes: runes.length });
+		const kind = { 1: 'below 0x80: plain ASCII, the whole character in one byte', 2: 'starts with bits <code>110</code>: “this character is 2 bytes”', 3: 'starts with bits <code>1110</code>: “3 bytes”', 4: 'starts with bits <code>11110</code>: “4 bytes”' };
+		runes.forEach((r, k) => {
+			const lead = hex2(bytes[r.start]);
+			const cont = r.n > 1 ? ` The next ${r.n - 1} byte${r.n > 2 ? 's' : ''} start${r.n > 2 ? '' : 's'} with bits <code>10</code>: continuation bytes, never the start of a character.` : '';
+			snap([2, 5], `<code>i = ${r.start}</code>. The byte <code>0x${lead}</code> ${kind[r.n]}.${cont} So <code>r = '${esc(label(r))}'</code> (code point ${r.cp}), and the next <code>i</code> will be ${r.start + r.n}.`, k, { i: r.start, r: `'${label(r)}'`, 'bytes in r': r.n, [`s[${r.start}]`]: bytes[r.start] });
+		});
+		const multi = runes.find((r) => r.n > 1);
+		snap(6, multi ? `Done: ${runes.length} iterations for ${bytes.length} bytes. Note <code>s[${multi.start + 1}]</code> is <code>${bytes[multi.start + 1]}</code>, a fragment of '${esc(label(multi))}', not a character. Index bytes only when you know the text is ASCII.` : `Done: every rune here is one byte (plain ASCII), so bytes and runes line up and <code>s[i]</code> is the <code>i</code>th character. That's the usual case in contests.`, runes.length, { 'len(s)': bytes.length, runes: runes.length });
+		return S;
+	}
+
+	const BW = 36, BG = 4, BX = 20, BY = 110, RY = 40;
+	function renderRunes(s, st) {
+		const bx = (i) => BX + i * (BW + BG);
+		const cur = st.runes[st.cur];
+		st.bytes.forEach((b, i) => {
+			const inCur = cur && i >= cur.start && i < cur.start + cur.n;
+			const isLead = inCur && i === cur.start;
+			const passed = st.cur >= 0 && st.runes.some((r, k) => k < st.cur && i >= r.start && i < r.start + r.n);
+			s.cell(`b:${i}`, bx(i), BY, hex2(b), { w: BW, h: BW, size: 13, ...(isLead ? { fill: 'mark', sw: 2 } : inCur ? { fill: 'amberWash', stroke: 'amber' } : passed ? { fill: 'wash', stroke: 'rule', color: 'muted' } : {}) });
+			s.text(`bi:${i}`, bx(i) + BW / 2, BY + BW + 13, i, { size: 11, fill: 'muted' });
+		});
+		st.runes.forEach((r, k) => {
+			const x = bx(r.start), w = r.n * (BW + BG) - BG;
+			const on = k === st.cur, done = st.cur >= 0 && k < st.cur;
+			s.rect(`r:${k}`, { x, y: RY, w, h: 40, fill: on ? 'mark' : done ? 'greenWash' : 'paper', stroke: on ? 'ink' : done ? 'green' : 'rule', sw: on ? 2 : 1 });
+			s.text(`rt:${k}`, x + w / 2, RY + 20, r.ch === ' ' ? '␣' : r.ch, { size: 20, fill: done ? 'green' : 'ink' });
+			s.edge(`rl:${k}`, x + w / 2, RY + 40, x + w / 2, BY - 2, { color: on ? 'ink' : 'rule', sw: 1 });
+		});
+		if (cur) s.pointer('i', bx(cur.start) + BW / 2, BY + BW + 18, `i = ${cur.start}`, { color: 'blue', len: 20 });
+	}
+
+	Viz.player('#viz-runes', {
+		width: 500, height: 230,
+		label: 'Bytes and runes in a Go string',
+		code: `
+s := "aé€😀"
+for i, r := range s {
+	// i: byte index where r starts
+	// r: the decoded rune
+	fmt.Println(i, string(r))
+}`,
+		input: { label: 'Text (up to 12 bytes)', value: 'aé€😀' },
+		build: traceRunes,
+		render: renderRunes,
+	});
+
+	/* ---------- viz 2: += against strings.Builder ---------- */
+	function traceBuilder(input) {
+		const w = String(input).trim();
+		if (!/^[\x21-\x7e]{1,10}$/.test(w)) throw new Error('Enter 1 to 10 ASCII characters, no spaces, e.g. algorithms');
+		const S = [];
+		let plusGen = 0, plusCopies = 0;
+		let buf = { gen: 0, cap: 0 }, bLen = 0, bCopies = 0;
+		const snap = (line, note, extra = {}) => S.push({ w, k: extra.k ?? -1, end: !!extra.end, plusGen, buf: { ...buf }, bLen, grew: !!extra.grew, line, note, vars: { 's += c wrote': plusCopies, 'Builder wrote': bCopies } });
+		snap([1, 2], `Build <code>"${esc(w)}"</code> one byte at a time, two ways. Top: <code>s += c</code>. Bottom: <code>sb.WriteByte(c)</code>. The counters add up every byte each method writes, including bytes copied from an old allocation into a new one.`);
+		[...w].forEach((c, k) => {
+			plusGen++;
+			plusCopies += k + 1;
+			let grew = false;
+			if (bLen === buf.cap) {
+				bCopies += bLen;
+				buf = { gen: buf.gen + 1, cap: buf.cap ? buf.cap * 2 : 8 };
+				grew = true;
+			}
+			bCopies += 1;
+			bLen++;
+			const pNote = k === 0 ? `<code>+=</code> allocates a 1-byte string.` : `<code>+=</code> allocates a new ${k + 1}-byte string and copies all ${k} old bytes plus '${esc(c)}': <b>${k + 1}</b> bytes written.`;
+			const bNote = grew ? (bLen === 1 ? ` The Builder allocates a buffer with room for 8 and writes '${esc(c)}'.` : ` The Builder's buffer is full, so it doubles to ${buf.cap}, copying its ${bLen - 1} bytes once, then writes '${esc(c)}'.`) : ` The Builder has room: it writes 1 byte.`;
+			snap([4, 5], pNote + bNote, { k, grew });
+		});
+		const n = w.length;
+		snap(7, `Total: <code>+=</code> wrote <b>${plusCopies}</b> bytes, which is <code>n(n+1)/2</code> for <code>n = ${n}</code>. The Builder wrote <b>${bCopies}</b>. At <code>n = 10<sup>5</sup></code> that's 5·10<sup>9</sup> against under 3·10<sup>5</sup>.`, { k: n - 1, end: true });
+		return S;
+	}
+
+	const CW = 32, CG = 3, PX = 20, PY = 40, QY = 150;
+	function renderBuilder(s, st) {
+		const ch = [...st.w];
+		s.text('pl', PX - 10, PY - 16, 's += c', { size: 15, fill: 'red', weight: 600, mono: true });
+		s.text('bl', PX - 10, QY - 16, 'strings.Builder', { size: 15, fill: 'blue', weight: 600, mono: true });
+		// the += string: a brand-new allocation each step, so every cell gets a new key and fades in
+		for (let i = 0; i <= st.k; i++) {
+			const isNew = i === st.k && !st.end;
+			s.cell(`p:${st.plusGen}:${i}`, PX - 10 + i * (CW + CG), PY, ch[i], { w: CW, h: CW + 6, size: 17, ...(isNew ? { fill: 'mark', sw: 2 } : { fill: 'redWash', stroke: 'red' }) });
+		}
+		for (let i = 0; i < st.buf.cap; i++) {
+			const filled = i < st.bLen;
+			const isNew = filled && i === st.bLen - 1 && st.k >= 0 && !st.end;
+			s.rect(`q:${st.buf.gen}:${i}`, { x: PX - 10 + i * (CW + CG), y: QY, w: CW, h: CW + 6, fill: isNew ? 'mark' : filled ? 'blueWash' : 'wash', stroke: filled ? (isNew ? 'ink' : 'blue') : 'rule', sw: isNew ? 2 : 1, dash: filled ? undefined : '3 3' });
+		}
+		for (let i = 0; i < st.bLen; i++) s.text(`qc:${i}`, PX - 10 + i * (CW + CG) + CW / 2, QY + (CW + 6) / 2, ch[i], { size: 17 });
+		if (st.grew && st.bLen > 1) s.text('grow', PX - 10 + (st.buf.cap * (CW + CG)) / 2, QY + CW + 24, `grew to cap ${st.buf.cap}`, { size: 14, fill: 'blue', italic: true });
+	}
+
+	Viz.player('#viz-builder', {
+		width: 500, height: 220,
+		label: 'Building a string with += against strings.Builder',
+		code: `
+var s string
+var sb strings.Builder
+for _, c := range []byte(word) {
+	s += string(c)  // new string every time
+	sb.WriteByte(c) // into a growable buffer
+}
+t := sb.String()`,
+		input: { label: 'Word (up to 10 characters)', value: 'algorithms' },
+		build: traceBuilder,
+		render: renderBuilder,
+	});
+})();
+</script>
+</body>
+</html>

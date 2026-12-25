@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Linked lists — Bibliotheca</title>
+<meta name="description" content="Linked lists in Go: nodes and pointers, insert and delete, the dummy head, reversing a list, fast and slow pointers, Floyd's cycle detection, merging sorted lists, and when a slice is the better choice. With step-through animations.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="dsa/11-linked-lists">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Data structures &amp; algorithms</a> / Part III / Lesson 11</p>
+
+	<header class="hero">
+		<p class="kicker">Lesson 11 · Linear structures</p>
+		<h1>Linked lists</h1>
+		<p class="dek">A chain of nodes, each holding the address of the next: the structure that teaches you to think in pointers, and the handful of tricks that solve almost every list problem.</p>
+		<div class="meta"><span>Reading ≈ 25 min</span><span>Practice ≈ 4 h</span><span>Needs: <a href="02-arrays.html">Arrays</a>, <a href="05-two-pointers.html">Two pointers</a></span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>The idea</h2>
+	<p>Think of a treasure hunt. The first clue is under the doormat, and it says “the next clue is in the fridge”. That one says “look behind the sofa”. Nobody has a list of all the hiding places; each clue only knows where the next one is. To reach the fifth clue you must visit the first four. But to add a clue in the middle, you only rewrite one note, and nothing else moves.</p>
+	<p>That is a <strong>linked list</strong>. Each item lives in its own <strong>node</strong>, somewhere in memory, and the node stores a <strong>pointer</strong> (the memory address) of the next node. The last node points to nothing, <code>nil</code>. You hold on to the first node, the <strong>head</strong>, and reach everything else from it.</p>
+
+	<figure>
+		<svg class="illus draw" viewBox="0 0 640 250" aria-labelledby="fig1">
+			<title id="fig1">A slice stores 3, 7, 1, 9 side by side; a linked list stores them in scattered nodes, each pointing to the next, ending at nil</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+				<rect x="110" y="22" width="44" height="30" rx="2"/><rect x="154" y="22" width="44" height="30" rx="2"/><rect x="198" y="22" width="44" height="30" rx="2"/><rect x="242" y="22" width="44" height="30" rx="2"/>
+				<rect x="110" y="110" width="72" height="30" rx="3"/><line x1="156" y1="110" x2="156" y2="140"/><circle cx="169" cy="125" r="2.5"/>
+				<rect x="240" y="176" width="72" height="30" rx="3"/><line x1="286" y1="176" x2="286" y2="206"/><circle cx="299" cy="191" r="2.5"/>
+				<rect x="380" y="100" width="72" height="30" rx="3"/><line x1="426" y1="100" x2="426" y2="130"/><circle cx="439" cy="115" r="2.5"/>
+				<rect x="500" y="166" width="72" height="30" rx="3"/><line x1="546" y1="166" x2="546" y2="196"/><circle cx="559" cy="181" r="2.5"/>
+				<line x1="169" y1="125" x2="238" y2="191" stroke="#0000ee"/><polyline points="231.3,188.8 238,191 235.5,184.4" stroke="#0000ee"/>
+				<line x1="299" y1="191" x2="378" y2="115" stroke="#0000ee"/><polyline points="375.6,121.6 378,115 371.3,117.2" stroke="#0000ee"/>
+				<line x1="439" y1="115" x2="498" y2="181" stroke="#0000ee"/><polyline points="491.5,178.3 498,181 496.1,174.3" stroke="#0000ee"/>
+				<line x1="559" y1="181" x2="604" y2="181" stroke="#0000ee"/><polyline points="597.7,184.0 604,181 597.7,178.0" stroke="#0000ee"/>
+				<line x1="62" y1="125" x2="108" y2="125"/><polyline points="101.7,128.0 108,125 101.7,122.0"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif">
+				<text x="100" y="41" text-anchor="end">slice</text>
+				<text x="132" y="41" text-anchor="middle">3</text><text x="176" y="41" text-anchor="middle">7</text><text x="220" y="41" text-anchor="middle">1</text><text x="264" y="41" text-anchor="middle">9</text>
+				<text x="300" y="41">one block: a[i] is found by arithmetic</text>
+				<text x="56" y="129" text-anchor="end">head</text>
+				<text x="133" y="129" text-anchor="middle">3</text><text x="263" y="195" text-anchor="middle">7</text><text x="403" y="119" text-anchor="middle">1</text><text x="523" y="185" text-anchor="middle">9</text>
+				<text x="610" y="185" fill="#c8102e">nil</text>
+				<text x="320" y="238" text-anchor="middle">linked list: nodes anywhere in memory, each storing where the next one is</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — The same four values as a slice and as a linked list. The slice can jump to any index; the list can only follow arrows.</figcaption>
+	</figure>
+
+	<p>The trade is plain. A slice finds <code>a[1000]</code> instantly, but inserting at the front shifts every item. A list inserts anywhere in <code>O(1)</code> once you are standing at the right node, but reaching node 1000 means following 1000 arrows.</p>
+
+	<h2><span class="section-no">§ 2</span>Nodes and pointers in Go</h2>
+<pre><code class="language-go">type Node struct {
+	Val  int
+	Next *Node // nil means "no next node": this is the tail
+}</code></pre>
+	<p><code>*Node</code> is “the address of a <code>Node</code>”. A node may hold a pointer to its own type; it could not hold a <code>Node</code> value, because that would make the struct infinitely large. The zero value of a pointer is <code>nil</code>, so an empty list is just <code>var head *Node</code>.</p>
+<pre><code class="language-go">// walk the list: the one loop you will write a thousand times
+for n := head; n != nil; n = n.Next {
+	fmt.Println(n.Val)
+}
+
+// pushFront puts a new node before head and returns the new head.
+func pushFront(head *Node, v int) *Node {
+	return &amp;Node{Val: v, Next: head}
+}
+
+// insertAfter puts a new node right after n. O(1): nothing shifts.
+func insertAfter(n *Node, v int) {
+	n.Next = &amp;Node{Val: v, Next: n.Next}
+}</code></pre>
+	<p>Read <code>insertAfter</code> carefully, because the order of the two assignments is everything. The new node first takes over <code>n.Next</code> (the rest of the list); only then does <code>n</code> point at the new node. Do it the other way round and the rest of the list is lost: nothing points to it any more, and Go's garbage collector frees it.</p>
+	<p>Deleting the node after <code>n</code> is one line: <code>n.Next = n.Next.Next</code>. Skip over it, and it is gone. Notice that to delete a node, you need the node <em>before</em> it.</p>
+
+	<h2><span class="section-no">§ 3</span>The dummy head</h2>
+	<p>That last point causes the most common list bug. Deleting the first node is different from deleting any other, because the head has no node before it: you must change <code>head</code> itself. Code then grows an <code>if</code> for the head, and the <code>if</code> is where the bugs live.</p>
+	<p>The fix is to invent a node before the head. It is called a <strong>dummy</strong> (or sentinel) node. Now every real node has a predecessor, and the answer is <code>dummy.Next</code>.</p>
+<pre><code class="language-go">// removeAll deletes every node with value v and returns the new head.
+func removeAll(head *Node, v int) *Node {
+	dummy := &amp;Node{Next: head} // a node before the head, so the head is not special
+	prev := dummy
+	for prev.Next != nil {
+		if prev.Next.Val == v {
+			prev.Next = prev.Next.Next // skip it; don't advance, the new prev.Next may match too
+		} else {
+			prev = prev.Next
+		}
+	}
+	return dummy.Next
+}</code></pre>
+	<p>Use a dummy whenever the head might change: deleting, merging, partitioning, building a new list node by node. It costs one allocation and removes a whole class of edge cases.</p>
+
+	<h2><span class="section-no">§ 4</span>Watch: reversing a list</h2>
+	<p>Reversing is the classic pointer exercise. Walk the list once and turn every arrow around. Three pointers do it: <code>prev</code> (the reversed part so far), <code>cur</code> (the node being flipped) and <code>next</code> (the rest, saved before the flip destroys the only path to it). The nodes stay where they are in memory; only the arrows move. On the last step the nodes are redrawn in their new order.</p>
+	<div id="viz-reverse"></div>
+<pre><code class="language-go">// reverse turns a→b→c into c→b→a and returns the new head.
+func reverse(head *Node) *Node {
+	var prev *Node
+	cur := head
+	for cur != nil {
+		next := cur.Next // save it: the next line destroys it
+		cur.Next = prev
+		prev = cur
+		cur = next
+	}
+	return prev
+}</code></pre>
+	<ol>
+		<li><strong>Save <code>next</code> first.</strong> After <code>cur.Next = prev</code>, the rest of the list is unreachable unless you kept its address.</li>
+		<li><strong>Return <code>prev</code>, not <code>cur</code>.</strong> The loop ends when <code>cur</code> is <code>nil</code>; the last node flipped, the old tail, is <code>prev</code>.</li>
+		<li><strong>Edge cases come free.</strong> An empty list skips the loop and returns <code>nil</code>; one node flips to point at <code>nil</code>, which it already did.</li>
+	</ol>
+
+	<h2><span class="section-no">§ 5</span>Fast and slow pointers</h2>
+	<p>Two runners start together on a track; one runs twice as fast. When the fast one finishes, the slow one is exactly halfway. That finds the <strong>middle</strong> of a list in one pass without knowing its length:</p>
+<pre><code class="language-go">// middle returns the middle node (the second of two middles).
+func middle(head *Node) *Node {
+	slow, fast := head, head
+	for fast != nil &amp;&amp; fast.Next != nil {
+		slow = slow.Next
+		fast = fast.Next.Next
+	}
+	return slow
+}</code></pre>
+	<p>The loop condition checks <code>fast</code> before <code>fast.Next</code>: Go evaluates <code>&amp;&amp;</code> left to right and stops early, so <code>fast.Next</code> is never read through a <code>nil</code> pointer. Reading a field of a <code>nil</code> pointer panics.</p>
+	<p>Now suppose the track is a loop: some node's <code>Next</code> points back to an earlier node, a <strong>cycle</strong>. A plain walk never ends. But two runners on a circular track must meet: each step the fast one gains one node on the slow one, so once both are in the loop the gap closes by one per step and cannot jump over zero. If <code>fast</code> reaches <code>nil</code>, there was no loop. This is <strong>Floyd's cycle detection</strong>, also called tortoise and hare.</p>
+	<div id="viz-floyd"></div>
+	<p>The second phase finds where the cycle starts. Say the tail before the cycle has <code>t</code> nodes, and they meet <code>x</code> steps into the cycle. Slow has walked <code>t + x</code>, fast twice that; the extra <code>t + x</code> that fast ran was whole laps of the cycle. So walking <code>t</code> more steps from the meeting point completes a lap and lands exactly on the cycle's first node. A pointer starting at the head also reaches that node after <code>t</code> steps, so walk both one step at a time and they meet there.</p>
+<pre><code class="language-go">// cycleStart returns the first node of the cycle, or nil.
+func cycleStart(head *Node) *Node {
+	slow, fast := head, head
+	for fast != nil &amp;&amp; fast.Next != nil {
+		slow = slow.Next
+		fast = fast.Next.Next
+		if slow == fast { // compare addresses, not values
+			p := head
+			for p != slow {
+				p = p.Next
+				slow = slow.Next
+			}
+			return p
+		}
+	}
+	return nil
+}</code></pre>
+	<p>Note <code>slow == fast</code> compares the pointers, meaning “the same node”, not “nodes with equal values”. That is exactly what we want. A map of visited nodes (<code>map[*Node]bool</code>) also detects cycles, but uses <code>O(n)</code> memory; Floyd uses <code>O(1)</code>.</p>
+
+	<h2><span class="section-no">§ 6</span>Merging two sorted lists</h2>
+	<p>The merge from merge sort (<a href="10-sorting-fast.html">lesson 10</a>), but no new memory: we relink the existing nodes. A dummy gives us somewhere to hang the first one, and <code>tail</code> marks the end of the merged list.</p>
+<pre><code class="language-go">// mergeTwo merges two sorted lists by relinking their nodes.
+func mergeTwo(a, b *Node) *Node {
+	dummy := &amp;Node{}
+	tail := dummy
+	for a != nil &amp;&amp; b != nil {
+		if a.Val &lt;= b.Val {
+			tail.Next = a
+			a = a.Next
+		} else {
+			tail.Next = b
+			b = b.Next
+		}
+		tail = tail.Next
+	}
+	if a != nil { // one list is left; hang all of it on in one step
+		tail.Next = a
+	} else {
+		tail.Next = b
+	}
+	return dummy.Next
+}</code></pre>
+	<p>The leftover step is <code>O(1)</code> here, where the slice version had to copy: the rest of a list is already a list.</p>
+
+	<h2><span class="section-no">§ 7</span>When lists beat slices, and when they don't</h2>
+	<p>On paper, lists win at inserting and deleting. In practice, in Go, a slice wins almost every time, for one reason: <strong>cache locality</strong>. The processor does not fetch single bytes from main memory; it fetches 64-byte <strong>cache lines</strong>, and it prefetches the next ones when you read in order. A slice of <code>int</code> puts 8 values in each line, so a loop over it runs at the speed of the cache. List nodes are scattered, so each <code>n = n.Next</code> can be a cache miss, about a hundred times slower than a cache hit. Every node is also a separate allocation that the garbage collector has to track.</p>
+	<p>So, for a list of numbers you scan, a slice is faster even with “slow” inserts in the middle, until it gets large. Lists earn their place when:</p>
+	<ul>
+		<li>you already hold a pointer to the node, and must remove it or insert next to it in <code>O(1)</code>. The <strong>LRU cache</strong> (problem 146) pairs a map from key to node with a doubly linked list for exactly this;</li>
+		<li>items must never move in memory, because other code holds pointers to them;</li>
+		<li>you splice whole chains together, as in the merge above;</li>
+		<li>the problem gives you one, as interview problems do.</li>
+	</ul>
+	<p>Go ships a doubly linked list, <a href="https://pkg.go.dev/container/list"><code>container/list</code></a>. It stores <code>any</code> values, so you lose type safety; in contests, people write the tiny struct by hand, or simulate a list with two index slices <code>next[i]</code> and <code>prev[i]</code>, which is also cache-friendly.</p>
+
+	<h2><span class="section-no">§ 8</span>Patterns and bugs</h2>
+	<p>Recognition cues:</p>
+	<ul>
+		<li><strong>The head might change</strong> (delete, insert at front, merge, partition): dummy node.</li>
+		<li><strong>“Middle”, “cycle”, “k-th from the end”</strong>: two pointers at different speeds or with a gap. For k-th from the end, move <code>fast</code> k steps ahead, then move both until <code>fast</code> hits the end.</li>
+		<li><strong>“Reverse”</strong>, including “reverse a part” or “is it a palindrome”: the three-pointer loop, often after finding the middle.</li>
+		<li><strong>A sequence of numbers where following <code>i → a[i]</code> must loop</strong>: it is a list in disguise; Floyd applies (problem 287).</li>
+		<li><strong>O(1) removal of a known item, plus lookup by key</strong>: map + doubly linked list.</li>
+	</ul>
+	<p>Common bugs: reading <code>n.Next</code> when <code>n</code> is <code>nil</code> (a panic, so always check the loop condition order); losing the rest of the list by overwriting <code>Next</code> before saving it; forgetting that deleting needs the <em>previous</em> node; advancing <code>prev</code> right after a delete and skipping a node; and returning <code>head</code> after an operation that changed it.</p>
+
+	<h2><span class="section-no">§ 9</span>Complexity</h2>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Operation</th><th>Linked list</th><th>Slice</th></tr></thead>
+		<tbody>
+			<tr><td>Access the i-th item</td><td><code>O(i)</code></td><td><code>O(1)</code></td></tr>
+			<tr><td>Insert / delete at the front</td><td><code>O(1)</code></td><td><code>O(n)</code></td></tr>
+			<tr><td>Insert / delete after a node you hold</td><td><code>O(1)</code></td><td><code>O(n)</code> (shift)</td></tr>
+			<tr><td>Append at the end</td><td><code>O(1)</code> with a tail pointer, else <code>O(n)</code></td><td><code>O(1)</code> amortised</td></tr>
+			<tr><td>Reverse, middle, cycle check, merge</td><td><code>O(n)</code> time, <code>O(1)</code> space</td><td>—</td></tr>
+			<tr><td>Memory per item</td><td>value + 8-byte pointer + allocation</td><td>value</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 10</span>Check yourself</h2>
+	<p>Answer out loud before you open each one.</p>
+	<details class="recall"><summary>In <code>insertAfter</code>, what goes wrong if you write <code>n.Next = newNode</code> before setting <code>newNode.Next</code>?</summary><div class="a">You've overwritten the only pointer to the rest of the list. <code>newNode.Next = n.Next</code> would then point at <code>newNode</code> itself, making a one-node cycle, and the old rest of the list is lost.</div></details>
+	<details class="recall"><summary>Why does the dummy-head version of <code>removeAll</code> need no special case for the head?</summary><div class="a">Because every real node, including the head, now has a node before it, and deleting means changing the previous node's <code>Next</code>. The real head is returned as <code>dummy.Next</code>, whatever it became.</div></details>
+	<details class="recall"><summary>Why can't the fast pointer “jump over” the slow one inside a cycle?</summary><div class="a">Each step, fast moves 2 and slow moves 1, so the gap between them (measured along the cycle) shrinks by exactly 1. A gap that shrinks by 1 each step must hit 0.</div></details>
+	<details class="recall"><summary>For <code>1→2→3→4→5→6</code>, which node does <code>middle</code> return? And for <code>1→2→3→4→5</code>?</summary><div class="a">4 for six nodes (the second middle), 3 for five. Trace it: <code>fast</code> stops at <code>nil</code> (even length) or the last node (odd length).</div></details>
+	<details class="recall"><summary>Name one reason a slice is usually faster than a list for scanning, even though both are <code>O(n)</code>.</summary><div class="a">Cache locality: slice items are contiguous, so each 64-byte cache line brings several items and the prefetcher reads ahead. List nodes are scattered, so many <code>n.Next</code> hops are cache misses.</div></details>
+
+	<div class="noai"><span class="label">Drill by hand · AI off</span>
+	<p>Do these with no assistant, no autocomplete, and no peeking at the code above. Paper is fine for the traces. Tick each one as you finish; your progress is saved on this device.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="drill-1" aria-label="Drill 1 done"><div><p><strong>Trace on paper.</strong> Reverse <code>1→2→3</code>. After each iteration write <code>prev</code>, <code>cur</code>, and the two partial lists (the one starting at <code>prev</code> and the one starting at <code>cur</code>).</p>
+		<details class="recall"><summary>Check your trace</summary><div class="a">Start: prev = nil, cur = 1. After 1: prev = 1 (<code>1→nil</code>), cur = 2 (<code>2→3→nil</code>). After 2: prev = 2 (<code>2→1→nil</code>), cur = 3 (<code>3→nil</code>). After 3: prev = 3 (<code>3→2→1→nil</code>), cur = nil. Return 3.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-2" aria-label="Drill 2 done"><div><p><strong>Trace Floyd.</strong> Nodes 0→1→2→3→4→5, and 5 points back to 2. Write slow and fast after every step until they meet, then run phase two.</p>
+		<details class="recall"><summary>Check your trace</summary><div class="a">(slow, fast): (1, 2) → (2, 4) → (3, 2) → (4, 4), meet at 4. Phase two: p = 0, slow = 4 → (1, 5) → (2, 2). The cycle starts at node 2. Tail t = 2, and 2 steps from the meeting point (4→5→2) land on it.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-3" aria-label="Drill 3 done"><div><p><strong>Blank file, fifteen minutes.</strong> From memory: the <code>Node</code> type, a <code>fromSlice</code> builder, a <code>String</code> printer, and <code>reverse</code>. Test on an empty list, one node, two nodes and five nodes.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-4" aria-label="Drill 4 done"><div><p><strong>Dummy head.</strong> Write <code>removeAll</code> first <em>without</em> a dummy node, then with one. Test on <code>[6 6 1 6 2 6]</code> removing 6, and on a list of only 6s. Notice which version needed more <code>if</code>s.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-5" aria-label="Drill 5 done"><div><p><strong>Blank file, ten minutes.</strong> Write <code>mergeTwo</code> and <code>middle</code> from memory. Then combine them with a split at the middle into merge sort for a list (problem 148).</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-6" aria-label="Drill 6 done"><div><p><strong>Explain it.</strong> Out loud: why phase two of Floyd's algorithm lands on the start of the cycle. Use <code>t</code>, <code>x</code> and the cycle length <code>c</code>.</p></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 11</span>Problems</h2>
+	<p>Do them in order. Give each one 30–45 minutes of honest effort before reading any hint. Draw boxes and arrows on paper before you write a line of code; list bugs are almost always visible in the drawing.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th></th><th>Problem</th><th>Where</th><th>Level</th><th>Why it's here</th></tr></thead>
+		<tbody>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-206" aria-label="Done"></td><td><a href="https://leetcode.com/problems/reverse-linked-list/">206. Reverse Linked List</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>§ 4, now alone. Then do it recursively.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-21" aria-label="Done"></td><td><a href="https://leetcode.com/problems/merge-two-sorted-lists/">21. Merge Two Sorted Lists</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Dummy node and a tail pointer.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-876" aria-label="Done"></td><td><a href="https://leetcode.com/problems/middle-of-the-linked-list/">876. Middle of the Linked List</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Fast and slow, the gentle version.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-141" aria-label="Done"></td><td><a href="https://leetcode.com/problems/linked-list-cycle/">141. Linked List Cycle</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Floyd, phase one.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-203" aria-label="Done"></td><td><a href="https://leetcode.com/problems/remove-linked-list-elements/">203. Remove Linked List Elements</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>§ 3: why the dummy exists.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-234" aria-label="Done"></td><td><a href="https://leetcode.com/problems/palindrome-linked-list/">234. Palindrome Linked List</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Middle, reverse the second half, compare.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-2162" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/2162">Josephus Problem I</a></td><td>CSES</td><td><span class="tag easy">Easy</span></td><td>A circular list, deleting every second node.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-19" aria-label="Done"></td><td><a href="https://leetcode.com/problems/remove-nth-node-from-end-of-list/">19. Remove Nth Node From End of List</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Two pointers with a gap, plus a dummy.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-142" aria-label="Done"></td><td><a href="https://leetcode.com/problems/linked-list-cycle-ii/">142. Linked List Cycle II</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Floyd, phase two.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-143" aria-label="Done"></td><td><a href="https://leetcode.com/problems/reorder-list/">143. Reorder List</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Middle + reverse + merge in one problem.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-287" aria-label="Done"></td><td><a href="https://leetcode.com/problems/find-the-duplicate-number/">287. Find the Duplicate Number</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>A list hidden in an array; Floyd finds the entry.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc225_d" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc225/tasks/abc225_d">ABC225 D. Play Train</a></td><td>AtCoder</td><td><span class="tag medium">400 pts</span></td><td>Linking and unlinking with <code>prev</code>/<code>next</code> arrays.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc344_e" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc344/tasks/abc344_e">ABC344 E. Insert or Erase</a></td><td>AtCoder</td><td><span class="tag medium">475 pts</span></td><td>A doubly linked list indexed by a map.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-146" aria-label="Done"></td><td><a href="https://leetcode.com/problems/lru-cache/">146. LRU Cache</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>The real-world reason lists exist.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-1154E" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/1154/E">1154E. Two Teams</a></td><td>Codeforces</td><td><span class="tag hard">1800</span></td><td>Delete ranges fast from an index-based list.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-25" aria-label="Done"></td><td><a href="https://leetcode.com/problems/reverse-nodes-in-k-group/">25. Reverse Nodes in k-Group</a></td><td>LeetCode</td><td><span class="tag hard">Hard</span></td><td>Reversal with careful reconnection.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-23" aria-label="Done"></td><td><a href="https://leetcode.com/problems/merge-k-sorted-lists/">23. Merge k Sorted Lists</a></td><td>LeetCode</td><td><span class="tag hard">Hard</span></td><td>Merge in pairs now; with a heap after lesson 18.</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 12</span>Go deeper</h2>
+	<ul>
+		<li><a href="https://visualgo.net/en/list">VisuAlgo — Linked list</a>. Singly and doubly linked lists, stacks and queues, animated on your own inputs.</li>
+		<li><a href="https://pkg.go.dev/container/list"><code>container/list</code></a>. Read the source: it is short, and it uses a sentinel node in a ring, the dummy head idea taken all the way.</li>
+		<li><a href="https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/">MIT 6.006 (Spring 2020)</a> — lecture 2, “Data structures and dynamic arrays”: linked lists against arrays, with the amortised analysis of appending.</li>
+	</ul>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've read this lesson and done the drills.</label>
+
+	<nav class="pager" aria-label="Lessons">
+		<a class="prev" href="10-sorting-fast.html"><small>Previous</small>10 · Merge sort, quicksort &amp; counting sort</a>
+		<a class="next" href="12-stacks-queues.html"><small>Next</small>12 · Stacks &amp; queues</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+<script>
+(function () {
+	const R = 20, DX = 84, Y = 70;
+
+	/* ---------- viz 1: reversing, nodes keyed by identity ---------- */
+	function traceReverse(input) {
+		const vals = String(input).trim().split(/[\s,→>-]+/).filter(Boolean).map(Number);
+		if (!vals.length || vals.length > 7 || vals.some((x) => !Number.isInteger(x) || Math.abs(x) > 99))
+			throw new Error('Use 1 to 7 whole numbers between −99 and 99, e.g. 1 2 3 4');
+		const n = vals.length;
+		const next = vals.map((_, i) => (i + 1 < n ? i + 1 : 'nilR')); // node id -> id, or a nil marker
+		const S = [];
+		let prev = 'nilL', cur = 0, nxt = null;
+		const snap = (line, note, ex = {}) =>
+			S.push({ vals, next: next.slice(), prev, cur, nxt, line, note, flip: ex.flip ?? null, final: !!ex.final, order: ex.order || null,
+				vars: { prev: prev === 'nilL' ? 'nil' : vals[prev], cur: cur === 'nilR' ? 'nil' : vals[cur], ...(nxt != null ? { next: nxt === 'nilR' ? 'nil' : vals[nxt] } : {}) } });
+		snap([2, 3], `Nothing is reversed yet: <code>prev = nil</code> is the (empty) reversed part, and <code>cur</code> is the head, ${vals[0]}.`);
+		while (cur !== 'nilR') {
+			nxt = next[cur];
+			snap(5, `Save <code>next = cur.Next</code> (${nxt === 'nilR' ? 'nil' : vals[nxt]}). The next line overwrites <code>cur.Next</code>, and this is the only way back to the rest of the list.`);
+			next[cur] = prev;
+			snap(6, `<code>cur.Next = prev</code>: ${vals[cur]} now points back to ${prev === 'nilL' ? 'nil, because it will be the new tail' : vals[prev]}. The list is in two pieces now; only <code>next</code> keeps the right-hand piece alive.`, { flip: cur });
+			prev = cur;
+			cur = nxt;
+			snap([7, 8], `Step both forward: <code>prev = cur</code>, <code>cur = next</code>. The reversed part grew by one node: ${prev === 0 ? vals[0] : 'it now starts at ' + vals[prev]}.`);
+		}
+		nxt = null;
+		const order = [];
+		for (let k = prev; k !== 'nilL'; k = next[k]) order.push(k);
+		snap(10, `<code>cur</code> is <code>nil</code>, so every arrow has been turned. Return <code>prev</code> (${vals[prev]}), the new head. Redrawn in list order: ${order.map((k) => vals[k]).join(' → ')} → nil. ${n} nodes, ${n} flips: <code>O(n)</code> time, <code>O(1)</code> extra space.`, { final: true, order });
+		return S;
+	}
+
+	function renderReverse(s, st) {
+		const n = st.vals.length;
+		const pos = {};
+		if (st.order) {
+			st.order.forEach((id, k) => (pos[id] = DX * (k + 1)));
+			pos.nilL = DX * (n + 1); // the old head's nil is now at the far end
+		} else {
+			st.vals.forEach((_, id) => (pos[id] = DX * (id + 1)));
+			pos.nilL = 0;
+			pos.nilR = DX * (n + 1);
+		}
+		const isNil = (k) => k === 'nilL' || k === 'nilR';
+		for (const k of ['nilL', 'nilR']) {
+			if (k === 'nilR' && st.final) continue;
+			s.text(k, pos[k], Y, 'nil', { size: 13, fill: 'red', mono: true });
+		}
+		st.vals.forEach((v, id) => {
+			let style = {};
+			if (st.final) style = { fill: 'greenWash', stroke: 'green', color: 'green', weight: 600 };
+			else if (id === st.cur) style = { fill: 'mark', sw: 2 };
+			s.node(`n:${id}`, pos[id], Y, v, { r: R, ...style });
+			const t = st.next[id];
+			s.edge(`e:${id}`, pos[id], Y, pos[t], Y, { arrow: true, r1: R, r2: isNil(t) ? 13 : R, color: st.flip === id ? 'blue' : 'ink', sw: st.flip === id ? 2 : 1.2 });
+		});
+		// pointers below; merge labels that land on the same spot
+		const at = new Map();
+		const put = (k, label, color) => {
+			if (k == null) return;
+			const x = pos[k];
+			if (at.has(x)) at.get(x).label += ' = ' + label;
+			else at.set(x, { label, color });
+		};
+		if (!st.final) {
+			put(st.prev, 'prev', 'blue');
+			put(st.cur, 'cur', 'ink');
+			put(st.nxt, 'next', 'red');
+		} else put(st.order[0], 'head', 'green');
+		const names = ['p0', 'p1', 'p2'];
+		[...at.entries()].forEach(([x, { label, color }], k) => s.pointer(names[k] + ':' + label.split(' ')[0], x, Y + R, label, { color }));
+	}
+
+	Viz.player('#viz-reverse', {
+		width: 600, height: 150,
+		label: 'Reversing a linked list, step by step',
+		code: `
+func reverse(head *Node) *Node {
+	var prev *Node
+	cur := head
+	for cur != nil {
+		next := cur.Next
+		cur.Next = prev
+		prev = cur
+		cur = next
+	}
+	return prev
+}`,
+		input: { label: 'List values (up to 7)', value: '1 2 3 4 5' },
+		build: traceReverse,
+		render: renderReverse,
+	});
+
+	/* ---------- viz 2: Floyd's cycle detection ---------- */
+	function traceFloyd(input) {
+		const m = String(input).trim().split(/[\s,]+/).filter(Boolean).map(Number);
+		const [t, c] = m;
+		if (m.length !== 2 || !Number.isInteger(t) || !Number.isInteger(c) || t < 0 || t > 6 || !(c === 0 || (c >= 3 && c <= 8)) || t + c < 1)
+			throw new Error('Two numbers: tail length (0–6) and cycle length (3–8, or 0 for no cycle). e.g. 3 5');
+		const n = t + c;
+		const next = [...Array(n).keys()].map((i) => (i + 1 < n ? i + 1 : c ? t : null));
+		const S = [];
+		let slow = 0, fast = 0, p = null, steps = 0, phase = 1;
+		const snap = (line, note, ex = {}) => S.push({ t, c, n, next, slow, fast, p, phase, meet: ex.meet ?? null, found: ex.found ?? null, line, note,
+			vars: { slow, fast: fast ?? 'nil', ...(p != null ? { p } : {}), steps } });
+		snap(2, `Both pointers start at the head, node 0. ${c ? `(Secretly: a tail of ${t} node${t === 1 ? '' : 's'}, then a cycle of ${c}.)` : '(Secretly: no cycle.)'}`);
+		while (true) {
+			if (fast == null || next[fast] == null) {
+				const at = fast;
+				fast = null;
+				snap([3, 15], `<code>fast</code> ${at == null ? 'is' : `is at node ${at}, whose <code>Next</code> is`} <code>nil</code>: it ran off the end, so the list has an end and <b>no cycle</b>. Return <code>nil</code>.`, {});
+				return S;
+			}
+			slow = next[slow];
+			fast = next[next[fast]];
+			steps++;
+			if (fast === slow) {
+				snap(6, `Slow steps to ${slow}, fast jumps two to ${fast}. <b>They are on the same node</b>: fast lapped slow, which is only possible on a loop. There is a cycle.`, { meet: slow });
+				break;
+			}
+			snap([4, 5], `Slow steps to ${slow}; fast jumps two to ${fast ?? 'nil'}. ${fast == null ? 'Fast has run off the end.' : slow >= t && fast >= t ? `Both are in the loop now, and each step fast closes the gap by one.` : `Fast is ahead; if there is a loop, it will come round behind slow.`}`);
+		}
+		phase = 2;
+		p = 0;
+		snap(7, `Phase two: start <code>p</code> at the head and leave <code>slow</code> at the meeting point. Both now walk one step at a time.`, {});
+		while (p !== slow) {
+			p = next[p];
+			slow = next[slow];
+			steps++;
+			if (p === slow) {
+				snap(12, `<code>p</code> and <code>slow</code> meet at node <b>${p}</b>: the first node of the cycle. It took ${t} step${t === 1 ? '' : 's'}, exactly the tail length.`, { found: p });
+				return S;
+			}
+			snap([9, 10], `<code>p</code> → ${p}, <code>slow</code> → ${slow}. Not the same node yet.`);
+		}
+		snap(12, `<code>p == slow</code> already: they met at the head, so the cycle starts at node <b>0</b> (there is no tail).`, { found: 0 });
+		return S;
+	}
+
+	function renderFloyd(s, st) {
+		const { t, c, n } = st;
+		const pos = [];
+		const gap = 72;
+		for (let i = 0; i < t; i++) pos.push({ x: i * gap, y: 0 });
+		if (c) {
+			const rad = gap / (2 * Math.sin(Math.PI / c));
+			const cx = t * gap + rad;
+			for (let k = 0; k < c; k++) {
+				const a = Math.PI + (2 * Math.PI * k) / c;
+				pos.push({ x: cx + rad * Math.cos(a), y: rad * Math.sin(a) });
+			}
+		}
+		for (let i = 0; i < n; i++) {
+			const j = st.next[i];
+			if (j == null) {
+				s.edge(`e:${i}`, pos[i].x, 0, pos[i].x + 58, 0, { arrow: true, r1: R });
+				s.text('nil', pos[i].x + 72, 0, 'nil', { size: 13, fill: 'red', mono: true });
+			} else s.edge(`e:${i}`, pos[i].x, pos[i].y, pos[j].x, pos[j].y, { arrow: true, r1: R, r2: R });
+		}
+		for (let i = 0; i < n; i++) {
+			let style = {};
+			if (st.found === i) style = { fill: 'greenWash', stroke: 'green', color: 'green', sw: 2, weight: 600 };
+			else if (st.meet === i) style = { fill: 'mark', stroke: 'green', sw: 2 };
+			else if (i === st.slow && i === st.fast && st.phase === 1) style = { fill: 'mark', sw: 2 };
+			else if (i === st.slow) style = { fill: 'blueWash', stroke: 'blue', sw: 2 };
+			else if (i === st.fast && st.phase === 1) style = { fill: 'redWash', stroke: 'red', sw: 2 };
+			else if (i === st.p) style = { fill: 'amberWash', stroke: 'amber', sw: 2 };
+			s.node(`n:${i}`, pos[i].x, pos[i].y, i, { r: R, ...style });
+		}
+		// moving name tags: slow below its node, fast above, p further below
+		const tag = (key, i, dy, label, color) => { if (i != null) s.text(key, pos[i].x, pos[i].y + dy, label, { size: 12, fill: color, weight: 600 }); };
+		tag('tag-slow', st.slow, R + 13, 'slow', 'blue');
+		if (st.phase === 1) tag('tag-fast', st.fast, -R - 13, 'fast', 'red');
+		tag('tag-p', st.p, R + 27, 'p', 'amber');
+	}
+
+	Viz.player('#viz-floyd', {
+		width: 600, height: 260,
+		label: "Floyd's cycle detection, step by step",
+		code: `
+func cycleStart(head *Node) *Node {
+	slow, fast := head, head
+	for fast != nil && fast.Next != nil {
+		slow = slow.Next
+		fast = fast.Next.Next
+		if slow == fast {
+			p := head
+			for p != slow {
+				p = p.Next
+				slow = slow.Next
+			}
+			return p
+		}
+	}
+	return nil
+}`,
+		input: { label: 'Tail length, cycle length', value: '3 5' },
+		build: traceFloyd,
+		render: renderFloyd,
+	});
+})();
+</script>
+</body>
+</html>

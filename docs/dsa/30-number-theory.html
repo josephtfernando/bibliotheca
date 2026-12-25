@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Number theory — Bibliotheca</title>
+<meta name="description" content="Number theory for contests: gcd by Euclid, the sieve of Eratosthenes, factorisation in O(√n), arithmetic mod 1e9+7, fast exponentiation, modular inverses and nCr mod p. In Go, with step-through animations.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="dsa/30-number-theory">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Data structures &amp; algorithms</a> / Part VIII / Lesson 30</p>
+
+	<header class="hero">
+		<p class="kicker">Lesson 30 · Contest toolkit</p>
+		<h1>Number theory</h1>
+		<p class="dek">Six small algorithms about whole numbers. They show up in every contest, usually inside the phrase “print the answer modulo 10⁹+7”.</p>
+		<div class="meta"><span>Reading ≈ 35 min</span><span>Practice ≈ 5 h</span><span>Needs: <a href="29-bits.html">Bit manipulation</a>, <a href="01-complexity.html">Big-O</a></span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>The idea</h2>
+	<p>You are tiling a floor 21 tiles long and 6 wide with square tiles, all the same size, no cutting. What is the biggest tile that works? Its side must divide 21 and divide 6. The answer is the <strong>greatest common divisor</strong>, <code>gcd(21, 6)</code>.</p>
+	<p>You could try every size from 6 down. Euclid's idea, about 2300 years old, is faster. Lay the biggest squares you can (6 × 6) along the floor. Three fit, and a 3 × 6 strip is left over. Any tile that fits the whole floor also fits the 6 × 6 squares, so it must fit the leftover strip too. Now solve the smaller problem: the strip. Two 3 × 3 squares fill it exactly. So 3 is the answer.</p>
+
+	<figure>
+		<svg class="illus draw" viewBox="14 4 462 178" aria-labelledby="fig1">
+			<title id="fig1">A 21 by 6 rectangle cut into three 6 by 6 squares and a 3 by 6 strip, which is cut into two 3 by 3 squares: gcd(21, 6) is 3</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round">
+				<rect x="40" y="30" width="420" height="120"/>
+				<line x1="160" y1="30" x2="160" y2="150"/><line x1="280" y1="30" x2="280" y2="150"/><line x1="400" y1="30" x2="400" y2="150"/>
+			</g>
+			<g fill="none" stroke="#0000ee" stroke-width="1.6">
+				<rect x="400" y="30" width="60" height="60"/><rect x="400" y="90" width="60" height="60"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif" text-anchor="middle">
+				<text x="250" y="20">21</text><text x="28" y="94">6</text>
+				<text x="100" y="94">6 × 6</text><text x="220" y="94">6 × 6</text><text x="340" y="94">6 × 6</text>
+				<text x="430" y="64" fill="#0000ee">3</text><text x="430" y="124" fill="#0000ee">3</text>
+				<text x="150" y="172">21 = 3 · 6 + 3</text><text x="290" y="172">6 = 2 · 3 + 0</text>
+				<text x="420" y="172" fill="#0000ee">gcd(21, 6) = 3</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — Cut off the biggest squares, then repeat on what is left. The last square size is the gcd.</figcaption>
+	</figure>
+
+	<p>“Cut off as many 6s as fit, keep the rest” is division with remainder: <code>21 mod 6 = 3</code>. So the rule is <strong><code>gcd(a, b) = gcd(b, a mod b)</code></strong>, and it stops when the remainder is 0. Each line of Euclid's algorithm is one round of cutting.</p>
+
+	<div class="note"><span class="label">Words you need</span>
+	<p><strong><code>d</code> divides <code>n</code></strong> (written <code>d | n</code>) means <code>n mod d == 0</code>. A <strong>prime</strong> is a number above 1 whose only divisors are 1 and itself. <strong><code>a mod m</code></strong> is the remainder after dividing by <code>m</code>; in Go it is <code>a % m</code>.</p></div>
+
+	<h2><span class="section-no">§ 2</span>Watch it</h2>
+	<p>The same cutting, drawn as bars. The top bar is <code>a</code>, the bottom is <code>b</code>. Lay copies of <code>b</code> along <code>a</code>; the amber leftover is <code>a mod b</code>, and it drops down to become the next <code>b</code>. After each round the picture zooms in so the larger bar fills the width again.</p>
+	<div id="viz-gcd"></div>
+	<p>Why is it allowed? If <code>d</code> divides both <code>a</code> and <code>b</code>, it divides <code>a − q·b</code>, which is the remainder. Going the other way, if <code>d</code> divides <code>b</code> and the remainder, it divides <code>q·b + remainder = a</code>. So both pairs have exactly the same common divisors, and therefore the same greatest one. And it is fast: every two rounds the numbers at least halve, so it takes <code>O(log min(a, b))</code> rounds.</p>
+
+	<h2><span class="section-no">§ 3</span>The code</h2>
+<pre><code class="language-go">func gcd(a, b int) int {
+	for b != 0 {
+		a, b = b, a%b // gcd(a, b) == gcd(b, a mod b)
+	}
+	return a
+}
+
+func lcm(a, b int) int { return a / gcd(a, b) * b } // divide first: a*b may overflow</code></pre>
+	<p>The <strong>least common multiple</strong> is the smallest number both divide: the first time two clocks with periods <code>a</code> and <code>b</code> tick together. It satisfies <code>gcd · lcm = a · b</code>. Three details:</p>
+	<ol>
+		<li><strong><code>gcd(a, 0) = a</code>.</strong> Every number divides 0. The loop handles it: if <code>b</code> starts at 0 it returns <code>a</code> at once. So the gcd of a whole slice starts from 0: <code>g := 0; for _, v := range a { g = gcd(g, v) }</code>.</li>
+		<li><strong>Order doesn't matter.</strong> If <code>a &lt; b</code>, the first round computes <code>a % b == a</code> and simply swaps them.</li>
+		<li><strong>Negative inputs give a negative gcd in Go</strong>, because <code>%</code> keeps the sign of the left operand (§ 6). Pass absolute values.</li>
+	</ol>
+
+	<h2><span class="section-no">§ 4</span>Primes: the sieve of Eratosthenes</h2>
+	<p>To list all primes up to <code>n</code>, don't test each number. Cross them out instead. Write 2…n. The smallest number not crossed out is prime (nothing smaller divides it). Cross out all its multiples, since each has that prime as a factor. Repeat with the next number not crossed out.</p>
+	<div id="viz-sieve"></div>
+<pre><code class="language-go">// sieve returns isPrime[0..n].
+func sieve(n int) []bool {
+	isPrime := make([]bool, n+1)
+	for i := 2; i &lt;= n; i++ {
+		isPrime[i] = true
+	}
+	for p := 2; p*p &lt;= n; p++ {
+		if !isPrime[p] {
+			continue
+		}
+		for m := p * p; m &lt;= n; m += p { // smaller multiples were crossed by smaller primes
+			isPrime[m] = false
+		}
+	}
+	return isPrime
+}</code></pre>
+	<p>Two shortcuts, both visible in the animation. Crossing starts at <code>p·p</code>, because a smaller multiple <code>k·p</code> with <code>k &lt; p</code> has a prime factor smaller than <code>p</code> and was already crossed. And for the same reason the outer loop stops once <code>p·p &gt; n</code>: nothing is left to cross. The total work is <code>n/2 + n/3 + n/5 + …</code> over primes, which is <code>O(n log log n)</code>. In practice that is linear. <code>n = 10<sup>7</sup></code> takes well under a second.</p>
+
+	<h2><span class="section-no">§ 5</span>Factorising in <code>O(√n)</code></h2>
+	<p>Every whole number above 1 is a product of primes in exactly one way: 360 = 2 · 2 · 2 · 3 · 3 · 5. To find them, divide out 2 as often as it goes, then 3, then 4 (never divides: the 2s are gone), then 5, and so on.</p>
+<pre><code class="language-go">// factorize returns the prime factors of n (n &gt;= 1), smallest first, with repeats.
+func factorize(n int) []int {
+	var fs []int
+	for p := 2; p*p &lt;= n; p++ {
+		for n%p == 0 {
+			fs = append(fs, p)
+			n /= p
+		}
+	}
+	if n &gt; 1 { // what is left has no factor &lt;= its square root: it is prime
+		fs = append(fs, n)
+	}
+	return fs
+}</code></pre>
+	<p>Why stop at <code>√n</code>? If <code>n = x · y</code> with both above <code>√n</code>, then <code>x · y &gt; n</code>. So any number that is not prime has a factor at most its square root. When <code>p·p</code> passes what is left of <code>n</code> and it is still above 1, it is prime. For <code>n</code> up to 10<sup>12</sup> that is at most 10<sup>6</sup> trial divisions.</p>
+	<p>The same pairing counts divisors: divisors come in pairs <code>(d, n/d)</code> with <code>d ≤ √n</code>, so one loop to <code>√n</code> finds them all. (Take care when <code>d·d == n</code>: that pair has one divisor, not two.)</p>
+
+	<h2><span class="section-no">§ 6</span>Modular arithmetic</h2>
+	<p>Counting problems have huge answers: the number of paths through a grid can have hundreds of digits. So the problem asks for the answer <strong>modulo 10⁹+7</strong>, the remainder after dividing by 1,000,000,007. Think of a clock with that many hours: you only track where the hand points.</p>
+	<p>Why that number? It is prime, which makes division possible (§ 8). And it is just under 2³⁰, so two values below it add to less than 2³¹ and multiply to less than 2⁶⁰. That fits in Go's 64-bit <code>int</code> with room to spare. (998,244,353 is the other common choice, for the same reasons.)</p>
+	<p>The rule that makes it work: you may take the remainder <em>at any point</em> in a sum or a product, and the final remainder is the same. So reduce after every operation and no value ever grows past about 10<sup>18</sup>.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th>You want</th><th>Write</th><th>Watch out</th></tr></thead>
+		<tbody>
+			<tr><td><code>a + b</code></td><td><code>(a + b) % MOD</code></td><td>both already in <code>[0, MOD)</code></td></tr>
+			<tr><td><code>a · b</code></td><td><code>a * b % MOD</code></td><td>both below 2³¹, or it overflows</td></tr>
+			<tr><td><code>a − b</code></td><td><code>(a - b + MOD) % MOD</code></td><td>Go's <code>%</code> can return a negative</td></tr>
+			<tr><td><code>a / b</code></td><td><code>a * inverse(b) % MOD</code></td><td>never <code>a / b % MOD</code> (§ 8)</td></tr>
+		</tbody>
+	</table></div>
+	<p><strong>Go's <code>%</code> with negative numbers.</strong> Go defines <code>a % m</code> to have the sign of <code>a</code>, so <code>-7 % 3 == -1</code>, not 2. (Python would give 2.) After a subtraction, or with negative input, normalise:</p>
+<pre><code class="language-go">// mod returns a mod m in [0, m), even for negative a.
+func mod(a, m int) int { return (a%m + m) % m }</code></pre>
+
+	<h2><span class="section-no">§ 7</span>Fast exponentiation</h2>
+	<p>To compute <code>a<sup>e</sup> mod m</code> with <code>e</code> near 10<sup>18</sup>, multiplying <code>e</code> times is hopeless. Instead, write <code>e</code> in binary. <code>13 = 8 + 4 + 1</code>, so <code>a<sup>13</sup> = a<sup>8</sup> · a<sup>4</sup> · a<sup>1</sup></code>. The powers <code>a, a², a⁴, a⁸, …</code> each come from squaring the one before. So walk the bits of <code>e</code> from the right, squaring as you go, and multiply into the result the powers whose bit is 1.</p>
+	<div id="viz-pow"></div>
+<pre><code class="language-go">// power returns a^e mod m.
+func power(a, e, m int) int {
+	result := 1
+	a %= m
+	for e &gt; 0 {
+		if e&amp;1 == 1 {
+			result = result * a % m
+		}
+		a = a * a % m // a, a^2, a^4, a^8, ...
+		e &gt;&gt;= 1
+	}
+	return result
+}</code></pre>
+	<p>One loop per bit of <code>e</code>: <code>O(log e)</code>, about 60 rounds for <code>e = 10<sup>18</sup></code>. Note that <code>a %= m</code> comes first: <code>a</code> may start larger than <code>m</code>, and squaring an unreduced value can overflow.</p>
+
+	<h2><span class="section-no">§ 8</span>Division: the modular inverse</h2>
+	<p>You can't divide under a modulus by dividing: <code>(12 / 4) mod 7 = 3</code>, but if 12 had already been reduced to something like 5, <code>5 / 4</code> is not even whole. Instead, multiply by the <strong>inverse</strong>: the number <code>x</code> with <code>b · x ≡ 1 (mod m)</code>, which acts like <code>1/b</code>. Mod 7, the inverse of 4 is 2 (because <code>4 · 2 = 8 ≡ 1</code>), and indeed <code>5 · 2 = 10 ≡ 3</code>.</p>
+	<p><strong>Fermat's little theorem</strong> hands us the inverse when the modulus <code>p</code> is prime: for any <code>a</code> not divisible by <code>p</code>, <code>a<sup>p−1</sup> ≡ 1 (mod p)</code>. Split off one <code>a</code>: <code>a · a<sup>p−2</sup> ≡ 1</code>. So <code>a<sup>p−2</sup></code> is the inverse, and § 7 computes it in 30 rounds.</p>
+<pre><code class="language-go">// inverse returns x with a*x ≡ 1 (mod p), for prime p and a not divisible by p.
+func inverse(a, p int) int { return power(a, p-2, p) }</code></pre>
+	<p>This is the real reason the modulus is prime. With a modulus like 10<sup>9</sup>, numbers sharing a factor with it (2, 5, 10…) have no inverse at all.</p>
+
+	<h2><span class="section-no">§ 9</span><code>nCr</code> mod p</h2>
+	<p>“How many ways to choose <code>r</code> of <code>n</code> things” is <code>n! / (r! (n−r)!)</code>. Mod a prime, precompute every factorial once, and the inverse of every factorial, then each query is two multiplications.</p>
+<pre><code class="language-go">const MOD = 1_000_000_007
+
+// Binomial coefficients mod a prime, after O(n) setup.
+var fact, inv []int
+
+func initFact(n int) {
+	fact = make([]int, n+1)
+	inv = make([]int, n+1)
+	fact[0] = 1
+	for i := 1; i &lt;= n; i++ {
+		fact[i] = fact[i-1] * i % MOD
+	}
+	inv[n] = inverse(fact[n], MOD)
+	for i := n; i &gt; 0; i-- {
+		inv[i-1] = inv[i] * i % MOD // 1/(i-1)! = i/i!
+	}
+}
+
+func nCr(n, r int) int {
+	if r &lt; 0 || r &gt; n {
+		return 0
+	}
+	return fact[n] * inv[r] % MOD * inv[n-r] % MOD
+}</code></pre>
+	<p>Only one call to <code>inverse</code>: the backwards loop gets every other inverse factorial for one multiplication each. Two traps: the product chain needs a <code>% MOD</code> after <em>each</em> multiplication (three values below 2³⁰ multiplied at once overflow), and the trick needs <code>n &lt; MOD</code>, since <code>MOD!</code> is 0 mod <code>MOD</code>.</p>
+
+	<h2><span class="section-no">§ 10</span>Recognising it, and common bugs</h2>
+	<ul>
+		<li><strong>“modulo 10⁹+7”</strong>: reduce after every <code>+</code> and <code>*</code>; division means an inverse.</li>
+		<li><strong>“how many ways to choose / arrange”</strong> with large <code>n</code>: factorials and <code>nCr</code>.</li>
+		<li><strong>A huge exponent, or “repeat k times” with k up to 10<sup>18</sup></strong>: fast exponentiation (of numbers, or later of matrices).</li>
+		<li><strong>Many queries “is x prime?” or “smallest prime factor of x”</strong> for x up to 10<sup>7</sup>: sieve once. <strong>One big x up to 10<sup>12</sup></strong>: trial division to <code>√x</code>.</li>
+		<li><strong>“equal groups”, “tile exactly”, “the step size that reaches all”</strong>: gcd. <strong>“when do they coincide again”</strong>: lcm.</li>
+	</ul>
+	<p>The bugs: forgetting a <code>% MOD</code> between two multiplications; subtracting without adding <code>MOD</code> back; computing <code>a / b % MOD</code>; <code>p*p &lt;= n</code> overflowing when <code>n</code> is near the top of <code>int</code> (rare in Go, common in 32-bit languages); and writing <code>p &lt;= n</code> in the factoriser, which turns <code>O(√n)</code> into <code>O(n)</code> on a large prime.</p>
+
+	<h2><span class="section-no">§ 11</span>Complexity</h2>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Operation</th><th>Time</th><th>Space</th></tr></thead>
+		<tbody>
+			<tr><td><code>gcd(a, b)</code></td><td><code>O(log min(a, b))</code></td><td><code>O(1)</code></td></tr>
+			<tr><td>Sieve up to <code>n</code></td><td><code>O(n log log n)</code></td><td><code>O(n)</code></td></tr>
+			<tr><td>Factorise one <code>n</code></td><td><code>O(√n)</code></td><td><code>O(log n)</code> factors</td></tr>
+			<tr><td><code>a<sup>e</sup> mod m</code>, and the inverse</td><td><code>O(log e)</code></td><td><code>O(1)</code></td></tr>
+			<tr><td><code>nCr</code> mod p, <code>q</code> queries</td><td><code>O(n + log p + q)</code></td><td><code>O(n)</code></td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 12</span>Check yourself</h2>
+	<p>Answer out loud before you open each one.</p>
+	<details class="recall"><summary><span>Why does <code>gcd(a, b) = gcd(b, a mod b)</code>?</span></summary><div class="a"><code>a mod b = a − q·b</code>. Any common divisor of <code>a</code> and <code>b</code> divides that, and any common divisor of <code>b</code> and the remainder divides <code>q·b + remainder = a</code>. Same common divisors, so the same greatest one.</div></details>
+	<details class="recall"><summary><span>In the sieve, why start crossing at <code>p·p</code>?</span></summary><div class="a">A smaller multiple <code>k·p</code> with <code>k &lt; p</code> has a prime factor of <code>k</code>, which is smaller than <code>p</code>, so it was crossed when that prime was processed.</div></details>
+	<details class="recall"><summary><span>What does Go print for <code>-7 % 3</code>, and how do you get 2?</span></summary><div class="a"><code>-1</code>: the result takes the sign of the left operand. <code>(-7%3 + 3) % 3 == 2</code>.</div></details>
+	<details class="recall"><summary><span>How many multiplications does <code>power</code> do for <code>e = 13</code>?</span></summary><div class="a">13 is <code>1101</code>: four rounds, four squarings, three multiplications into the result (one per 1 bit). Seven in all, instead of twelve.</div></details>
+	<details class="recall"><summary><span>Why must the modulus be prime for Fermat's inverse?</span></summary><div class="a">Fermat's theorem <code>a<sup>p−1</sup> ≡ 1</code> only holds for prime <code>p</code>. With a composite modulus, some numbers (those sharing a factor with it) have no inverse at all.</div></details>
+
+	<div class="noai"><span class="label">Drill by hand · AI off</span>
+	<p>Do these with no assistant, no autocomplete, and no peeking at the code above. Paper is fine for the traces. Tick each one as you finish; your progress is saved on this device.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="drill-1" aria-label="Drill 1 done"><div><p><strong>Trace on paper.</strong> Run Euclid on <code>gcd(1071, 462)</code>, one row per round: <code>a b a%b</code>. Then compute <code>lcm(1071, 462)</code>.</p>
+		<details class="recall"><summary><span>Check your trace</span></summary><div class="a">(1071, 462, 147) → (462, 147, 21) → (147, 21, 0) → (21, 0): gcd 21. lcm = 1071 / 21 · 462 = 51 · 462 = 23562.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-2" aria-label="Drill 2 done"><div><p><strong>Trace on paper.</strong> Compute <code>3<sup>13</sup> mod 1000</code> the way <code>power</code> does: one row per bit, with <code>e</code>, the bit, <code>result</code> and <code>a</code>.</p>
+		<details class="recall"><summary><span>Check your trace</span></summary><div class="a">e=13 bit 1: result 3, a 9 · e=6 bit 0: result 3, a 81 · e=3 bit 1: result 243, a 6561 mod 1000 = 561 · e=1 bit 1: result 243·561 = 136323 → 323. Answer 323.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-3" aria-label="Drill 3 done"><div><p><strong>Blank file, fifteen minutes.</strong> Write <code>gcd</code>, <code>sieve</code>, <code>factorize</code> and <code>power</code> from memory. Test: <code>gcd(0, 5)</code>, <code>gcd(7, 0)</code>, the primes below 30, <code>factorize(1)</code>, <code>factorize(97)</code>, <code>factorize(360)</code>, and <code>power(2, 1_000_000_006, 1_000_000_007)</code> (it must be 1, by Fermat).</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-4" aria-label="Drill 4 done"><div><p><strong>Blank file, timed.</strong> Write <code>initFact</code> and <code>nCr</code> from memory. Check <code>nCr(5, 2) = 10</code>, <code>nCr(10, 3) = 120</code>, <code>nCr(3, 5) = 0</code>, and print row 10 of Pascal's triangle to compare by eye.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-5" aria-label="Drill 5 done"><div><p><strong>Explain it.</strong> In five sentences, explain why <code>a<sup>p−2</sup></code> is the inverse of <code>a</code> mod a prime <code>p</code>, and why <code>inv[i-1] = inv[i] * i</code> is correct.</p></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 13</span>Problems</h2>
+	<p>Do them in order. Give each one 30–45 minutes of honest effort before reading any hint. If you read a solution, close it, wait a day, then solve it again from scratch.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th></th><th>Problem</th><th>Where</th><th>Level</th><th>Why it's here</th></tr></thead>
+		<tbody>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1979" aria-label="Done"></td><td><a href="https://leetcode.com/problems/find-greatest-common-divisor-of-array/">1979. Find Greatest Common Divisor of Array</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Euclid, once.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1071" aria-label="Done"></td><td><a href="https://leetcode.com/problems/greatest-common-divisor-of-strings/">1071. Greatest Common Divisor of Strings</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>The gcd of the lengths is the answer's length.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-1325A" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/1325/A">1325A. EhAb AnD gCd</a></td><td>Codeforces</td><td><span class="tag easy">800</span></td><td>gcd(1, x) and lcm(1, x): think before you code.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-26A" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/26/A">26A. Almost Prime</a></td><td>Codeforces</td><td><span class="tag easy">900</span></td><td>Count distinct prime factors.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-204" aria-label="Done"></td><td><a href="https://leetcode.com/problems/count-primes/">204. Count Primes</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>The sieve, exactly.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1095" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1095">Exponentiation</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>§ 7, with <code>0<sup>0</sup> = 1</code>.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-50" aria-label="Done"></td><td><a href="https://leetcode.com/problems/powx-n/">50. Pow(x, n)</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Same loop with floats, and a negative <code>n</code>.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-230B" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/230/B">230B. T-primes</a></td><td>Codeforces</td><td><span class="tag medium">1300</span></td><td>Three divisors means the square of a prime: sieve to 10<sup>6</sup>.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1713" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1713">Counting Divisors</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>Divisor pairs, or a sieve of divisor counts.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1712" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1712">Exponentiation II</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>Fermat lets you reduce an exponent mod <code>p − 1</code>.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1079" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1079">Binomial Coefficients</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>§ 9 on a million queries.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc145_d" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc145/tasks/abc145_d">ABC145 D. Knight</a></td><td>AtCoder</td><td><span class="tag medium">400 pts</span></td><td>Count the moves of each kind, then one <code>nCr</code>.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc156_d" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc156/tasks/abc156_d">ABC156 D. Bouquet</a></td><td>AtCoder</td><td><span class="tag medium">400 pts</span></td><td><code>2<sup>n</sup> − 1</code> minus two <code>nCr</code>, with huge <code>n</code> and small <code>r</code>.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1081" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1081">Common Divisors</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>Count multiples per divisor, sieve style.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-372" aria-label="Done"></td><td><a href="https://leetcode.com/problems/super-pow/">372. Super Pow</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>An exponent given digit by digit.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1082" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1082">Sum of Divisors</a></td><td>CSES</td><td><span class="tag hard">Hard</span></td><td>Group <code>n/i</code> into <code>O(√n)</code> blocks. Come back later.</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 14</span>Go deeper</h2>
+	<ul>
+		<li><a href="https://cses.fi/book/book.pdf"><em>Competitive Programmer's Handbook</em></a>, Antti Laaksonen — chapter 21, “Number theory”, and chapter 22, “Combinatorics”.</li>
+		<li>cp-algorithms: <a href="https://cp-algorithms.com/algebra/euclid-algorithm.html">Euclidean algorithm</a>, <a href="https://cp-algorithms.com/algebra/sieve-of-eratosthenes.html">Sieve of Eratosthenes</a>, <a href="https://cp-algorithms.com/algebra/binary-exp.html">Binary exponentiation</a>, <a href="https://cp-algorithms.com/algebra/module-inverse.html">Modular inverse</a>. Precise, with proofs and variations.</li>
+		<li><a href="https://usaco.guide/gold/modular">USACO Guide — Modular Arithmetic</a>, with practice problems sorted by difficulty.</li>
+	</ul>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've read this lesson and done the drills.</label>
+
+	<nav class="pager" aria-label="Lessons">
+		<a class="prev" href="29-bits.html"><small>Previous</small>29 · Bit manipulation</a>
+		<a class="next" href="31-segment-trees.html"><small>Next</small>31 · Fenwick &amp; segment trees</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+<script>
+(function () {
+	const ints = (s, n, msg) => {
+		const v = s.trim().split(/[\s,]+/).filter(Boolean).map(Number);
+		if (v.length !== n || v.some((x) => !Number.isInteger(x) || x < 0)) throw new Error(msg);
+		return v;
+	};
+
+	// a line drawn above the cells (edge() lines sit underneath them)
+	const front = (s, key, x1, y1, x2, y2, color, sw) => s.el(key, 'line', { x1, y1, x2, y2, stroke: Viz.C[color], 'stroke-width': sw }, { layer: 'front' });
+
+	/* ---------- viz 1: Euclid as cutting bars ---------- */
+	function traceGcd(input) {
+		const [a0, b0] = ints(input, 2, 'Two whole numbers, e.g. 1071 462');
+		if (!a0 || !b0 || a0 > 99999 || b0 > 99999) throw new Error('Two numbers from 1 to 99999, e.g. 1071 462');
+		const seq = [a0, b0]; // r0 = a, r1 = b, r2 = a mod b, ...
+		while (seq[seq.length - 1] !== 0) seq.push(seq[seq.length - 2] % seq[seq.length - 1]);
+				const S = [];
+		const snap = (k, cut, o) => S.push({ seq, k, cut, ...o });
+		snap(0, false, { line: 2, note: `Find <code>gcd(${a0}, ${b0})</code>. Top bar <code>a = ${a0}</code>, bottom bar <code>b = ${b0}</code>.`, vars: { a: a0, b: b0 } });
+		for (let k = 0; seq[k + 1] !== 0; k++) {
+			const a = seq[k], b = seq[k + 1], q = Math.floor(a / b), r = a % b;
+			snap(k, true, { line: 3, note: q === 0
+				? `<code>${a} &lt; ${b}</code>: not even one copy of <code>b</code> fits, so <code>${a} mod ${b} = ${a}</code>. The whole of <code>a</code> drops down: this round just swaps them.`
+				: `${q} cop${q > 1 ? 'ies' : 'y'} of ${b} fit in ${a}: <code>${a} = ${q} · ${b} + ${r}</code>. ${r ? `Any common divisor of ${a} and ${b} also divides the leftover <b>${r}</b>, so <code>gcd(${a}, ${b}) = gcd(${b}, ${r})</code>.` : `Nothing is left over: ${b} divides ${a} exactly.`}`,
+				vars: { a, b, 'a / b': q, 'a % b': r } });
+			snap(k + 1, false, { line: 3, note: r ? `<code>a, b = b, a%b</code>: the old <code>b</code> moves up, the leftover becomes the new <code>b</code>. Same gcd, smaller numbers.` : `<code>a, b = ${b}, 0</code>. The remainder is 0.`, vars: { a: b, b: r } });
+		}
+		const g = seq[seq.length - 2];
+		S.push({ seq, k: seq.length - 2, cut: false, done: true, line: 5, note: `<code>b == 0</code>, so stop. <code>gcd(${a0}, ${b0}) = <b>${g}</b></code>: the last non-zero remainder. ${g === 1 ? 'A gcd of 1 means the two numbers share no factor: they are <b>coprime</b>.' : `Every bar in this run was a whole number of ${g}s.`}`, vars: { gcd: g } });
+		return S;
+	}
+
+	function renderGcd(s, st) {
+		const x0 = 50, yA = 40, yB = 130, h = 40, sc = 600 / Math.max(st.seq[st.k], st.seq[st.k + 1]); // zoom so the larger bar is always full width
+		const a = st.seq[st.k], b = st.seq[st.k + 1];
+		s.rect(`bar:${st.k}`, { x: x0, y: yA, w: Math.max(a * sc, 2), h, fill: st.done ? 'greenWash' : 'paper', stroke: st.done ? 'green' : 'ink', sw: st.done ? 2 : 1 });
+		s.text(`lab:${st.k}`, x0 + (a * sc) / 2, yA - 16, `a = ${a}`, { size: 16, fill: st.done ? 'green' : 'ink', weight: st.done ? 600 : 400 });
+		if (b > 0) {
+			s.rect(`bar:${st.k + 1}`, { x: x0, y: yB, w: Math.max(b * sc, 2), h, fill: 'blueWash', stroke: 'blue' });
+			s.text(`lab:${st.k + 1}`, x0 + (b * sc) / 2, yB + h + 17, `b = ${b}`, { size: 16, fill: 'blue' });
+		}
+		if (st.cut && b > 0) {
+			const q = Math.floor(a / b), r = a % b;
+			for (let j = 1; j <= q; j++) front(s, `tick:${st.k}:${j}`, x0 + j * b * sc, yA, x0 + j * b * sc, yA + h, 'blue', 1.6);
+			// the leftover keeps the key of the bar it becomes, so it drops into place next step
+			if (r) s.rect(`bar:${st.k + 2}`, { x: x0 + q * b * sc, y: yA, w: Math.max(r * sc, 2), h, fill: 'amberWash', stroke: 'amber', sw: 2 });
+			if (q) s.text(`q:${st.k}`, x0 + (q * b * sc) / 2, yA + h + 16, `${q} × ${b}`, { size: 15, fill: 'blue' });
+			if (r) s.text(`lab:${st.k + 2}`, x0 + q * b * sc + (r * sc) / 2, yA + h + 36, `leftover ${r}`, { size: 15, fill: 'amber', weight: 600 });
+		}
+	}
+
+	Viz.player('#viz-gcd', {
+		width: 700, height: 170,
+		label: 'Euclid\'s algorithm as cutting bars',
+		code: `
+func gcd(a, b int) int {
+	for b != 0 {
+		a, b = b, a%b
+	}
+	return a
+}`,
+		input: { label: 'Two numbers, a b', value: '1071 462' },
+		build: traceGcd,
+		render: renderGcd,
+	});
+
+	/* ---------- viz 2: the sieve on a grid ---------- */
+	function traceSieve(input) {
+		const [n] = ints(input, 1, 'One whole number from 2 to 100, e.g. 50');
+		if (n < 2 || n > 100) throw new Error('One whole number from 2 to 100, e.g. 50');
+		const state = Array(n + 1).fill('open'); // open | prime | crossed | new
+		state[1] = 'one';
+		const S = [];
+		const snap = (o) => S.push({ n, state: state.slice(), p: null, ...o });
+		snap({ line: 3, note: `Every number from 2 to ${n} starts as a candidate. 1 is not prime by definition.`, vars: { n } });
+		for (let p = 2; p * p <= n; p++) {
+			if (state[p] !== 'open') continue;
+			state[p] = 'prime';
+			snap({ line: 7, p, note: `<b>${p}</b> is not crossed out, so no smaller prime divides it: <b>${p} is prime</b>.`, vars: { p, 'p·p': p * p } });
+			const hit = [];
+			for (let m = p * p; m <= n; m += p) {
+				if (state[m] === 'open') {
+					hit.push(m);
+					state[m] = 'new';
+				}
+			}
+			snap({ line: 11, p, note: `Cross out multiples of ${p}, starting at <code>${p}·${p} = ${p * p}</code>: ${hit.length ? `${hit.join(', ')} turn red` : 'every one was already crossed'}. ${p > 2 ? `Multiples below ${p * p}, like ${2 * p}, were already crossed by smaller primes, and so were some above it.` : 'None of them can be prime: each has 2 as a factor.'}`, vars: { p, 'p·p': p * p } });
+			state.forEach((v, i) => v === 'new' && (state[i] = 'crossed'));
+		}
+		let p = 2;
+		while (p * p <= n) p++;
+		const before = state.slice();
+		state.forEach((v, i) => v === 'open' && (state[i] = 'prime'));
+		const count = state.filter((v) => v === 'prime').length;
+		S.push({ n, state: before, p: null, line: 6, note: `Next would be <code>p = ${p}</code>, but <code>${p}·${p} = ${p * p} &gt; ${n}</code>. Any non-prime up to ${n} has a factor of at most √${n} ≈ ${Math.sqrt(n).toFixed(1)}, and those are done.`, vars: { p, 'p·p': p * p } });
+		S.push({ n, state: state.slice(), p: null, line: 14, note: `Everything still standing is prime: <b>${count}</b> primes up to ${n}.`, vars: { primes: count } });
+		return S;
+	}
+
+	function renderSieve(s, st) {
+		const W = 40, G = 5, cols = 10;
+		const x0 = (700 - (cols * (W + G) - G)) / 2;
+		for (let v = 1; v <= st.n; v++) {
+			const x = x0 + ((v - 1) % cols) * (W + G), y = 10 + Math.floor((v - 1) / cols) * (W + G);
+			const k = st.state[v];
+			let o = { w: W, h: W, size: 14 };
+			if (k === 'prime') o = { ...o, fill: 'greenWash', stroke: 'green', color: 'green', weight: 600 };
+			if (k === 'crossed' || k === 'one') o = { ...o, fill: 'wash', stroke: 'rule', color: 'muted' };
+			if (k === 'new') o = { ...o, fill: 'redWash', stroke: 'red', color: 'red' };
+			if (v === st.p) o = { ...o, fill: 'mark', stroke: 'ink', color: 'ink', sw: 2 };
+			s.cell(`n:${v}`, x, y, v, o);
+			if (k === 'crossed' || k === 'new') front(s, `x:${v}`, x + 8, y + W - 8, x + W - 8, y + 8, k === 'new' ? 'red' : 'muted', 1.2);
+		}
+	}
+
+	Viz.player('#viz-sieve', {
+		width: 700, height: 470,
+		label: 'The sieve of Eratosthenes on a grid',
+		code: `
+func sieve(n int) []bool {
+	isPrime := make([]bool, n+1)
+	for i := 2; i <= n; i++ {
+		isPrime[i] = true
+	}
+	for p := 2; p*p <= n; p++ {
+		if !isPrime[p] {
+			continue
+		}
+		for m := p * p; m <= n; m += p {
+			isPrime[m] = false
+		}
+	}
+	return isPrime
+}`,
+		input: { label: 'Up to n (2 to 100)', value: '50' },
+		build: traceSieve,
+		render: renderSieve,
+	});
+
+	/* ---------- viz 3: fast exponentiation by the bits of e ---------- */
+	function tracePow(input) {
+		const [a0, e0, m] = ints(input, 3, 'Three numbers: base, exponent, modulus, e.g. 3 13 1000');
+		if (e0 < 1 || e0 > 1023 || m < 2 || m > 1000) throw new Error('Exponent 1 to 1023, modulus 2 to 1000, e.g. 3 13 1000');
+		const L = e0.toString(2).length;
+		const pw = [a0 % m]; // pw[i] = a^(2^i) mod m
+		const S = [];
+		let result = 1, a = a0 % m, e = e0;
+		const snap = (o) => S.push({ L, e0, pw: pw.slice(), result, i: null, used: used.slice(), ...o });
+		const used = [];
+		const parts = [];
+		for (let i = 0; i < L; i++) if ((e0 >> i) & 1) parts.push(1 << i);
+		snap({ line: [2, 3], note: `<code>${e0}</code> in binary is <code>${e0.toString(2)}</code>, so <code>a<sup>${e0}</sup> = ${parts.reverse().map((p) => `a<sup>${p}</sup>`).join(' · ')}</code>. Start with <code>result = 1</code> and <code>a = ${a0} mod ${m} = ${a}</code>, the power for bit 0.`, vars: { e, result, a } });
+		for (let i = 0; e > 0; i++) {
+			if (e & 1) {
+				const before = result;
+				result = (result * a) % m;
+				used.push(i);
+				snap({ line: [5, 6], i, note: `Bit ${i} of the exponent is <b>1</b>, so <code>a<sup>${1 << i}</sup> = ${a}</code> is part of the answer: <code>result = ${before} · ${a} mod ${m} = ${result}</code>.`, vars: { e, 'e&1': 1, result, a } });
+			} else {
+				snap({ line: 5, i, note: `Bit ${i} is <b>0</b>: <code>a<sup>${1 << i}</sup></code> is not part of ${e0}. Skip it.`, vars: { e, 'e&1': 0, result, a } });
+			}
+			const prev = a;
+			a = (a * a) % m;
+			e >>= 1;
+			if (e > 0) {
+				pw.push(a);
+				snap({ line: [8, 9], i, note: `Square for the next bit: <code>a<sup>${2 << i}</sup> = ${prev}² mod ${m} = ${a}</code>. Shift <code>e</code> right: <code>e = ${e}</code>.`, vars: { e, result, a } });
+			}
+		}
+		S.push({ L, e0, pw: pw.slice(), result, i: null, used: used.slice(), done: true, line: 11, note: `<code>e</code> is 0. <code>${a0}<sup>${e0}</sup> mod ${m} = <b>${result}</b></code>, after ${L} squarings and ${used.length} multiplication${used.length > 1 ? 's' : ''}, instead of ${e0 - 1}.`, vars: { result } });
+		return S;
+	}
+
+	function renderPow(s, st) {
+		const W = 52, G = 6;
+		const cx = (i) => (700 - (st.L * (W + G) - G)) / 2 + (st.L - 1 - i) * (W + G); // bit 0 on the right
+		const left = cx(st.L - 1) - 56;
+		s.text('le', left, 50, 'bits of e', { size: 12, fill: 'muted' });
+		s.text('lp', left, 122, 'a^(2^i)', { size: 12, fill: 'muted' });
+		for (let i = 0; i < st.L; i++) {
+			const bit = (st.e0 >> i) & 1;
+			const cur = st.i === i;
+			s.text(`ex:${i}`, cx(i) + W / 2, 16, `2^${i}`, { size: 10, fill: 'muted' });
+			s.cell(`b:${i}`, cx(i), 28, bit, { w: W, h: W - 8, ...(bit ? { weight: 600 } : { color: 'muted' }), ...(cur ? { fill: 'mark', sw: 2 } : {}) });
+			if (i < st.pw.length) {
+				const on = st.used.includes(i);
+				let o = { w: W, h: W - 8 };
+				if (on) o = { ...o, fill: 'greenWash', stroke: 'green', color: 'green', weight: 600 };
+				else if (st.i !== null && i < st.i || (st.i === i && !bit) || st.done) o = { ...o, fill: 'wash', stroke: 'rule', color: 'muted' };
+				if (cur) o = { ...o, sw: 2 };
+				s.cell(`p:${i}`, cx(i), 100, st.pw[i], o);
+			}
+		}
+		s.text('res', 350, 182, `result = ${st.result}`, { size: 16, weight: 600, fill: st.done ? 'green' : 'ink' });
+	}
+
+	Viz.player('#viz-pow', {
+		width: 700, height: 200,
+		label: 'Fast exponentiation by the bits of the exponent',
+		code: `
+func power(a, e, m int) int {
+	result := 1
+	a %= m
+	for e > 0 {
+		if e&1 == 1 {
+			result = result * a % m
+		}
+		a = a * a % m
+		e >>= 1
+	}
+	return result
+}`,
+		input: { label: 'base exponent modulus', value: '3 13 1000' },
+		build: tracePow,
+		render: renderPow,
+	});
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Networking — Bibliotheca</title>
+<meta name="description" content="The networking course: the layer stack, HTTP, DNS, sockets, UDP and TCP, with Kurose and Ross and Beej's Guide, practised in Go.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="courses/networking">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="../dsa/index.html">DSA</a><a href="index.html" aria-current="page">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Courses</a> / Intermediate track / Networking</p>
+
+	<header class="hero">
+		<p class="kicker">Course · Intermediate track</p>
+		<h1>Networking</h1>
+		<p class="dek">What actually happens between <code>conn.Write</code> and the other machine: layers, DNS, sockets, UDP and TCP, seen with your own tools.</p>
+		<div class="meta"><span>Weeks 9–12, secondary track</span><span>≈ 3 h a week</span><span>≈ 12 h, projects extra</span><span>Needs: <a href="go.html">Go</a></span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>Why this, and what “good” looks like</h2>
+	<p>A backend engineer debugs networks every week: a timeout that is really DNS, a connection pool exhausted by keep-alive, a load balancer that cuts long requests, a message split across two reads. This is an intermediate track: the goal is a working mental model and fluency with the tools, not router configuration. The texts are <strong><em>Computer Networking: A Top-Down Approach</em></strong> (Kurose and Ross) ch. 1–3 and <strong>Beej's Guide to Network Programming</strong>, practised in Go. It runs beside the backend course, which uses the same ideas from the other side.</p>
+	<p>At the end of week 12, each of these should be true:</p>
+	<ol>
+		<li>You can explain, layer by layer, what happens when you run <code>curl https://example.com</code>, from the DNS lookup to the TCP close.</li>
+		<li>You can read <code>dig +trace</code>, <code>traceroute</code> and <code>curl -v</code> output and say what each line means.</li>
+		<li>You can capture a TCP handshake and teardown in Wireshark or <code>tcpdump</code> and label every packet.</li>
+		<li>You can write a TCP and a UDP server and client in Go from a blank file.</li>
+		<li>You frame messages on a TCP stream correctly, and know why one <code>Read</code> may not match one <code>Write</code>.</li>
+		<li>You can explain flow control versus congestion control, and why a new connection starts slowly.</li>
+	</ol>
+
+	<figure>
+		<svg class="illus draw" viewBox="0 0 420 230" aria-labelledby="fig1">
+			<title id="fig1">A packet goes down the five layers of the sending host, across a link to a router that handles only the bottom three layers, then up the five layers of the receiving host.</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+				<rect x="10" y="20" width="100" height="26"/><rect x="10" y="46" width="100" height="26"/><rect x="10" y="72" width="100" height="26"/><rect x="10" y="98" width="100" height="26"/><rect x="10" y="124" width="100" height="26"/>
+				<rect x="160" y="72" width="100" height="26"/><rect x="160" y="98" width="100" height="26"/><rect x="160" y="124" width="100" height="26"/>
+				<rect x="310" y="20" width="100" height="26"/><rect x="310" y="46" width="100" height="26"/><rect x="310" y="72" width="100" height="26"/><rect x="310" y="98" width="100" height="26"/><rect x="310" y="124" width="100" height="26"/>
+				<polyline points="100,33 100,166 228,166 228,85 250,85 250,166 395,166 395,33" stroke="#0000ee" stroke-width="1.6"/>
+				<path d="M390 41 L 395 31 L 400 41" stroke="#0000ee" stroke-width="1.6"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif">
+				<text x="16" y="37">application</text><text x="16" y="63">transport</text><text x="16" y="89">network</text><text x="16" y="115">link</text><text x="16" y="141">physical</text>
+				<text x="166" y="89" fill="#757575">network</text><text x="166" y="115">link</text><text x="166" y="141">physical</text>
+				<text x="316" y="37">application</text><text x="316" y="63">transport</text><text x="316" y="89">network</text><text x="316" y="115">link</text><text x="316" y="141">physical</text>
+				<text x="60" y="14" text-anchor="middle">your laptop</text><text x="210" y="64" text-anchor="middle">router</text><text x="360" y="14" text-anchor="middle">server</text>
+				<text x="210" y="190" text-anchor="middle" fill="#0000ee">each layer wraps the one above in its own header;</text>
+				<text x="210" y="206" text-anchor="middle" fill="#0000ee">a router opens the packet only down to the IP header</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — The layer stack and a packet's journey. Down the sender's stack, hop by hop through routers that read only the network layer, and up the receiver's stack.</figcaption>
+	</figure>
+	<p>Each layer offers one service to the layer above and hides how. <strong>HTTP</strong> asks <strong>TCP</strong> for a reliable byte stream; TCP builds it out of <strong>IP</strong> packets that may be lost or reordered; IP moves each packet one <strong>link</strong> at a time. Each layer adds a header on the way down and strips it on the way up, which is why a router in the middle never needs to understand HTTP.</p>
+
+	<h2><span class="section-no">§ 2</span>The modules</h2>
+	<p>Nine short modules, two or three a week. Each one has a tool to run or a small Go program to write; the tools matter as much as the reading.</p>
+
+	<h3>01 · The layer stack</h3>
+	<ul>
+		<li><strong>When.</strong> Week 9.</li>
+		<li><strong>Goal.</strong> Name the five layers, what each provides, and what a host, a switch and a router each process.</li>
+		<li><strong>Read.</strong> Kurose and Ross ch. 1, §1.1–1.3 (the network edge and core) and §1.5, Protocol Layers and Their Service Models.</li>
+		<li><strong>By hand.</strong> Run <code>traceroute</code> (or <code>mtr</code>) to three sites on different continents. Then write, on paper, every step from typing a URL to seeing the page, one line per layer.</li>
+	</ul>
+	<details class="recall"><summary><span>Which header does a router read to forward a packet, and which does it ignore?</span></summary><div class="a">It reads the IP header, mainly the destination address. It does not need the TCP or HTTP headers (though middleboxes such as NATs and firewalls do peek at ports).</div></details>
+
+	<h3>02 · Delay, loss and throughput</h3>
+	<ul>
+		<li><strong>When.</strong> Week 9.</li>
+		<li><strong>Goal.</strong> Separate the four kinds of delay and estimate each one.</li>
+		<li><strong>Read.</strong> Kurose and Ross §1.4, Delay, Loss, and Throughput in Packet-Switched Networks.</li>
+		<li><strong>By hand.</strong> On paper: a 1,500-byte packet on a 100 Mb/s link over 3,000 km of fibre (signals travel at about 2×10⁸ m/s). Compute transmission and propagation delay. Then <code>ping</code> a nearby and a far server and compare.</li>
+	</ul>
+	<details class="recall"><summary><span>Check your numbers: transmission and propagation delay for that packet?</span></summary><div class="a">Transmission: 12,000 bits ÷ 10⁸ b/s = 0.12 ms. Propagation: 3×10⁶ m ÷ 2×10⁸ m/s = 15 ms. Over long distances, distance dominates; a faster link does not help.</div></details>
+
+	<h3>03 · The application layer and HTTP</h3>
+	<ul>
+		<li><strong>When.</strong> Week 9.</li>
+		<li><strong>Goal.</strong> The client–server model, HTTP's message format, persistent connections, and what HTTP/2 changed.</li>
+		<li><strong>Read.</strong> Kurose and Ross §2.1–2.2, Principles of Network Applications, and The Web and HTTP.</li>
+		<li><strong>By hand.</strong> Send two requests over one connection with <code>nc</code> (HTTP/1.1, keep-alive). Then run <code>curl -v --http2</code> against a site that supports it and note what differs.</li>
+	</ul>
+	<details class="recall"><summary><span>Why did persistent connections in HTTP/1.1 matter so much?</span></summary><div class="a">Without them, every object paid for a new TCP handshake and started from TCP's slow start. Reusing one connection removes a round trip per object and keeps the congestion window warm.</div></details>
+
+	<h3>04 · DNS</h3>
+	<ul>
+		<li><strong>When.</strong> Week 10.</li>
+		<li><strong>Goal.</strong> The hierarchy of servers, recursive versus iterative lookup, record types, caching and TTLs.</li>
+		<li><strong>Read.</strong> Kurose and Ross §2.4, DNS—The Internet's Directory Service. Play with <a href="https://messwithdns.net/">Mess With DNS</a> by Julia Evans.</li>
+		<li><strong>By hand.</strong> <code>dig +trace example.com</code>: label each block as root, TLD or authoritative. Create A, CNAME and TXT records in Mess With DNS and watch the queries arrive.</li>
+	</ul>
+	<details class="recall"><summary><span>What does a recursive resolver do that your laptop's stub resolver does not?</span></summary><div class="a">It walks the hierarchy (root, then TLD, then the authoritative server), follows referrals and caches answers for their TTL. Your laptop asks it one question and gets one answer.</div></details>
+
+	<h3>05 · Sockets</h3>
+	<ul>
+		<li><strong>When.</strong> Week 10.</li>
+		<li><strong>Goal.</strong> The socket API from both ends: <code>socket</code>, <code>bind</code>, <code>listen</code>, <code>accept</code>, <code>connect</code>, and their Go equivalents.</li>
+		<li><strong>Read.</strong> Kurose and Ross §2.7, Socket Programming. Beej's Guide: What is a socket?, and System Calls or Bust. The <a href="https://pkg.go.dev/net">net</a> package docs: <code>Listen</code>, <code>Dial</code>, <code>Conn</code>.</li>
+		<li><strong>By hand.</strong> From a blank file: a TCP echo server serving many clients (a goroutine per connection) and a UDP echo server, each with its client. Compare with Beej's C stream server to see what Go hides.</li>
+	</ul>
+	<details class="recall"><summary><span>After <code>ln.Accept()</code> returns a <code>net.Conn</code>, what happens to the listening socket?</span></summary><div class="a">Nothing: it keeps listening. <code>Accept</code> returns a new socket for that one client, so the server loops on <code>Accept</code> and hands each connection to its own goroutine.</div></details>
+
+	<h3>06 · Transport: UDP and reliable data transfer</h3>
+	<ul>
+		<li><strong>When.</strong> Week 11.</li>
+		<li><strong>Goal.</strong> Ports and multiplexing, what UDP gives you, and how reliability is built from acks, timers and sequence numbers.</li>
+		<li><strong>Read.</strong> Kurose and Ross §3.1–3.4, through Principles of Reliable Data Transfer.</li>
+		<li><strong>By hand.</strong> Stop-and-wait over UDP in Go: the receiver drops 20% of packets at random; the sender retransmits on timeout. Transfer a file and check its hash matches.</li>
+	</ul>
+	<details class="recall"><summary><span>If there are acks, why does the protocol also need sequence numbers?</span></summary><div class="a">If an ack is lost, the sender retransmits a packet the receiver already has. Without a sequence number the receiver cannot tell a duplicate from new data. For stop-and-wait, one alternating bit is enough.</div></details>
+
+	<h3>07 · TCP</h3>
+	<ul>
+		<li><strong>When.</strong> Week 11.</li>
+		<li><strong>Goal.</strong> Segments, sequence and ack numbers, the three-way handshake, flow control, and connection close.</li>
+		<li><strong>Read.</strong> Kurose and Ross §3.5, Connection-Oriented Transport: TCP. Skim the state diagram in <a href="https://www.rfc-editor.org/rfc/rfc9293">RFC 9293</a>, §3.3.2.</li>
+		<li><strong>By hand.</strong> Capture your echo client and server with Wireshark or <code>tcpdump -i lo port 9000</code>. Label SYN, SYN-ACK, ACK, the data segments, and the FIN exchange; write the sequence numbers down.</li>
+	</ul>
+	<details class="recall"><summary><span>Why a three-way handshake and not two?</span></summary><div class="a">Each side picks an initial sequence number and must know the other received it: SYN, SYN-ACK and ACK confirm both directions. It also stops an old duplicate SYN from opening a connection nobody wanted.</div></details>
+
+	<h3>08 · Congestion control</h3>
+	<ul>
+		<li><strong>When.</strong> Week 12.</li>
+		<li><strong>Goal.</strong> Why the network needs protecting, and how slow start, AIMD and fast recovery do it.</li>
+		<li><strong>Read.</strong> Kurose and Ross §3.6–3.7, Principles of Congestion Control, and TCP Congestion Control.</li>
+		<li><strong>By hand.</strong> A small Go simulation of a congestion window: slow start to a threshold, then add one per round trip, halve on loss. Print the window per round and sketch the saw-tooth.</li>
+	</ul>
+	<details class="recall"><summary><span>Flow control versus congestion control: what does each protect?</span></summary><div class="a">Flow control protects the receiver from overflowing its buffer (the advertised window). Congestion control protects the network between (the congestion window). The sender may have at most the smaller of the two in flight.</div></details>
+
+	<h3>09 · Streams, framing and many clients</h3>
+	<ul>
+		<li><strong>When.</strong> Week 12.</li>
+		<li><strong>Goal.</strong> Turn a byte stream into messages, handle partial reads and writes, and set deadlines.</li>
+		<li><strong>Read.</strong> Beej's Guide, Slightly Advanced Techniques: blocking, <code>poll()</code>, handling partial <code>send()</code>s, serialization, and data encapsulation.</li>
+		<li><strong>By hand.</strong> A length-prefixed protocol in Go: 4-byte big-endian length, then the payload, read with <code>io.ReadFull</code>. A test that writes one byte at a time to prove your reader copes. Add <code>SetReadDeadline</code> so idle clients are dropped.</li>
+	</ul>
+	<details class="recall"><summary><span>Why can one <code>conn.Read</code> return part of a message, or two messages at once?</span></summary><div class="a">TCP delivers a stream of bytes with no message boundaries. Segmentation, buffering and timing decide how bytes arrive. Your protocol must mark where messages end: a length prefix or a delimiter.</div></details>
+
+	<h2><span class="section-no">§ 3</span>Projects, by hand</h2>
+	<p>The plan's hours cover the modules. These projects are worth doing after week 12 if you want networking on your CV; each is a strong answer to “how does the internet work?” in an interview.</p>
+
+	<h3>A · A DNS resolver from scratch</h3>
+	<p><strong>Spec.</strong> A Go command <code>resolve example.com A</code> that builds DNS queries by hand (no DNS library), sends them over UDP, starts at a root server, follows referrals to the authoritative server, and prints the answer with the path it took. Includes a cache that honours TTLs.</p>
+	<ol>
+		<li>Encode a query and decode a response, including name compression; tests from captured packets.</li>
+		<li>Ask one server; then follow referrals from the root.</li>
+		<li>Handle CNAMEs and glue-less referrals.</li>
+		<li>A TTL cache; serve as a local resolver on port 5353 that <code>dig @127.0.0.1 -p 5353</code> can use.</li>
+	</ol>
+	<p><strong>Stretch.</strong> Fall back to TCP when a response is truncated; AAAA and MX records; a <code>--trace</code> flag that mimics <code>dig +trace</code>.</p>
+
+	<h3>B · An HTTP/1.1 server on raw TCP</h3>
+	<p><strong>Spec.</strong> A static file server that uses <code>net.Listen</code> and nothing from <code>net/http</code>. It parses request lines and headers, serves files with correct <code>Content-Length</code> and <code>Content-Type</code>, supports keep-alive, and returns 400, 404 and 405 correctly. Benchmark it against <code>net/http</code> with a load tool.</p>
+	<ol>
+		<li>One request per connection; GET only.</li>
+		<li>Keep-alive and pipelined requests on one connection.</li>
+		<li>Read and idle timeouts; a header-size limit.</li>
+		<li>Chunked transfer encoding for large files; benchmarks in the README.</li>
+	</ol>
+	<p><strong>Stretch.</strong> <code>Range</code> requests; a tiny reverse proxy mode that forwards to a backend.</p>
+
+	<div class="noai"><span class="label">Rules for this track · AI off</span>
+	<p>Write every Go program yourself; the <code>net</code> docs, Beej and the book are allowed. Compute delays and draw handshakes on paper before you check them with a tool. When a capture confuses you, find the answer in the RFC or the book, not by asking an assistant to explain the packet.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="m01" aria-label="Module 01 done"><div><p><strong>01 · Layers.</strong> Traceroutes run; URL-to-page written out per layer.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m02" aria-label="Module 02 done"><div><p><strong>02 · Delay.</strong> Delays computed, then compared with <code>ping</code>.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m03" aria-label="Module 03 done"><div><p><strong>03 · HTTP.</strong> Two requests over one <code>nc</code> connection.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m04" aria-label="Module 04 done"><div><p><strong>04 · DNS.</strong> <code>dig +trace</code> labelled; records created in Mess With DNS.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m05" aria-label="Module 05 done"><div><p><strong>05 · Sockets.</strong> TCP and UDP echo, from a blank file.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m06" aria-label="Module 06 done"><div><p><strong>06 · Reliable transfer.</strong> Stop-and-wait survives 20% loss.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m07" aria-label="Module 07 done"><div><p><strong>07 · TCP.</strong> Handshake and teardown captured and labelled.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m08" aria-label="Module 08 done"><div><p><strong>08 · Congestion.</strong> AIMD simulation and saw-tooth sketch.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m09" aria-label="Module 09 done"><div><p><strong>09 · Framing.</strong> Length-prefixed protocol passes the one-byte test.</p></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 4</span>Resources</h2>
+	<p>In the order you will first need them.</p>
+	<ol>
+		<li><strong><em>Computer Networking: A Top-Down Approach</em>, James Kurose and Keith Ross (8th ed., Pearson).</strong> The main text, ch. 1–3. Top-down means it starts from applications you already use.</li>
+		<li><a href="https://beej.us/guide/bgnet/"><strong>Beej's Guide to Network Programming</strong></a>. Weeks 10 and 12. In C, but it shows the system calls Go wraps, and it is the classic.</li>
+		<li><a href="https://pkg.go.dev/net"><strong>Go's <code>net</code> package docs</strong></a>. For every by-hand exercise.</li>
+		<li><a href="https://messwithdns.net/"><strong>Mess With DNS</strong></a> and <a href="https://wizardzines.com/"><strong>Julia Evans' zines</strong></a>. Module 4, and whenever a concept feels abstract; <em>Networking! ACK!</em> and <em>How DNS Works</em> are the ones to read.</li>
+		<li><a href="https://www.wireshark.org/docs/"><strong>Wireshark documentation</strong></a>. Module 7: enough of the user's guide to capture and filter.</li>
+		<li><a href="https://linuxcommand.org/tlcl.php"><strong><em>The Linux Command Line</em></strong></a>, William Shotts. If the terminal tools in this course feel shaky, the chapters on networking and processes.</li>
+		<li><a href="https://hpbn.co/"><strong><em>High Performance Browser Networking</em></strong></a>, Ilya Grigorik. After week 12: TCP, TLS and HTTP/2 from a performance angle. Free online.</li>
+		<li><a href="https://www.rfc-editor.org/rfc/rfc9293"><strong>RFC 9293, Transmission Control Protocol</strong></a>. The source of truth, to dip into, not to read cover to cover.</li>
+	</ol>
+
+	<div class="note"><span class="label">Deep-dive tutorials (coming)</span>
+	<ul>
+		<li>A packet's journey, animated: encapsulation down the stack, hop by hop through routers, and back up.</li>
+		<li>TCP, visualised: the handshake, sliding windows, a lost segment and its retransmission.</li>
+		<li>A DNS lookup from the root down, with caching.</li>
+	</ul></div>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've finished this course: every module ticked.</label>
+
+	<nav class="pager" aria-label="Courses">
+		<a class="prev" href="index.html"><small>Back</small>All courses</a>
+		<a class="next" href="security.html"><small>Next</small>Security</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+</body>
+</html>

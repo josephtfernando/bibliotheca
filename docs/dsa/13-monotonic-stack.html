@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Monotonic stack &amp; deque — Bibliotheca</title>
+<meta name="description" content="Monotonic stacks and deques in Go: next greater element in O(n), daily temperatures, the largest rectangle in a histogram, and the sliding-window maximum. With step-through animations.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="dsa/13-monotonic-stack">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Data structures &amp; algorithms</a> / Part III / Lesson 13</p>
+
+	<header class="hero">
+		<p class="kicker">Lesson 13 · Linear structures</p>
+		<h1>Monotonic stack &amp; deque</h1>
+		<p class="dek">A stack that throws away everything that can no longer matter. It turns a family of <code>O(n²)</code> “look for the next bigger thing” problems into one pass.</p>
+		<div class="meta"><span>Reading ≈ 30 min</span><span>Practice ≈ 5 h</span><span>Needs: <a href="12-stacks-queues.html">Stacks &amp; queues</a>, <a href="06-sliding-window.html">Sliding window</a></span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>The idea</h2>
+	<p>A row of people stand in a line, all facing right. Each one wants to know: who is the first person to my right who is <em>taller</em> than me? The obvious way is for every person to look along the line until they find one: <code>O(n²)</code> in the worst case, about 50 billion looks for 300,000 people.</p>
+	<p>Now walk along the line from left to right and keep a list of the people still waiting for their answer. When a new person arrives, everyone waiting who is shorter than them has their answer: it is the new person. They leave the list. Who is left waiting? Only people who are taller than everyone after them, so the waiting list, read from oldest to newest, always goes <em>down</em> in height. A list kept in sorted order like that is called <strong>monotonic</strong>, and since we only ever add and remove at its newest end, it is a stack.</p>
+
+	<figure>
+		<svg class="illus draw" viewBox="0 0 640 222" aria-labelledby="fig1">
+			<title id="fig1">Bars of heights 3, 1, 2, 5, 4, 6, 2; an arrow from each bar to the first taller bar on its right; 6 and the last 2 have none</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+				<line x1="40" y1="176" x2="600" y2="176"/>
+				<rect x="60" y="110" width="40" height="66" rx="2"/><rect x="136" y="154" width="40" height="22" rx="2"/><rect x="212" y="132" width="40" height="44" rx="2"/><rect x="288" y="66" width="40" height="110" rx="2"/>
+				<rect x="364" y="88" width="40" height="88" rx="2"/><rect x="440" y="44" width="40" height="132" rx="2"/><rect x="516" y="132" width="40" height="44" rx="2"/>
+				<path d="M80 105 Q191 25 302 61" stroke="#0000ee"/><polyline points="295.1,62.0 302,61 296.9,56.2" stroke="#0000ee"/>
+				<path d="M156 149 Q191 103 226 127" stroke="#0000ee"/><polyline points="219.1,125.9 226,127 222.5,120.9" stroke="#0000ee"/>
+				<path d="M232 127 Q267 37 302 61" stroke="#0000ee"/><polyline points="295.1,59.9 302,61 298.5,54.9" stroke="#0000ee"/>
+				<path d="M308 61 Q381 9 454 39" stroke="#0000ee"/><polyline points="447.0,39.4 454,39 449.3,33.8" stroke="#0000ee"/>
+				<path d="M384 83 Q419 15 454 39" stroke="#0000ee"/><polyline points="447.1,37.9 454,39 450.5,32.9" stroke="#0000ee"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif" text-anchor="middle">
+				<text x="80" y="192">3</text><text x="156" y="192">1</text><text x="232" y="192">2</text><text x="308" y="192">5</text><text x="384" y="192">4</text><text x="460" y="192">6</text><text x="536" y="192">2</text>
+				<text x="474" y="34" fill="#c8102e">none</text><text x="536" y="122" fill="#c8102e">none</text>
+				<text x="320" y="214">each bar points to the first taller bar on its right</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — The “next greater element” of every bar. A tall bar answers several shorter bars before it at once.</figcaption>
+	</figure>
+
+	<h2><span class="section-no">§ 2</span>Watch: next greater element</h2>
+	<p>The stack holds <strong>indices</strong> whose answer is still unknown, so we can write the answer into the right slot when it arrives. Their values decrease from the bottom of the stack to the top. When a new value comes, pop every waiting index with a smaller value and record the new value as its answer; then push the new index, which is now waiting too.</p>
+	<div id="viz-nge"></div>
+	<p>Watch the counters. The loop has a loop inside it, but that inner loop can't run more than <code>n</code> times <em>in total</em>: every index is pushed exactly once and popped at most once, and the inner loop only ever pops. So the whole thing is at most <code>2n</code> stack operations: <code>O(n)</code>. This is the same amortised argument as the two-stack queue in <a href="12-stacks-queues.html">lesson 12</a>: count the work per item, not per loop.</p>
+
+	<h2><span class="section-no">§ 3</span>The code</h2>
+<pre><code class="language-go">// nextGreater returns, for each i, the first value to the right that is bigger, or -1.
+func nextGreater(a []int) []int {
+	ans := make([]int, len(a))
+	for i := range ans {
+		ans[i] = -1
+	}
+	var st []int // indices still waiting for an answer; their values decrease
+	for i, v := range a {
+		for len(st) &gt; 0 &amp;&amp; a[st[len(st)-1]] &lt; v {
+			ans[st[len(st)-1]] = v // v is the first bigger value they have seen
+			st = st[:len(st)-1]
+		}
+		st = append(st, i)
+	}
+	return ans
+}</code></pre>
+	<ol>
+		<li><strong>Store indices, not values.</strong> With an index you can read the value (<code>a[j]</code>), write the answer (<code>ans[j]</code>), and measure distance (<code>i - j</code>). With a value you can only do the first.</li>
+		<li><strong>The comparison decides the problem.</strong> <code>&lt;</code> means “strictly greater” answers; equal values wait for something bigger. Use <code>&lt;=</code> if an equal value should count as the answer.</li>
+		<li><strong>Whatever is left on the stack at the end has no answer.</strong> That is why <code>ans</code> starts at <code>-1</code>.</li>
+	</ol>
+
+	<h2><span class="section-no">§ 4</span>One template, four questions</h2>
+	<p><strong>Daily temperatures</strong> (problem 739) asks “how many days until a warmer one?”. Same loop; when <code>j</code> is popped at day <code>i</code>, the answer is the distance <code>i - j</code>:</p>
+<pre><code class="language-go">// dailyTemperatures: how many days until a warmer one (0 if never).
+func dailyTemperatures(t []int) []int {
+	ans := make([]int, len(t))
+	var st []int
+	for i, v := range t {
+		for len(st) &gt; 0 &amp;&amp; t[st[len(st)-1]] &lt; v {
+			j := st[len(st)-1]
+			st = st[:len(st)-1]
+			ans[j] = i - j
+		}
+		st = append(st, i)
+	}
+	return ans
+}</code></pre>
+	<p>Flip the comparison or the direction and you get the other three relatives. In every case the stack keeps only the items that could still be an answer.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th>You want, for each <code>i</code></th><th>Pop while the top's value is</th><th>The answer is</th></tr></thead>
+		<tbody>
+			<tr><td>next greater (to the right)</td><td><code>&lt; a[i]</code></td><td><code>a[i]</code>, for each index popped</td></tr>
+			<tr><td>next smaller</td><td><code>&gt; a[i]</code></td><td><code>a[i]</code>, for each index popped</td></tr>
+			<tr><td>previous greater (to the left)</td><td><code>&lt;= a[i]</code></td><td>the top <em>after</em> popping, for <code>i</code> itself</td></tr>
+			<tr><td>previous smaller</td><td><code>&gt;= a[i]</code></td><td>the top after popping, for <code>i</code> itself</td></tr>
+		</tbody>
+	</table></div>
+	<p>For a <strong>circular</strong> array (problem 503), where the search may wrap around to the start, loop <code>i</code> from 0 to <code>2n − 1</code> and use <code>a[i % n]</code>; only push during the first pass.</p>
+
+	<h2><span class="section-no">§ 5</span>Largest rectangle in a histogram</h2>
+	<p>The hard classic (problem 84). Bars of width 1 and heights <code>h</code>; find the biggest rectangle that fits under them. Think about each bar as the <em>shortest</em> bar of some rectangle. That rectangle uses the bar's full height and stretches left and right until it hits a bar shorter than it. So for each bar we need its <strong>previous smaller</strong> and <strong>next smaller</strong> bar: two monotonic-stack questions.</p>
+	<p>One pass answers both. Keep a stack of indices with increasing heights. When bar <code>i</code> is shorter than the top, the top has found its next smaller bar (<code>i</code>), and the bar below it on the stack is its previous smaller one, because everything between them was popped earlier for being taller. Its rectangle is <code>h[top] × (i − left − 1)</code>.</p>
+<pre><code class="language-go">// largestRectangle returns the biggest rectangle area under the histogram h.
+func largestRectangle(h []int) int {
+	best := 0
+	var st []int // indices with increasing heights
+	for i := 0; i &lt;= len(h); i++ {
+		cur := 0 // a height-0 bar at the end flushes the stack
+		if i &lt; len(h) {
+			cur = h[i]
+		}
+		for len(st) &gt; 0 &amp;&amp; h[st[len(st)-1]] &gt;= cur {
+			top := st[len(st)-1]
+			st = st[:len(st)-1]
+			left := -1 // the bar below top on the stack is the first shorter one to the left
+			if len(st) &gt; 0 {
+				left = st[len(st)-1]
+			}
+			best = max(best, h[top]*(i-left-1))
+		}
+		st = append(st, i)
+	}
+	return best
+}</code></pre>
+	<p>Two details. The imaginary bar of height 0 at <code>i = len(h)</code> is shorter than everything, so it pops every bar still waiting and none is forgotten. And popping on <code>&gt;=</code> means that of several equal bars, an earlier one gets a rectangle that is too narrow, but the last of them gets the full width, so the maximum is still right.</p>
+	<p>For <code>[2 1 5 6 2 3]</code> the answer is 10: height 5, across the bars 5 and 6. Bar 5 is popped when the 2 at index 4 arrives; below it on the stack is index 1 (height 1), so its width is <code>4 − 1 − 1 = 2</code>.</p>
+
+	<h2><span class="section-no">§ 6</span>Watch: sliding-window maximum with a deque</h2>
+	<p>Now the window version: the maximum of every window of <code>k</code> consecutive items. Recomputing each window costs <code>O(nk)</code>. The insight is the same as before, in a new costume: once a bigger item has arrived, every smaller item before it can <em>never</em> be a window's maximum again, because the bigger one is newer and will stay in the window longer. Throw them away.</p>
+	<p>What remains, kept in a <strong>deque</strong> (a “double-ended queue”, which can add and remove at both ends), is a list of indices with decreasing values. The front is the maximum of the current window. Items leave from the back when a bigger one arrives, and from the front when the window slides past them.</p>
+	<div id="viz-window"></div>
+<pre><code class="language-go">// maxSlidingWindow returns the maximum of every window of size k.
+func maxSlidingWindow(a []int, k int) []int {
+	var dq []int // indices; their values decrease from front to back
+	var out []int
+	for i, v := range a {
+		if len(dq) &gt; 0 &amp;&amp; dq[0] &lt;= i-k { // front fell out of the window
+			dq = dq[1:]
+		}
+		for len(dq) &gt; 0 &amp;&amp; a[dq[len(dq)-1]] &lt;= v { // they can never be a maximum again
+			dq = dq[:len(dq)-1]
+		}
+		dq = append(dq, i)
+		if i &gt;= k-1 {
+			out = append(out, a[dq[0]])
+		}
+	}
+	return out
+}</code></pre>
+	<p>A slice works as the deque here: <code>dq[1:]</code> pops the front, and as <a href="12-stacks-queues.html">lesson 12</a> explained, that is fine for a queue that dies with the function. Every index enters once and leaves at most once, so the total is <code>O(n)</code> however big <code>k</code> is. Use <code>&gt;=</code> instead of <code>&lt;=</code> in the inner loop and you get the sliding-window <em>minimum</em>.</p>
+
+	<h2><span class="section-no">§ 7</span>Patterns and bugs</h2>
+	<p>Recognition cues:</p>
+	<ul>
+		<li><strong>“Next / previous greater / smaller”</strong>, “how many days until”, “first element to the right that…”: monotonic stack.</li>
+		<li><strong>“For each element, how far does it extend”</strong>, or “sum over all subarrays of the minimum”: previous and next smaller, then each element's span is <code>(i − left) × (right − i)</code> subarrays (problem 907).</li>
+		<li><strong>Largest rectangle</strong>, in a histogram or a 0/1 matrix (row by row, problem 85): the histogram stack.</li>
+		<li><strong>Max or min of every window</strong>, or a window whose max − min must stay small: monotonic deque(s).</li>
+		<li><strong>“Remove k digits to make the smallest number”</strong>, “smallest subsequence”: a greedy increasing stack; pop a bigger digit when a smaller one comes and you still have removals left.</li>
+		<li>Brute force is two nested loops looking for the next something, and <code>n</code> is up to <code>10⁵</code> or more: it probably wants this.</li>
+	</ul>
+	<p>Common bugs: pushing values when you needed indices; <code>&lt;</code> versus <code>&lt;=</code> (decide on paper what equal values should do); forgetting the items left on the stack at the end (the histogram's height-0 sentinel handles that); in the deque, checking the window's left edge with the wrong inequality (<code>dq[0] &lt;= i-k</code> is out); and emitting output before the first window is full.</p>
+
+	<h2><span class="section-no">§ 8</span>Complexity</h2>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Problem</th><th>Brute force</th><th>Monotonic</th><th>Space</th></tr></thead>
+		<tbody>
+			<tr><td>Next greater / smaller, daily temperatures</td><td><code>O(n²)</code></td><td><code>O(n)</code></td><td><code>O(n)</code></td></tr>
+			<tr><td>Largest rectangle in a histogram</td><td><code>O(n²)</code></td><td><code>O(n)</code></td><td><code>O(n)</code></td></tr>
+			<tr><td>Sliding-window max / min</td><td><code>O(nk)</code></td><td><code>O(n)</code></td><td><code>O(k)</code></td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 9</span>Check yourself</h2>
+	<p>Answer out loud before you open each one.</p>
+	<details class="recall"><summary>The next-greater loop has a <code>for</code> inside a <code>for</code>. Why is it <code>O(n)</code> and not <code>O(n²)</code>?</summary><div class="a">The inner loop only pops, and each index is pushed once, so it can be popped at most once. Across the whole run the inner loop executes at most <code>n</code> times in total.</div></details>
+	<details class="recall"><summary>In next greater element, why are the values on the stack always decreasing from bottom to top?</summary><div class="a">Before pushing <code>i</code>, we pop everything smaller than <code>a[i]</code>. So whatever is directly below <code>i</code> is at least <code>a[i]</code>. Every push keeps the order.</div></details>
+	<details class="recall"><summary>In the histogram, when index <code>top</code> is popped at <code>i</code>, why is the new stack top its left boundary?</summary><div class="a">Anything between them on the left was popped earlier, which only happens to bars at least as tall as the bar that popped them, so the rectangle can extend across them. The bar still below on the stack is shorter, so it stops the rectangle.</div></details>
+	<details class="recall"><summary>In the sliding-window deque, why is it safe to throw away a smaller value when a bigger one arrives?</summary><div class="a">The bigger one is newer, so it stays in every future window at least as long as the smaller one does. In each of those windows it beats the smaller one, so the smaller one can never be a maximum again.</div></details>
+
+	<div class="noai"><span class="label">Drill by hand · AI off</span>
+	<p>Do these with no assistant, no autocomplete, and no peeking at the code above. Paper is fine for the traces. Tick each one as you finish; your progress is saved on this device.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="drill-1" aria-label="Drill 1 done"><div><p><strong>Trace on paper.</strong> Daily temperatures for <code>[73 74 75 71 69 72 76 73]</code>. Write the stack (as indices) after each day, and the answers as they are filled in.</p>
+		<details class="recall"><summary>Check your trace</summary><div class="a">Stack after each day: [0] → [1] → [2] → [2 3] → [2 3 4] → [2 5] (72 pops 69 and 71) → [6] (76 pops 72 and 75) → [6 7]. Answers: <code>[1 1 4 2 1 1 0 0]</code>.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-2" aria-label="Drill 2 done"><div><p><strong>Trace the histogram.</strong> Run <code>largestRectangle</code> on <code>[2 1 5 6 2 3]</code>. For every pop, write <code>top</code>, <code>left</code>, <code>i</code> and the area.</p>
+		<details class="recall"><summary>Check your trace</summary><div class="a">i=1: pop 0 (h 2, left −1, area 2). i=4: pop 3 (h 6, left 2, area 6), pop 2 (h 5, left 1, area 10). i=6 (sentinel): pop 5 (h 3, left 4, area 3), pop 4 (h 2, left 1, area 8), pop 1 (h 1, left −1, area 6). Best 10.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-3" aria-label="Drill 3 done"><div><p><strong>Blank file, ten minutes.</strong> Write <code>nextGreater</code> from memory. Then change it, without looking, into “previous smaller element”. Test both on an empty slice, a sorted slice and a reverse-sorted slice.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-4" aria-label="Drill 4 done"><div><p><strong>Blank file, fifteen minutes.</strong> Write <code>maxSlidingWindow</code> from memory. Check it against a brute-force <code>O(nk)</code> version on 1,000 random arrays.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-5" aria-label="Drill 5 done"><div><p><strong>Blank file, twenty minutes.</strong> Write <code>largestRectangle</code> from memory. Test <code>[2 4]</code> (4), <code>[3 3 3]</code> (9) and <code>[]</code> (0).</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-6" aria-label="Drill 6 done"><div><p><strong>Explain it.</strong> Out loud: why every monotonic-stack loop in this lesson is <code>O(n)</code>, in two sentences, without the word “amortised”.</p></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 10</span>Problems</h2>
+	<p>Do them in order. Give each one 30–45 minutes of honest effort before reading any hint. For each, decide first: what waits on the stack, and what makes it leave?</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th></th><th>Problem</th><th>Where</th><th>Level</th><th>Why it's here</th></tr></thead>
+		<tbody>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-496" aria-label="Done"></td><td><a href="https://leetcode.com/problems/next-greater-element-i/">496. Next Greater Element I</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>§ 2 plus a map.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-739" aria-label="Done"></td><td><a href="https://leetcode.com/problems/daily-temperatures/">739. Daily Temperatures</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Distances instead of values.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1645" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1645">Nearest Smaller Values</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>Previous smaller, with fast input.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-901" aria-label="Done"></td><td><a href="https://leetcode.com/problems/online-stock-span/">901. Online Stock Span</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Previous greater, one item at a time.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-503" aria-label="Done"></td><td><a href="https://leetcode.com/problems/next-greater-element-ii/">503. Next Greater Element II</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>The circular trick: two passes.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc372_d" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc372/tasks/abc372_d">ABC372 D. Buildings</a></td><td>AtCoder</td><td><span class="tag medium">400 pts</span></td><td>Scan from the right; the stack size is the answer.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-402" aria-label="Done"></td><td><a href="https://leetcode.com/problems/remove-k-digits/">402. Remove K Digits</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>A greedy increasing stack.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-907" aria-label="Done"></td><td><a href="https://leetcode.com/problems/sum-of-subarray-minimums/">907. Sum of Subarray Minimums</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Each element's span, from both sides.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1438" aria-label="Done"></td><td><a href="https://leetcode.com/problems/longest-continuous-subarray-with-absolute-diff-less-than-or-equal-to-limit/">1438. Longest Subarray With Absolute Diff ≤ Limit</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Two deques (max and min) inside a sliding window.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1142" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1142">Advertisement</a></td><td>CSES</td><td><span class="tag hard">Hard</span></td><td>The histogram, contest edition.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-84" aria-label="Done"></td><td><a href="https://leetcode.com/problems/largest-rectangle-in-histogram/">84. Largest Rectangle in Histogram</a></td><td>LeetCode</td><td><span class="tag hard">Hard</span></td><td>§ 5, now alone.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-239" aria-label="Done"></td><td><a href="https://leetcode.com/problems/sliding-window-maximum/">239. Sliding Window Maximum</a></td><td>LeetCode</td><td><span class="tag hard">Hard</span></td><td>§ 6, now alone.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-547B" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/547/B">547B. Mike and Feet</a></td><td>Codeforces</td><td><span class="tag hard">1900</span></td><td>Spans from previous and next smaller.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-42" aria-label="Done"></td><td><a href="https://leetcode.com/problems/trapping-rain-water/">42. Trapping Rain Water</a></td><td>LeetCode</td><td><span class="tag hard">Hard</span></td><td>Solve it with a stack, then with two pointers.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-85" aria-label="Done"></td><td><a href="https://leetcode.com/problems/maximal-rectangle/">85. Maximal Rectangle</a></td><td>LeetCode</td><td><span class="tag hard">Hard</span></td><td>One histogram per row.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-862" aria-label="Done"></td><td><a href="https://leetcode.com/problems/shortest-subarray-with-sum-at-least-k/">862. Shortest Subarray with Sum at Least K</a></td><td>LeetCode</td><td><span class="tag hard">Hard</span></td><td>A monotonic deque over prefix sums.</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 11</span>Go deeper</h2>
+	<ul>
+		<li><a href="https://cses.fi/book/book.pdf"><em>Competitive Programmer's Handbook</em></a> — §8.2, “Nearest smaller elements”, and §8.3, “Sliding window minimum”. The whole chapter is on amortised analysis.</li>
+		<li><a href="https://cp-algorithms.com/data_structures/stack_queue_modification.html">cp-algorithms — Minimum stack / Minimum queue</a>. Three ways to get a window's minimum, including the deque.</li>
+		<li><a href="https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/">MIT 6.006 (Spring 2020)</a> — lecture 2, where amortised analysis is introduced with dynamic arrays: the “count per item” argument, done formally.</li>
+	</ul>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've read this lesson and done the drills.</label>
+
+	<nav class="pager" aria-label="Lessons">
+		<a class="prev" href="12-stacks-queues.html"><small>Previous</small>12 · Stacks &amp; queues</a>
+		<a class="next" href="14-recursion.html"><small>Next</small>14 · Recursion &amp; the call stack</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+<script>
+(function () {
+	const W = 40, G = 6;
+	const X = (i) => i * (W + G);
+	const pl = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`;
+	const nums = (s, max) => {
+		const a = String(s).trim().split(/[\s,]+/).filter(Boolean).map(Number);
+		if (!a.length || a.length > max || a.some((x) => !Number.isInteger(x) || Math.abs(x) > 99)) return null;
+		return a;
+	};
+
+	/* ---------- viz 1: next greater element ---------- */
+	function traceNGE(input) {
+		const a = nums(input, 10);
+		if (!a) throw new Error('Use 1 to 10 whole numbers between −99 and 99, e.g. 3 1 2 5 4');
+		const n = a.length;
+		const ans = a.map(() => null);
+		const st = [];
+		let pushes = 0, pops = 0;
+		const S = [];
+		const snap = (line, note, ex = {}) =>
+			S.push({ a, ans: ans.slice(), st: st.slice(), i: ex.i ?? null, hit: ex.hit ?? null, end: !!ex.end, line, note,
+				vars: { ...(ex.i != null ? { i: ex.i, v: a[ex.i] } : {}), stack: st.length ? st.map((k) => `${k}:${a[k]}`).join(' ') : 'empty', pushes, pops } });
+		snap(6, 'The stack (below) will hold indices still waiting for a bigger value to their right. Nothing is waiting yet.');
+		for (let i = 0; i < n; i++) {
+			const v = a[i];
+			if (!st.length || a[st[st.length - 1]] >= v)
+				snap(8, `<code>a[${i}] = ${v}</code>. ${st.length ? `The top is ${a[st[st.length - 1]]}, not smaller than ${v}, so nobody's answer is ${v}.` : 'The stack is empty, so nobody is waiting.'}`, { i });
+			while (st.length && a[st[st.length - 1]] < v) {
+				const j = st.pop();
+				ans[j] = v;
+				pops++;
+				snap([9, 10], `The top, index ${j} (value ${a[j]}), is smaller than ${v}. ${v} is the first bigger value it has met: <code>ans[${j}] = ${v}</code>. Pop it; it never needs looking at again.`, { i, hit: j });
+			}
+			st.push(i);
+			pushes++;
+			snap(12, `Push index ${i}. Its own answer is unknown, so it waits. The stack's values still decrease from bottom to top: ${st.map((k) => a[k]).join(' &gt; ')}.`, { i });
+		}
+		snap(14, `End of input. ${st.length ? `Ind${st.length > 1 ? 'ices' : 'ex'} ${st.join(', ')} never met a bigger value: answer −1.` : 'Nothing is left waiting.'} Total: ${pl(pushes, 'push').replace('pushs', 'pushes')} and ${pl(pops, 'pop')} for ${pl(n, 'item')}, so at most <code>2n</code> stack operations.`, { end: true });
+		return S;
+	}
+
+	function renderNGE(s, st) {
+		const n = st.a.length;
+		const yA = 0, yAns = 70, yS = 140;
+		s.text('l-a', -36, yA + W / 2, 'a', { size: 12, fill: 'muted' });
+		s.text('l-ans', -36, yAns + W / 2, 'ans', { size: 12, fill: 'muted' });
+		s.text('l-st', -36, yS + W / 2, 'stack', { size: 11, fill: 'muted' });
+		s.edge('base', -8, yS - 6, -8, yS + W + 6, { sw: 2 });
+		const onStack = new Set(st.st);
+		s.array('a', st.a, {
+			x: 0, y: yA, w: W, h: W, gap: G,
+			style: (v, i) => {
+				if (i === st.i) return { fill: 'mark', sw: 2 };
+				if (i === st.hit) return { fill: 'blueWash', stroke: 'blue', sw: 2 };
+				if (onStack.has(i)) return { fill: 'amberWash', stroke: 'amber' };
+				if (st.ans[i] != null || (st.i != null && i < st.i) || st.end) return { fill: 'wash', stroke: 'rule', color: 'muted' };
+				return {};
+			},
+		});
+		st.ans.forEach((v, i) => {
+			const known = v != null;
+			const none = !known && st.end;
+			s.cell(`ans:${i}`, X(i), yAns, known ? v : none ? '−1' : '?', {
+				w: W, h: W,
+				...(known ? { fill: 'greenWash', stroke: 'green', color: 'green', weight: 600 } : none ? { fill: 'wash', stroke: 'rule', color: 'red' } : { stroke: 'rule', color: 'muted' }),
+				...(i === st.hit ? { sw: 2 } : {}),
+			});
+		});
+		// stack cells: keyed by index so a popped index fades from its slot
+		st.st.forEach((k, d) => {
+			s.cell(`sk:${k}`, X(d), yS, st.a[k], { w: W, h: W, fill: 'amberWash', stroke: 'amber' });
+			s.text(`sk:${k}:i`, X(d) + W / 2, yS + W + 12, `i=${k}`, { size: 10, fill: 'muted' });
+		});
+		if (st.hit != null) s.edge('hit', X(st.i) + W / 2, yA + W + 16, X(st.hit) + W / 2, yAns - 2, { color: 'blue', arrow: true, sw: 1.6 });
+	}
+
+	Viz.player('#viz-nge', {
+		width: 560, height: 210,
+		label: 'Next greater element with a monotonic stack, step by step',
+		code: `
+func nextGreater(a []int) []int {
+	ans := make([]int, len(a))
+	for i := range ans {
+		ans[i] = -1
+	}
+	var st []int
+	for i, v := range a {
+		for len(st) > 0 && a[st[len(st)-1]] < v {
+			ans[st[len(st)-1]] = v
+			st = st[:len(st)-1]
+		}
+		st = append(st, i)
+	}
+	return ans
+}`,
+		input: { label: 'Numbers (up to 10)', value: '3 1 2 5 4 6 2' },
+		build: traceNGE,
+		render: renderNGE,
+	});
+
+	/* ---------- viz 2: sliding-window maximum with a monotonic deque ---------- */
+	function traceWindow(input) {
+		const [arrPart, kPart] = String(input).split('|');
+		const a = nums(arrPart || '', 12);
+		const k = Number((kPart || '').trim());
+		if (!a || !Number.isInteger(k) || k < 1 || k > a.length)
+			throw new Error('Up to 12 numbers (−99 to 99), then | and a window size k between 1 and the count. e.g. 1 3 -1 -3 5 | 3');
+		const dq = [], out = [];
+		let ops = 0;
+		const S = [];
+		const snap = (line, note, ex = {}) =>
+			S.push({ a, k, dq: dq.slice(), out: out.slice(), i: ex.i ?? null, gone: ex.gone ?? [], line, note,
+				vars: { ...(ex.i != null ? { i: ex.i } : {}), k, deque: dq.length ? dq.map((j) => a[j]).join(' ') : 'empty', 'deque ops': ops } });
+		snap(2, `Window size <b>${k}</b>. The deque will hold indices whose values decrease from front (left) to back. Its front is always the current window's maximum.`);
+		for (let i = 0; i < a.length; i++) {
+			const v = a[i];
+			if (dq.length && dq[0] <= i - k) {
+				const j = dq.shift();
+				ops++;
+				snap([5, 6], `The window is now <code>[${i - k + 1}..${i}]</code>. The front, index ${j} (${a[j]}), is outside it, so pop it from the front. Being the biggest doesn't help once you've left.`, { i, gone: [j] });
+			}
+			const gone = [];
+			while (dq.length && a[dq[dq.length - 1]] <= v) { gone.push(dq.pop()); ops++; }
+			if (gone.length)
+				snap([8, 9], `${v} arrives. ${gone.map((j) => a[j]).join(', ')} at the back ${gone.length > 1 ? 'are' : 'is'} ≤ ${v} and older, so ${gone.length > 1 ? 'they' : 'it'} can never be a maximum again: pop from the back.`, { i, gone });
+			dq.push(i);
+			ops++;
+			if (i >= k - 1) {
+				out.push(a[dq[0]]);
+				snap([11, 13], `Push index ${i} at the back. The window <code>[${i - k + 1}..${i}]</code> is full; its maximum is the front: <b>${a[dq[0]]}</b>.`, { i });
+			} else snap(11, `Push index ${i} at the back. The first window isn't full yet (it needs ${k} items), so no output.`, { i });
+		}
+		snap(16, `Done: ${out.length} window${out.length > 1 ? 's' : ''}, ${pl(ops, 'deque operation')} for ${pl(a.length, 'item')}. Each index was added once and removed at most once, so <code>O(n)</code> whatever <code>k</code> is.`);
+		return S;
+	}
+
+	function renderWindow(s, st) {
+		const n = st.a.length;
+		const yA = 24, yD = 110, yO = 180;
+		s.text('l-a', -38, yA + W / 2, 'a', { size: 12, fill: 'muted' });
+		s.text('l-d', -38, yD + W / 2, 'deque', { size: 11, fill: 'muted' });
+		s.text('l-o', -38, yO + W / 2, 'max', { size: 11, fill: 'muted' });
+		const lo = st.i == null ? null : Math.max(0, st.i - st.k + 1);
+		const inDq = new Set(st.dq);
+		s.array('a', st.a, {
+			x: 0, y: yA, w: W, h: W, gap: G,
+			style: (v, i) => {
+				if (i === st.i) return { fill: 'mark', sw: 2 };
+				if (st.gone.includes(i)) return { fill: 'redWash', stroke: 'red', color: 'red' };
+				if (inDq.has(i)) return { fill: 'amberWash', stroke: 'amber' };
+				if (st.i == null || i > st.i || i < lo) return { fill: 'wash', stroke: 'rule', color: 'muted' };
+				return {};
+			},
+		});
+		if (st.i != null) {
+			const x1 = X(lo) - 3, x2 = X(st.i) + W + 3;
+			s.rect('win', { x: x1, y: yA - 6, w: x2 - x1, h: W + 12, fill: 'none', stroke: 'blue', sw: 1.6, rx: 6 });
+			s.text('win-t', (x1 + x2) / 2, yA - 16, st.i - lo + 1 < st.k ? 'filling' : `window k=${st.k}`, { size: 11, fill: 'blue' });
+		}
+		st.dq.forEach((j, d) => {
+			s.cell(`dq:${j}`, X(d), yD, st.a[j], { w: W, h: W, ...(d === 0 ? { fill: 'amberWash', stroke: 'amber', sw: 2 } : { fill: 'amberWash', stroke: 'amber' }) });
+			s.text(`dq:${j}:i`, X(d) + W / 2, yD + W + 12, `i=${j}`, { size: 10, fill: 'muted' });
+		});
+		if (st.dq.length) s.text('front', X(0) + W / 2, yD - 12, 'front', { size: 11, fill: 'amber', weight: 500 });
+		st.out.forEach((v, w) => s.cell(`out:${w}`, X(w + st.k - 1), yO, v, { w: W, h: W, fill: 'greenWash', stroke: 'green', color: 'green', weight: 600 }));
+	}
+
+	Viz.player('#viz-window', {
+		width: 600, height: 240,
+		label: 'Sliding-window maximum with a monotonic deque, step by step',
+		code: `
+func maxSlidingWindow(a []int, k int) []int {
+	var dq []int
+	var out []int
+	for i, v := range a {
+		if len(dq) > 0 && dq[0] <= i-k {
+			dq = dq[1:]
+		}
+		for len(dq) > 0 && a[dq[len(dq)-1]] <= v {
+			dq = dq[:len(dq)-1]
+		}
+		dq = append(dq, i)
+		if i >= k-1 {
+			out = append(out, a[dq[0]])
+		}
+	}
+	return out
+}`,
+		input: { label: 'Numbers | window size k', value: '1 3 -1 -3 5 3 6 7 | 3' },
+		build: traceWindow,
+		render: renderWindow,
+	});
+})();
+</script>
+</body>
+</html>

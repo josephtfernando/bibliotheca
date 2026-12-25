@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Merge sort, quicksort &amp; counting sort — Bibliotheca</title>
+<meta name="description" content="Divide and conquer sorting: merge sort, quicksort with Lomuto partition, counting sort, the n log n lower bound, and what Go's slices.Sort really does. In Go, with step-through animations.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="dsa/10-sorting-fast">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Data structures &amp; algorithms</a> / Part II / Lesson 10</p>
+
+	<header class="hero">
+		<p class="kicker">Lesson 10 · Array patterns</p>
+		<h1>Merge sort, quicksort &amp; counting sort</h1>
+		<p class="dek">Why splitting a problem in half and solving each half sorts a million items in a blink, and why nothing that compares can do much better.</p>
+		<div class="meta"><span>Reading ≈ 30 min</span><span>Practice ≈ 5 h</span><span>Needs: <a href="09-sorting-basic.html">Elementary sorts</a>, <a href="01-complexity.html">Big-O</a></span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>The idea</h2>
+	<p>You have 1,000 exam papers to put in order by score. Insertion sort, from the last lesson, has you slide each paper into an ever-growing sorted pile: about 500,000 comparisons. Instead, hand half the stack to a friend. You each sort your 500, and then you <em>merge</em>: put both sorted piles face up, take the smaller top paper, repeat. Merging two sorted piles is easy and fast, because you only ever look at two papers, the tops.</p>
+	<p>Your friend can do the same trick with their 500, and so on, until every pile is one paper, which is sorted by definition. This is <strong>divide and conquer</strong>: split the problem into smaller copies of itself, solve those (by the same method), then combine the answers.</p>
+
+	<figure>
+		<svg class="illus draw" viewBox="0 0 640 232" aria-labelledby="fig1">
+			<title id="fig1">The recursion tree of merge sort on 8 items: 3 levels of merging, 8 items of work on each level</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round">
+				<rect x="90" y="20" width="480" height="24" rx="3"/>
+				<rect x="90" y="70" width="235" height="24" rx="3"/><rect x="335" y="70" width="235" height="24" rx="3"/>
+				<rect x="90" y="120" width="112.5" height="24" rx="3"/><rect x="212.5" y="120" width="112.5" height="24" rx="3"/><rect x="335" y="120" width="112.5" height="24" rx="3"/><rect x="457.5" y="120" width="112.5" height="24" rx="3"/>
+				<rect x="90" y="170" width="51.25" height="24" rx="3"/><rect x="151.25" y="170" width="51.25" height="24" rx="3"/><rect x="212.5" y="170" width="51.25" height="24" rx="3"/><rect x="273.75" y="170" width="51.25" height="24" rx="3"/>
+				<rect x="335" y="170" width="51.25" height="24" rx="3"/><rect x="396.25" y="170" width="51.25" height="24" rx="3"/><rect x="457.5" y="170" width="51.25" height="24" rx="3"/><rect x="518.75" y="170" width="51.25" height="24" rx="3"/>
+				<line x1="330" y1="44" x2="207.5" y2="70"/><line x1="330" y1="44" x2="452.5" y2="70"/>
+				<line x1="207.5" y1="94" x2="146.25" y2="120"/><line x1="207.5" y1="94" x2="268.75" y2="120"/><line x1="452.5" y1="94" x2="391.25" y2="120"/><line x1="452.5" y1="94" x2="513.75" y2="120"/>
+				<line x1="146.25" y1="144" x2="115.6" y2="170"/><line x1="146.25" y1="144" x2="176.9" y2="170"/><line x1="268.75" y1="144" x2="238.1" y2="170"/><line x1="268.75" y1="144" x2="299.4" y2="170"/>
+				<line x1="391.25" y1="144" x2="360.6" y2="170"/><line x1="391.25" y1="144" x2="421.9" y2="170"/><line x1="513.75" y1="144" x2="483.1" y2="170"/><line x1="513.75" y1="144" x2="544.4" y2="170"/>
+				<path d="M600 22 L606 22 L606 144 L600 144" stroke="#0000ee"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif">
+				<text x="80" y="36" text-anchor="end">level 0</text><text x="80" y="86" text-anchor="end">level 1</text><text x="80" y="136" text-anchor="end">level 2</text><text x="80" y="186" text-anchor="end">level 3</text>
+				<text x="330" y="36" text-anchor="middle">8 items</text><text x="207.5" y="86" text-anchor="middle">4</text><text x="452.5" y="86" text-anchor="middle">4</text>
+				<text x="146.25" y="136" text-anchor="middle">2</text><text x="268.75" y="136" text-anchor="middle">2</text><text x="391.25" y="136" text-anchor="middle">2</text><text x="513.75" y="136" text-anchor="middle">2</text>
+				<text x="115.6" y="186" text-anchor="middle">1</text><text x="176.9" y="186" text-anchor="middle">1</text><text x="238.1" y="186" text-anchor="middle">1</text><text x="299.4" y="186" text-anchor="middle">1</text><text x="360.6" y="186" text-anchor="middle">1</text><text x="421.9" y="186" text-anchor="middle">1</text><text x="483.1" y="186" text-anchor="middle">1</text><text x="544.4" y="186" text-anchor="middle">1</text>
+				<text x="612" y="80" fill="#0000ee">3 levels,</text><text x="612" y="94" fill="#0000ee">8 work</text><text x="612" y="108" fill="#0000ee">each</text>
+				<text x="330" y="222" text-anchor="middle">merging every level touches all n items once: n × log₂ n = 8 × 3 = 24</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — The recursion tree. Halving 8 takes 3 levels; on each level the merges together touch all 8 items once.</figcaption>
+	</figure>
+
+	<p>Why this is fast: look at the tree level by level, not branch by branch. Every level holds all <code>n</code> items, split into pieces, and merging all the pieces on a level costs about <code>n</code> steps in total. Halving <code>n</code> down to 1 takes <code>log₂ n</code> levels. So the whole sort costs <strong><code>n × log₂ n</code></strong>. For a million items that is about 20 million steps, against about 500 billion for insertion sort.</p>
+
+	<div class="note"><span class="label">The shape to remember</span>
+	<p>Split in half, solve both halves, combine in linear time: that is always <code>O(n log n)</code>. You will meet the same tree in segment trees, in counting inversions, and in the analysis of quicksort.</p></div>
+
+	<h2><span class="section-no">§ 2</span>Watch merge sort</h2>
+	<p>Each row is one level of the recursion tree. A split moves a piece down a row; a merge moves items back up, smallest first. The boxes are keyed by the item, not the position, so you can follow one number all the way through. Front-of-pile comparisons are outlined: <span style="color:#0000ee">blue</span> for the left half, <span style="color:#c8102e">red</span> for the right.</p>
+	<div id="viz-merge"></div>
+	<p>Count the moves on any single row: every item goes up exactly once per level. That is the <code>n</code> per level from Fig. 1, made visible.</p>
+
+	<h2><span class="section-no">§ 3</span>The code</h2>
+<pre><code class="language-go">// mergeSort returns a sorted copy of a.
+func mergeSort(a []int) []int {
+	if len(a) &lt;= 1 {
+		return a
+	}
+	mid := len(a) / 2
+	left := mergeSort(a[:mid])
+	right := mergeSort(a[mid:])
+	return merge(left, right)
+}
+
+// merge combines two sorted slices into one sorted slice.
+func merge(left, right []int) []int {
+	out := make([]int, 0, len(left)+len(right))
+	i, j := 0, 0
+	for i &lt; len(left) &amp;&amp; j &lt; len(right) {
+		if left[i] &lt;= right[j] { // &lt;= keeps equal items in order: stable
+			out = append(out, left[i])
+			i++
+		} else {
+			out = append(out, right[j])
+			j++
+		}
+	}
+	out = append(out, left[i:]...) // at most one of these two is non-empty
+	out = append(out, right[j:]...)
+	return out
+}</code></pre>
+	<p>Three details carry the correctness:</p>
+	<ol>
+		<li><strong>The base case is <code>len(a) &lt;= 1</code>.</strong> Zero or one item is already sorted. Forget the zero case and an empty input recurses forever: <code>a[:0]</code> and <code>a[0:]</code> of an empty slice are empty again.</li>
+		<li><strong><code>&lt;=</code>, not <code>&lt;</code>.</strong> On a tie, take from the left. Equal items keep their original order, which makes merge sort <strong>stable</strong>. That matters when you sort records by one field after sorting them by another.</li>
+		<li><strong>The leftovers.</strong> The loop stops when one side runs out. The other side's remainder is already sorted and every item in it is at least as big as everything placed so far, so it is appended as is.</li>
+	</ol>
+	<p>The cost you pay for the guarantee: <code>merge</code> builds a new slice, so merge sort needs <code>O(n)</code> extra memory. In return it is <code>O(n log n)</code> on <em>every</em> input, sorted, reversed or random.</p>
+
+	<h2><span class="section-no">§ 4</span>Quicksort: split by value, not by position</h2>
+	<p>Merge sort splits blindly in the middle and does the real work when combining. Quicksort does the opposite. Pick one item, the <strong>pivot</strong>. Move everything smaller than it to its left and everything else to its right. This is called <strong>partitioning</strong>, and when it is done, the pivot is in its final sorted position for good. Now sort the left part and the right part separately; there is nothing to combine.</p>
+	<p>The partition below is <strong>Lomuto's</strong>: the pivot is the last item, and <code>i</code> marks the end of the “smaller than pivot” zone (shaded blue). <code>j</code> walks the range; whenever <code>a[j]</code> is smaller than the pivot, it is swapped into the zone and the zone grows.</p>
+	<div id="viz-quick"></div>
+	<p>Now type <code>1 2 3 4 5 6 7 8</code> and run it. Watch the comparison count in the variables.</p>
+<pre><code class="language-go">// quickSort sorts a[lo..hi] in place.
+func quickSort(a []int, lo, hi int) {
+	if lo &gt;= hi {
+		return
+	}
+	p := partition(a, lo, hi)
+	quickSort(a, lo, p-1)
+	quickSort(a, p+1, hi)
+}
+
+// partition (Lomuto) puts the pivot a[hi] in its final place and returns that index.
+func partition(a []int, lo, hi int) int {
+	pivot := a[hi]
+	i := lo // a[lo..i-1] holds the items smaller than pivot
+	for j := lo; j &lt; hi; j++ {
+		if a[j] &lt; pivot {
+			a[i], a[j] = a[j], a[i]
+			i++
+		}
+	}
+	a[i], a[hi] = a[hi], a[i]
+	return i
+}</code></pre>
+	<ol>
+		<li><strong>The invariant.</strong> At every moment, <code>a[lo..i-1]</code> is smaller than the pivot and <code>a[i..j-1]</code> is not. When <code>j</code> reaches <code>hi</code>, swapping the pivot into slot <code>i</code> puts it exactly between the two groups.</li>
+		<li><strong>Recurse on <code>p-1</code> and <code>p+1</code>, never <code>p</code>.</strong> The pivot is done. Including it can make a part the same size as before, and the recursion never ends.</li>
+		<li><strong>It sorts in place.</strong> No extra slice, only the recursion stack. That, and its tight inner loop, is why quicksort is usually faster than merge sort in practice.</li>
+	</ol>
+
+	<h2><span class="section-no">§ 5</span>Pivot choice and the <code>O(n²)</code> trap</h2>
+	<p>Quicksort is only as good as its splits. A pivot near the median halves the range, giving the same <code>log n</code>-level tree as merge sort. But on an already-sorted slice, “the last item” is always the <em>largest</em>: each partition peels off one item and leaves <code>n − 1</code>. The tree becomes a chain <code>n</code> levels deep, and the comparisons add up to <code>(n−1) + (n−2) + … + 1 = n(n−1)/2</code>. That is the <code>O(n²)</code> worst case, and on a million sorted items it also blows the recursion stack.</p>
+	<p>The fixes, from simplest:</p>
+	<ul>
+		<li><strong>Random pivot.</strong> Swap a random element into <code>a[hi]</code> before partitioning (<code>rand.IntN(hi-lo+1) + lo</code> from <code>math/rand/v2</code>). No fixed input is bad any more; the expected cost is <code>O(n log n)</code> whatever the input.</li>
+		<li><strong>Median of three.</strong> Use the median of <code>a[lo]</code>, <code>a[mid]</code>, <code>a[hi]</code>. Sorted and reversed inputs become best cases.</li>
+		<li><strong>Many duplicates.</strong> Lomuto puts every item equal to the pivot on one side, so <code>[5 5 5 5 5]</code> is quadratic too. A <strong>three-way partition</strong> (less / equal / greater, the “Dutch national flag”, problem 75 below) fixes that.</li>
+	</ul>
+	<p>On Codeforces this is not academic: some problems have tests built to kill a fixed-pivot quicksort. Use the library sort in contests.</p>
+
+	<h2><span class="section-no">§ 6</span>Counting sort: when you don't need to compare</h2>
+	<p>If the values are small whole numbers, say exam scores from 0 to 100, there is a shortcut. Make 101 tally boxes. Walk the papers once and put a mark in box <code>score</code>. Then read the boxes from 0 to 100, writing each value as many times as it has marks. No item is ever compared with another.</p>
+<pre><code class="language-go">// countingSort sorts values in [0, k) in O(n + k).
+func countingSort(a []int, k int) []int {
+	count := make([]int, k)
+	for _, v := range a {
+		count[v]++
+	}
+	out := make([]int, 0, len(a))
+	for v, c := range count {
+		for range c {
+			out = append(out, v)
+		}
+	}
+	return out
+}</code></pre>
+	<p>The cost is <code>O(n + k)</code>, where <code>k</code> is the size of the value range. That beats <code>n log n</code> when <code>k</code> is around <code>n</code> or smaller: letters (<code>k = 26</code>), bytes (256), ages, scores. It is useless when <code>k</code> is huge: values up to 10⁹ need a billion counters. To sort whole records by a small key (not just the numbers), turn the counts into prefix sums (<a href="07-prefix-sums.html">lesson 07</a>): <code>count[v]</code> then says where the first item with key <code>v</code> goes.</p>
+
+	<h2><span class="section-no">§ 7</span>Why <code>n log n</code> is the floor</h2>
+	<p>Counting sort beat <code>n log n</code> by never comparing. Any sort that learns about the order only by asking “is <code>a</code> &lt; <code>b</code>?” cannot. The argument fits in four lines:</p>
+	<ol>
+		<li><code>n</code> distinct items can arrive in <code>n!</code> different orders, and the sort must behave differently for each one (each needs a different rearrangement).</li>
+		<li>Each comparison has two answers, so it can at best split the remaining possible orders in half.</li>
+		<li>To get from <code>n!</code> possibilities down to one takes at least <code>log₂(n!)</code> comparisons. This is binary search again, run in reverse: the input is the hidden number.</li>
+		<li><code>log₂(n!)</code> is about <code>n log₂ n − 1.44 n</code>. For <code>n = 1,000,000</code>, that is roughly 18.5 million comparisons, whatever the algorithm.</li>
+	</ol>
+	<p>So merge sort is optimal up to a constant factor. The only ways under the floor are to use something other than comparisons (counting sort, radix sort), or to know something extra about the input.</p>
+
+	<h2><span class="section-no">§ 8</span>What Go actually does</h2>
+	<p><a href="https://pkg.go.dev/slices#Sort"><code>slices.Sort</code></a> and <a href="https://pkg.go.dev/slices#SortFunc"><code>slices.SortFunc</code></a> (and <code>sort.Ints</code>, since Go 1.19) use <strong>pdqsort</strong>, “pattern-defeating quicksort”. It is quicksort with the problems of § 5 engineered away:</p>
+	<ul>
+		<li>insertion sort for short ranges (12 items or fewer), where it beats everything;</li>
+		<li>median-of-three pivots, or a “ninther” (median of three medians) on larger ranges;</li>
+		<li>it notices when a partition did no swaps and checks whether the range is already sorted, so sorted input runs in about <code>O(n)</code>;</li>
+		<li>if partitions keep coming out lopsided, it shuffles some elements, and after too many bad ones it switches to heapsort for that range, which is <code>O(n log n)</code> guaranteed (heaps are <a href="18-heaps.html">lesson 18</a>).</li>
+	</ul>
+	<p>It is <strong>not stable</strong>. When the order of equal items matters, use <a href="https://pkg.go.dev/slices#SortStableFunc"><code>slices.SortStableFunc</code></a>, which is merge-based.</p>
+<pre><code class="language-go">slices.Sort(nums) // ascending, in place
+
+// people by age, oldest first; equal ages keep their input order
+slices.SortStableFunc(people, func(a, b Person) int {
+	return cmp.Compare(b.Age, a.Age)
+})</code></pre>
+	<p>The comparison function returns a negative number when <code>a</code> comes first, zero for a tie, positive otherwise. <a href="https://pkg.go.dev/cmp#Compare"><code>cmp.Compare</code></a> does that for you. Do not subtract (<code>a - b</code>): with large values it overflows.</p>
+
+	<h2><span class="section-no">§ 9</span>Patterns and bugs</h2>
+	<p>Recognition cues:</p>
+	<ul>
+		<li><strong>“Count pairs <code>i &lt; j</code> with <code>a[i] &gt; a[j]</code>”</strong> (inversions), or “how many smaller items are to the right”: merge sort. While merging, every time a right-side item goes up first, it jumps over all the left-side items still waiting.</li>
+		<li><strong>“Find the k-th smallest”</strong>: partition once and recurse into one side only. That is <strong>quickselect</strong>, <code>O(n)</code> on average.</li>
+		<li><strong>Values in a small range</strong> (letters, digits, colours 0/1/2, scores ≤ 100): count them instead of sorting.</li>
+		<li><strong>“Sort a linked list”</strong>: merge sort; it needs no random access (<a href="11-linked-lists.html">next lesson</a>).</li>
+		<li><strong>Sorting is often step one.</strong> After sorting, two pointers, binary search and greedy choices become possible. If <code>n ≤ 2·10⁵</code>, the <code>n log n</code> of a sort is free.</li>
+	</ul>
+	<p>Common bugs: <code>mid</code> rounded so one half is empty (<code>a[:0]</code>, <code>a[0:]</code>) and infinite recursion; recursing on <code>p</code> instead of <code>p ± 1</code>; a fixed pivot on sorted input; using <code>&lt;</code> in <code>merge</code> and losing stability; and a comparator <code>return a - b</code> that overflows.</p>
+
+	<h2><span class="section-no">§ 10</span>Complexity</h2>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Algorithm</th><th>Best</th><th>Average</th><th>Worst</th><th>Extra space</th><th>Stable</th></tr></thead>
+		<tbody>
+			<tr><td>Merge sort</td><td><code>O(n log n)</code></td><td><code>O(n log n)</code></td><td><code>O(n log n)</code></td><td><code>O(n)</code></td><td>yes</td></tr>
+			<tr><td>Quicksort, fixed pivot</td><td><code>O(n log n)</code></td><td><code>O(n log n)</code></td><td><code>O(n²)</code></td><td><code>O(log n)</code> stack, <code>O(n)</code> worst</td><td>no</td></tr>
+			<tr><td>pdqsort (<code>slices.Sort</code>)</td><td><code>O(n)</code></td><td><code>O(n log n)</code></td><td><code>O(n log n)</code></td><td><code>O(log n)</code></td><td>no</td></tr>
+			<tr><td>Counting sort, values in <code>[0, k)</code></td><td colspan="3"><code>O(n + k)</code></td><td><code>O(n + k)</code></td><td>yes, with prefix sums</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 11</span>Check yourself</h2>
+	<p>Answer out loud before you open each one.</p>
+	<details class="recall"><summary>Why is merge sort <code>O(n log n)</code> even on input that is already sorted?</summary><div class="a">It never looks at the input before splitting: it always builds the same <code>log n</code>-level tree, and every level's merges touch all <code>n</code> items. Sorted input only makes each merge's leftover step bigger, not the total smaller.</div></details>
+	<details class="recall"><summary>What input makes Lomuto quicksort with a last-item pivot quadratic, and why?</summary><div class="a">Sorted (or reverse-sorted, or all-equal) input. The pivot is always the extreme value, so every partition leaves one part empty and the other with <code>n − 1</code> items. That is <code>n</code> levels of about <code>n</code> work: <code>n(n−1)/2</code> comparisons.</div></details>
+	<details class="recall"><summary>When is counting sort the wrong choice?</summary><div class="a">When the value range <code>k</code> is much larger than <code>n</code> (e.g. 1,000 values up to 10⁹), or the keys are not small integers. It costs <code>O(n + k)</code> time and memory.</div></details>
+	<details class="recall"><summary>In one sentence, why can't any comparison sort beat <code>n log n</code>?</summary><div class="a">There are <code>n!</code> possible orders and each yes/no comparison at best halves them, so you need at least <code>log₂(n!) ≈ n log₂ n</code> comparisons to tell them apart.</div></details>
+	<details class="recall"><summary>You must sort users by score, and equal scores must stay in signup order. Which Go function?</summary><div class="a"><code>slices.SortStableFunc</code>. <code>slices.Sort</code> and <code>slices.SortFunc</code> use pdqsort, which is not stable.</div></details>
+
+	<div class="noai"><span class="label">Drill by hand · AI off</span>
+	<p>Do these with no assistant, no autocomplete, and no peeking at the code above. Paper is fine for the traces. Tick each one as you finish; your progress is saved on this device.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="drill-1" aria-label="Drill 1 done"><div><p><strong>Trace a partition on paper.</strong> Lomuto partition of <code>[7 2 9 4 3 8 6 1 5]</code> (pivot 5). Write the slice and <code>i</code> after every swap, then the final slice and the returned index.</p>
+		<details class="recall"><summary>Check your trace</summary><div class="a">j=1: swap 2 → <code>[2 7 9 4 3 8 6 1 5]</code>, i=1. j=3: swap 4 → <code>[2 4 9 7 3 8 6 1 5]</code>, i=2. j=4: swap 3 → <code>[2 4 3 7 9 8 6 1 5]</code>, i=3. j=7: swap 1 → <code>[2 4 3 1 9 8 6 7 5]</code>, i=4. Final swap: <code>[2 4 3 1 5 8 6 7 9]</code>, return 4.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-2" aria-label="Drill 2 done"><div><p><strong>Draw the tree.</strong> Draw merge sort's recursion tree for <code>[5 2 4 6 1 3]</code>: each split on the way down, each merged result on the way up.</p>
+		<details class="recall"><summary>Check your tree</summary><div class="a"><code>[5 2 4]</code> | <code>[6 1 3]</code> → <code>[5]</code> | <code>[2 4]</code> and <code>[6]</code> | <code>[1 3]</code> → <code>[2]</code> | <code>[4]</code> and <code>[1]</code> | <code>[3]</code>. Up: <code>[2 4]</code>, <code>[1 3]</code> → <code>[2 4 5]</code>, <code>[1 3 6]</code> → <code>[1 2 3 4 5 6]</code>.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-3" aria-label="Drill 3 done"><div><p><strong>Blank file, fifteen minutes.</strong> Write <code>mergeSort</code> and <code>merge</code> from memory. Test on an empty slice, one item, two items in the wrong order, all-equal items, and 10,000 random numbers checked with <code>slices.IsSorted</code>.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-4" aria-label="Drill 4 done"><div><p><strong>Blank file, fifteen minutes.</strong> Write quicksort with Lomuto partition from memory, then add a random pivot. Time it on 100,000 already-sorted numbers before and after the random pivot.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-5" aria-label="Drill 5 done"><div><p><strong>Count letters.</strong> Sort the bytes of a lowercase string (e.g. <code>"bibliotheca"</code>) with counting sort over 26 boxes. No <code>slices.Sort</code>.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-6" aria-label="Drill 6 done"><div><p><strong>Explain it.</strong> Out loud, without notes: why each level of the merge sort tree costs <code>n</code>, why there are <code>log n</code> levels, and what goes wrong with quicksort's tree on sorted input.</p></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 12</span>Problems</h2>
+	<p>Do them in order. Give each one 30–45 minutes of honest effort before reading any hint. Write the sort by hand at least once (problem 912), then use <code>slices.Sort</code> for the rest unless the problem is about the sort itself.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th></th><th>Problem</th><th>Where</th><th>Level</th><th>Why it's here</th></tr></thead>
+		<tbody>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-88" aria-label="Done"></td><td><a href="https://leetcode.com/problems/merge-sorted-array/">88. Merge Sorted Array</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>The merge step alone, done from the back.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-339A" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/339/A">339A. Helpful Maths</a></td><td>Codeforces</td><td><span class="tag easy">800</span></td><td>Counting sort over three values.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1122" aria-label="Done"></td><td><a href="https://leetcode.com/problems/relative-sort-array/">1122. Relative Sort Array</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Counting sort with a custom order.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc088_b" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc088/tasks/abc088_b">ABC088 B. Card Game for Two</a></td><td>AtCoder</td><td><span class="tag easy">200 pts</span></td><td>Sort descending, then the greedy is obvious.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1621" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1621">Distinct Numbers</a></td><td>CSES</td><td><span class="tag easy">Easy</span></td><td>Sort, then equal values sit together.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-912" aria-label="Done"></td><td><a href="https://leetcode.com/problems/sort-an-array/">912. Sort an Array</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Write merge sort and quicksort; a sorted test kills the naive pivot.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-75" aria-label="Done"></td><td><a href="https://leetcode.com/problems/sort-colors/">75. Sort Colors</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Counting sort, then the one-pass three-way partition.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc132_c" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc132/tasks/abc132_c">ABC132 C. Divide the Problems</a></td><td>AtCoder</td><td><span class="tag medium">300 pts</span></td><td>After sorting, the answer is a gap at the middle.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-215" aria-label="Done"></td><td><a href="https://leetcode.com/problems/kth-largest-element-in-an-array/">215. Kth Largest Element in an Array</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Quickselect: partition, recurse into one side.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-148" aria-label="Done"></td><td><a href="https://leetcode.com/problems/sort-list/">148. Sort List</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Merge sort without indexes. Do it after lesson 11.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-274" aria-label="Done"></td><td><a href="https://leetcode.com/problems/h-index/">274. H-Index</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Sort works; counting is <code>O(n)</code>.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1084" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1084">Apartments</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>Sort both lists, then two pointers.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-179" aria-label="Done"></td><td><a href="https://leetcode.com/problems/largest-number/">179. Largest Number</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>The whole problem is the comparator.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-1324D" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/1324/D">1324D. Pair of Topics</a></td><td>Codeforces</td><td><span class="tag hard">1400</span></td><td>Rewrite the condition, sort, count pairs.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-315" aria-label="Done"></td><td><a href="https://leetcode.com/problems/count-of-smaller-numbers-after-self/">315. Count of Smaller Numbers After Self</a></td><td>LeetCode</td><td><span class="tag hard">Hard</span></td><td>Count jumps during merge sort's merge.</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 13</span>Go deeper</h2>
+	<ul>
+		<li><a href="https://cses.fi/book/book.pdf"><em>Competitive Programmer's Handbook</em></a> — §3.1, “Sorting theory”: merge sort, the lower bound and counting sort in five pages.</li>
+		<li><a href="https://visualgo.net/en/sorting">VisuAlgo — Sorting</a>. Run merge, quick, counting and radix sort on your own inputs.</li>
+		<li><a href="https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/">MIT 6.006 (Spring 2020)</a> — lectures 3–5: sorting, the comparison-model lower bound, and linear-time sorting.</li>
+		<li><a href="https://go.dev/doc/go1.19">Go 1.19 release notes</a> — where the switch to pdqsort was announced; then read <code>pdqsort</code> in the <a href="https://pkg.go.dev/slices">slices</a> source.</li>
+	</ul>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've read this lesson and done the drills.</label>
+
+	<nav class="pager" aria-label="Lessons">
+		<a class="prev" href="09-sorting-basic.html"><small>Previous</small>09 · Elementary sorts</a>
+		<a class="next" href="11-linked-lists.html"><small>Next</small>11 · Linked lists</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+<script>
+(function () {
+	const parse = (s, max) => {
+		const a = String(s).trim().split(/[\s,]+/).filter(Boolean).map(Number);
+		if (!a.length || a.length > max || a.some((x) => !Number.isInteger(x) || Math.abs(x) > 999))
+			throw new Error(`Use 1 to ${max} whole numbers between −999 and 999, e.g. 38 27 43 3`);
+		return a;
+	};
+	const W = 40, G = 6;
+	const pl = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`;
+	const show = (ids, items) => '[' + ids.map((id) => items[id].v).join(' ') + ']';
+
+	/* ---------- viz 1: merge sort, items keyed by identity ---------- */
+	function traceMerge(input) {
+		const vals = parse(input, 10);
+		const n = vals.length;
+		const items = vals.map((v, id) => ({ id, v }));
+		const place = items.map((_, id) => ({ pos: id, depth: 0 }));
+		const arr = items.map((it) => it.id); // arr[pos] = the item sitting in column pos
+		const splits = [];
+		const levels = n > 1 ? Math.ceil(Math.log2(n)) : 0;
+		const S = [];
+		let compares = 0, moves = 0;
+		const snap = (line, note, ex = {}) =>
+			S.push({ items, levels, place: place.map((p) => ({ ...p })), splits: splits.slice(), hl: ex.hl || {}, done: !!ex.done, line, note,
+				vars: { ...(ex.vars || {}), comparisons: compares, 'moves up': moves } });
+
+		snap(1, n > 1 ? `Sort <b>${n}</b> items. Nothing is sorted yet, so split in half.` : 'One item is already sorted. Nothing to do.', { done: n <= 1 });
+		function sort(lo, hi, d) {
+			if (hi - lo <= 1) return;
+			const mid = (lo + hi) >> 1;
+			for (let p = lo; p < hi; p++) place[arr[p]].depth = d + 1;
+			splits.push({ at: mid, depth: d });
+			const L = arr.slice(lo, mid), R = arr.slice(mid, hi);
+			const single = (L.length === 1 ? 1 : 0) + (R.length === 1 ? 1 : 0);
+			snap([5, 6, 7], `Split ${show(L.concat(R), items)} into ${show(L, items)} and ${show(R, items)}, one level down.` +
+				(single ? ` A piece of one item is already sorted: that is the base case, <code>len(a) &lt;= 1</code>.` : ' Each half is sorted by the same method before we merge.'), { vars: { level: d + 1 } });
+			sort(lo, mid, d + 1);
+			sort(mid, hi, d + 1);
+			let i = 0, j = 0, k = lo;
+			const out = [];
+			while (i < L.length && j < R.length) {
+				compares++;
+				const a = items[L[i]].v, b = items[R[j]].v;
+				const left = a <= b;
+				snap(15, `Merge ${show(L, items)} with ${show(R, items)}. Only the two fronts can be the smallest left: <b>${a}</b> vs <b>${b}</b>. ` +
+					(left ? (a === b ? `A tie: take the left one, so equal items keep their order.` : `${a} is smaller, so it goes up next.`) : `${b} is smaller, so it goes up next.`),
+					{ hl: { [L[i]]: 'L', [R[j]]: 'R' }, vars: { level: d } });
+				const take = left ? L[i++] : R[j++];
+				place[take] = { pos: k++, depth: d };
+				out.push(take);
+				moves++;
+			}
+			const rest = i < L.length ? L.slice(i) : R.slice(j);
+			for (const id of rest) { place[id] = { pos: k++, depth: d }; out.push(id); moves++; }
+			for (let p = lo; p < hi; p++) arr[p] = out[p - lo];
+			snap([23, 24], `One side ran out, so the rest of the other side, ${show(rest, items)}, goes up as is: it is sorted and no smaller than anything placed. ` +
+				`${show(out, items)} is sorted. It took ${out.length} moves up, one per item.`, { hl: Object.fromEntries(out.map((id) => [id, 'ok'])), vars: { level: d } });
+		}
+		sort(0, n, 0);
+		if (n > 1)
+			snap(8, `Sorted. ${pl(levels, 'level')} of merging, each touching all ${n} items: <b>${moves}</b> moves up in total, about <code>n log₂ n</code>.`, { done: true });
+		return S;
+	}
+
+	function renderMerge(s, st) {
+		const xOf = (pos, depth) => pos * (W + G) + 14 * st.splits.filter((sp) => sp.depth < depth && sp.at <= pos).length;
+		const yOf = (d) => 10 + d * 66;
+		for (let d = 0; d <= st.levels; d++) s.text(`lv:${d}`, -36, yOf(d) + W / 2, `level ${d}`, { size: 11, fill: 'muted' }); // CSS centres all viz text
+		st.items.forEach((it) => {
+			const p = st.place[it.id];
+			const h = st.hl[it.id];
+			let style = {};
+			if (st.done) style = { fill: 'greenWash', stroke: 'green', color: 'green', weight: 600 };
+			else if (h === 'L') style = { fill: 'mark', stroke: 'blue', sw: 2 };
+			else if (h === 'R') style = { fill: 'mark', stroke: 'red', sw: 2 };
+			else if (h === 'ok') style = { fill: 'blueWash' };
+			s.cell(`it:${it.id}`, xOf(p.pos, p.depth), yOf(p.depth), it.v, { w: W, h: W, ...style });
+		});
+	}
+
+	Viz.player('#viz-merge', {
+		width: 600, height: 300,
+		label: 'Merge sort, split and merge, step by step',
+		code: `
+func mergeSort(a []int) []int {
+	if len(a) <= 1 {
+		return a
+	}
+	mid := len(a) / 2
+	left := mergeSort(a[:mid])
+	right := mergeSort(a[mid:])
+	return merge(left, right)
+}
+
+func merge(left, right []int) []int {
+	out := make([]int, 0, len(left)+len(right))
+	i, j := 0, 0
+	for i < len(left) && j < len(right) {
+		if left[i] <= right[j] {
+			out = append(out, left[i])
+			i++
+		} else {
+			out = append(out, right[j])
+			j++
+		}
+	}
+	out = append(out, left[i:]...)
+	return append(out, right[j:]...)
+}`,
+		input: { label: 'Numbers (up to 10)', value: '38 27 43 3 9 82 10 19' },
+		build: traceMerge,
+		render: renderMerge,
+	});
+
+	/* ---------- viz 2: quicksort with Lomuto partition ---------- */
+	function traceQuick(input) {
+		const vals = parse(input, 10);
+		const n = vals.length;
+		const items = vals.map((v, id) => ({ id, v }));
+		const arr = items.map((it) => it.id);
+		const done = new Set();
+		const S = [];
+		let cmp = 0;
+		const snap = (line, note, ex = {}) =>
+			S.push({ items, arr: arr.slice(), done: [...done], lo: ex.lo ?? null, hi: ex.hi ?? null, i: ex.i ?? null, j: ex.j ?? null, pivot: ex.pivot ?? null, look: ex.look ?? null, line, note,
+				vars: { ...(ex.lo != null ? { lo: ex.lo, hi: ex.hi } : {}), ...(ex.pivot != null ? { pivot: items[ex.pivot].v } : {}), ...(ex.i != null ? { i: ex.i } : {}), ...(ex.j != null ? { j: ex.j } : {}), comparisons: cmp } });
+		const v = (slot) => items[arr[slot]].v;
+
+		snap(1, `Sort <b>${n}</b> item${n > 1 ? 's' : ''} in place: <code>quickSort(a, 0, ${n - 1})</code>.`);
+		function qs(lo, hi) {
+			if (lo > hi) return;
+			if (lo === hi) {
+				done.add(arr[lo]);
+				snap(3, `Range <code>[${lo}..${hi}]</code> has one item, ${v(lo)}. Everything else is placed around it, so it is final.`, { lo, hi });
+				return;
+			}
+			const pid = arr[hi];
+			const pv = items[pid].v;
+			let i = lo;
+			snap([11, 12], `Partition <code>a[${lo}..${hi}]</code>. The pivot is the last item, <b>${pv}</b>. Goal: smaller items to its left, the rest to its right. The blue zone (smaller) starts empty at <code>i = ${lo}</code>.`, { lo, hi, i, pivot: pid });
+			for (let j = lo; j < hi; j++) {
+				cmp++;
+				const x = v(j), xid = arr[j];
+				if (x < pv) {
+					const self = i === j;
+					[arr[i], arr[j]] = [arr[j], arr[i]];
+					i++;
+					snap([15, 16], `<code>a[${j}] = ${x} &lt; ${pv}</code>, so it belongs in the smaller zone. ` +
+						(self ? `It is already at the zone's edge (it swaps with itself). ` : `Swap it with <code>a[${i - 1}]</code>, the first item outside the zone. `) + `Grow the zone: <code>i = ${i}</code>.`,
+						{ lo, hi, i, j, pivot: pid, look: xid });
+				} else {
+					snap(14, `<code>a[${j}] = ${x} ≥ ${pv}</code>, so it stays put: items at or above the pivot collect between <code>i</code> and <code>j</code>.`, { lo, hi, i, j, pivot: pid, look: xid });
+				}
+			}
+			[arr[i], arr[hi]] = [arr[hi], arr[i]];
+			done.add(pid);
+			snap(19, `Swap the pivot into slot <b>${i}</b>. Everything left of it is smaller and everything right is not, so ${pv} is in its final place. Now sort each side.`, { lo, hi, i, pivot: pid });
+			qs(lo, i - 1);
+			qs(i + 1, hi);
+		}
+		qs(0, n - 1);
+		const worst = (n * (n - 1)) / 2;
+		snap(1, `Sorted with <b>${pl(cmp, 'comparison')}</b>. The worst case for ${pl(n, 'item')} is n(n−1)/2 = ${worst}; ` +
+			(n > 2 && cmp === worst ? `<b>this input hit it</b>: every pivot was the extreme value, so every partition peeled off just one item.` : `the more central the pivots, the further below that you land.`), {});
+		return S;
+	}
+
+	function renderQuick(s, st) {
+		const x = (slot) => slot * (W + G);
+		const y = 60;
+		const n = st.arr.length;
+		const doneSet = new Set(st.done);
+		st.arr.forEach((id, slot) => {
+			const it = st.items[id];
+			let style = {};
+			if (doneSet.has(id)) style = { fill: 'greenWash', stroke: 'green', color: 'green', weight: 600 };
+			else if (id === st.pivot) style = { fill: 'redWash', stroke: 'red', sw: 2 };
+			else if (id === st.look) style = { fill: 'mark', sw: 2 };
+			else if (st.lo != null && (slot < st.lo || slot > st.hi)) style = { fill: 'wash', stroke: 'rule', color: 'muted' };
+			else if (st.i != null && slot >= st.lo && slot < st.i) style = { fill: 'blueWash' };
+			s.cell(`it:${id}`, x(slot), y, it.v, { w: W, h: W, ...style });
+		});
+		for (let k = 0; k < n; k++) s.text(`idx:${k}`, x(k) + W / 2, y + W + 12, k, { size: 10, fill: 'muted' });
+		if (st.pivot != null && !doneSet.has(st.pivot)) {
+			const slot = st.arr.indexOf(st.pivot);
+			s.text('pv', x(slot) + W / 2, y - 12, 'pivot', { size: 11, fill: 'red', weight: 500 });
+		}
+		if (st.lo != null) {
+			const x1 = x(st.lo), x2 = x(st.hi) + W;
+			s.edge('rng', x1, y - 30, x2, y - 30, { sw: 1 });
+			s.edge('rng-l', x1, y - 36, x1, y - 24, { sw: 1 });
+			s.edge('rng-r', x2, y - 36, x2, y - 24, { sw: 1 });
+		}
+		const below = y + W + 22;
+		const px = (slot) => x(slot) + W / 2;
+		if (st.i != null && st.j != null && st.i === st.j) s.pointer('i', px(st.i), below, 'i = j', { color: 'blue' });
+		else {
+			if (st.i != null) s.pointer('i', px(Math.min(st.i, n - 1)), below, 'i', { color: 'blue' });
+			if (st.j != null) s.pointer('j', px(st.j), below, 'j', { color: 'ink' });
+		}
+	}
+
+	Viz.player('#viz-quick', {
+		width: 600, height: 200,
+		label: 'Quicksort with Lomuto partition, step by step',
+		code: `
+func quickSort(a []int, lo, hi int) {
+	if lo >= hi {
+		return
+	}
+	p := partition(a, lo, hi)
+	quickSort(a, lo, p-1)
+	quickSort(a, p+1, hi)
+}
+
+func partition(a []int, lo, hi int) int {
+	pivot := a[hi]
+	i := lo
+	for j := lo; j < hi; j++ {
+		if a[j] < pivot {
+			a[i], a[j] = a[j], a[i]
+			i++
+		}
+	}
+	a[i], a[hi] = a[hi], a[i]
+	return i
+}`,
+		input: { label: 'Numbers (up to 10)', value: '6 3 8 1 9 2 7 4' },
+		build: traceQuick,
+		render: renderQuick,
+	});
+})();
+</script>
+</body>
+</html>

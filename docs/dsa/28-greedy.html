@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Greedy algorithms — Bibliotheca</title>
+<meta name="description" content="Greedy algorithms from first principles: interval scheduling, the exchange argument, where greedy fails (coin change), jump game, merging intervals and a first look at Huffman coding. In Go, with step-through animations.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="dsa/28-greedy">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Data structures &amp; algorithms</a> / Part VII / Lesson 28</p>
+
+	<header class="hero">
+		<p class="kicker">Lesson 28 · DP &amp; greedy</p>
+		<h1>Greedy algorithms</h1>
+		<p class="dek">Take the best-looking move and never look back. Usually wrong, sometimes perfect, and how to tell which before you submit.</p>
+		<div class="meta"><span>Reading ≈ 30 min</span><span>Practice ≈ 6 h</span><span>Needs: <a href="10-sorting-fast.html">Fast sorts</a>, <a href="18-heaps.html">Heaps</a>, <a href="25-dp-intro.html">DP I</a></span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>The idea</h2>
+	<p>You run a meeting room. Tomorrow eleven people want it, each for a fixed time, and two meetings can't overlap. You want to say yes to as many as possible. The first instinct is to take the meeting that asks first, or the shortest one. Both fail. Here is the rule that works: <em>out of the meetings that still fit, take the one that ends earliest.</em> Then repeat.</p>
+
+	<figure>
+		<svg class="illus draw" viewBox="0 0 440 150" aria-labelledby="fig1">
+			<title id="fig1">One long meeting that starts first blocks three short ones; picking by earliest end time fits all three</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round">
+				<line x1="30" y1="120" x2="420" y2="120"/>
+				<line x1="30" y1="116" x2="30" y2="124"/><line x1="130" y1="116" x2="130" y2="124"/><line x1="230" y1="116" x2="230" y2="124"/><line x1="330" y1="116" x2="330" y2="124"/>
+				<line x1="30" y1="30" x2="400" y2="30" stroke="#c8102e" stroke-width="2"/><line x1="30" y1="24" x2="30" y2="36" stroke="#c8102e"/><line x1="400" y1="24" x2="400" y2="36" stroke="#c8102e"/>
+				<line x1="60" y1="75" x2="150" y2="75" stroke="#0000ee" stroke-width="2"/><line x1="60" y1="69" x2="60" y2="81" stroke="#0000ee"/><line x1="150" y1="69" x2="150" y2="81" stroke="#0000ee"/>
+				<line x1="170" y1="75" x2="260" y2="75" stroke="#0000ee" stroke-width="2"/><line x1="170" y1="69" x2="170" y2="81" stroke="#0000ee"/><line x1="260" y1="69" x2="260" y2="81" stroke="#0000ee"/>
+				<line x1="280" y1="75" x2="370" y2="75" stroke="#0000ee" stroke-width="2"/><line x1="280" y1="69" x2="280" y2="81" stroke="#0000ee"/><line x1="370" y1="69" x2="370" y2="81" stroke="#0000ee"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif" text-anchor="middle">
+				<text x="215" y="18" fill="#c8102e">starts first: 1 meeting</text>
+				<text x="215" y="62" fill="#0000ee">ends first, again and again: 3 meetings</text>
+				<text x="30" y="138">9:00</text><text x="130" y="138">10:00</text><text x="230" y="138">11:00</text><text x="330" y="138">12:00</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — Taking whatever starts first can lock the room all day. Taking whatever ends first frees the room as early as possible, every time.</figcaption>
+	</figure>
+
+	<p>A <strong>greedy algorithm</strong> builds an answer one choice at a time, always making the choice that looks best right now, and never undoing one. It is usually a sort followed by one pass. That makes it fast and short, and also dangerous: most locally best choices are not globally best. A greedy algorithm is only correct when you can say <em>why</em> the local choice can never hurt. § 4 shows how to say it.</p>
+	<div class="note"><span class="label">The one rule</span>
+	<p>Never trust a greedy idea because it worked on the examples. Either argue it (§ 4), or check it against a brute force on a few thousand random small inputs. Wrong greedy solutions pass samples all the time.</p></div>
+
+	<h2><span class="section-no">§ 2</span>Watch it: interval scheduling</h2>
+	<p>Each bar is a meeting <code>[start, end)</code>. A meeting may start exactly when the previous one ends. First the bars are sorted by end time; then one pass takes each meeting that starts at or after <code>lastEnd</code>, the blue line. Green is taken, red is rejected because it overlaps.</p>
+	<div id="viz-intervals"></div>
+	<p>The scan never goes back. Each decision needs only one number, <code>lastEnd</code>, because everything to its left is settled.</p>
+
+	<h2><span class="section-no">§ 3</span>The code</h2>
+<pre><code class="language-go">// maxActivities returns how many non-overlapping intervals can be chosen.
+// An interval [s, e) may start exactly when the previous one ends.
+func maxActivities(iv [][2]int) int {
+	iv = slices.Clone(iv) // don't reorder the caller's slice
+	slices.SortFunc(iv, func(a, b [2]int) int { return cmp.Compare(a[1], b[1]) })
+	count, lastEnd := 0, math.MinInt
+	for _, x := range iv {
+		if x[0] &gt;= lastEnd { // starts after the last chosen one finishes
+			count++
+			lastEnd = x[1]
+		}
+	}
+	return count
+}</code></pre>
+	<p>Three details carry the correctness:</p>
+	<ol>
+		<li><strong>Sort by end, not start.</strong> Sorting by start is right for <em>merging</em> intervals (§ 7) and wrong here. Know which question you're answering.</li>
+		<li><strong><code>&gt;=</code> or <code>&gt;</code>?</strong> It depends on whether touching intervals overlap in your problem. <code>[1, 2]</code> and <code>[2, 3]</code> share the point 2: if the statement says closed intervals overlap when they share a point, use <code>&gt;</code>. Read the statement for this one word.</li>
+		<li><strong><code>lastEnd</code> starts below every start.</strong> <code>math.MinInt</code> means the first interval always fits, even if it starts at a negative time.</li>
+	</ol>
+
+	<h2><span class="section-no">§ 4</span>Why it's safe: the exchange argument</h2>
+	<p>Here is how to prove a greedy choice, in plain words. Take <em>any</em> best answer, one that someone else found by any means. Show you can change it, step by step, into the greedy answer without ever making it worse. Then the greedy answer is a best answer too.</p>
+	<p>For meetings: let <code>g</code> be the meeting that ends first of all, which greedy takes. Look at any best schedule, and its first meeting <code>f</code>. Since <code>g</code> ends first of all, <code>g</code> ends no later than <code>f</code>. So swap <code>f</code> out and <code>g</code> in. Nothing that came after <code>f</code> can overlap <code>g</code>, because <code>g</code> finishes even sooner. Same number of meetings, still valid, and it now starts with the greedy choice. What remains is the same problem on the meetings that start after <code>g</code> ends; repeat the argument there.</p>
+	<p>That is the whole method, called an <strong>exchange argument</strong>: (1) name the greedy choice; (2) show any best solution can <em>exchange</em> its own choice for the greedy one at no cost; (3) notice that what's left is a smaller copy of the same problem. If step 2 fails, you usually find your counterexample there.</p>
+
+	<h2><span class="section-no">§ 5</span>When greedy fails: making change</h2>
+	<p>Pay an amount with the fewest coins. The greedy idea: take the largest coin that fits, repeat. With euro or dollar coins (1, 5, 10, 25 cents) this is always optimal. Now try coins 1, 3 and 4, and the amount 6.</p>
+	<div id="viz-coins"></div>
+	<p>Greedy grabbed the 4 because it was the biggest bite of 6. But that left 2, which only 1s can pay. The exchange argument breaks exactly here: you cannot swap one of the optimal answer's 3s for a 4 without changing the rest. When a choice now can ruin your options later, you need to compare whole futures, which is what dynamic programming (<a href="25-dp-intro.html">lesson 25</a>) does. Try <code>1 5 10 25 | 63</code> to see greedy and DP agree, and <code>3 5 | 9</code> to see greedy get stuck completely.</p>
+<pre><code class="language-go">// greedyCoins takes the largest coin that fits, again and again.
+// It returns -1 if it gets stuck. Fast, and wrong for some coin sets.
+func greedyCoins(coins []int, amount int) int {
+	coins = slices.Clone(coins)
+	slices.Sort(coins)
+	n := 0
+	for i := len(coins) - 1; i &gt;= 0; i-- {
+		n += amount / coins[i] // as many of this coin as fit
+		amount %= coins[i]
+	}
+	if amount != 0 {
+		return -1
+	}
+	return n
+}</code></pre>
+
+	<h2><span class="section-no">§ 6</span>Jump game</h2>
+	<p><code>nums[i]</code> is the longest jump you may make from index <code>i</code>. Can you reach the last index? You might try every jump, but there's a one-pass idea: keep <code>reach</code>, the furthest index you know you can stand on. Walk left to right. If you're ever standing beyond <code>reach</code>, you can't have got there. Otherwise, from <code>i</code> you could get to <code>i + nums[i]</code>, so stretch <code>reach</code>.</p>
+<pre><code class="language-go">func canJump(nums []int) bool {
+	reach := 0 // furthest index we know we can stand on
+	for i, n := range nums {
+		if i &gt; reach {
+			return false // i is beyond everything reachable
+		}
+		reach = max(reach, i+n)
+	}
+	return true
+}</code></pre>
+	<p>Why is it safe to forget <em>how</em> you reach an index? Because every index from 0 up to <code>reach</code> is reachable (you can always jump short), so one number describes everything you know. <code>[2 3 1 1 4]</code> → true; <code>[3 2 1 0 4]</code> → false: every path lands on the 0 at index 3.</p>
+
+	<h2><span class="section-no">§ 7</span>Merging intervals</h2>
+	<p>Given intervals, merge all that overlap: <code>[1,3] [2,6] [8,10] [15,18]</code> → <code>[1,6] [8,10] [15,18]</code>. Sort by <em>start</em>. Then each interval either overlaps the last merged one (its start is at or before that one's end), in which case stretch the end, or it starts a new group.</p>
+<pre><code class="language-go">func merge(iv [][]int) [][]int {
+	slices.SortFunc(iv, func(a, b []int) int { return cmp.Compare(a[0], b[0]) })
+	var out [][]int
+	for _, x := range iv {
+		if len(out) &gt; 0 &amp;&amp; x[0] &lt;= out[len(out)-1][1] {
+			last := out[len(out)-1]
+			last[1] = max(last[1], x[1]) // overlaps: stretch the last one
+		} else {
+			out = append(out, x)
+		}
+	}
+	return out
+}</code></pre>
+	<p>The <code>max</code> matters: <code>[1,10]</code> then <code>[2,3]</code> must stay <code>[1,10]</code>, not shrink to <code>[1,3]</code>. (This version reuses the input's inner slices, so it changes <code>iv</code>. Fine in a contest; copy first in real code.)</p>
+
+	<h2><span class="section-no">§ 8</span>A preview: Huffman coding</h2>
+	<p>Text files store each character in 8 bits. If <code>e</code> appears 45,000 times and <code>z</code> 50 times, giving <code>e</code> a shorter code and <code>z</code> a longer one saves space. <strong>Huffman coding</strong> builds the best such code, with a greedy rule and a min-heap: take the two rarest symbols, join them under a new node whose count is their sum, put it back, and repeat until one tree remains. Each symbol's code is its path from the root (left = 0, right = 1). Every merge pushes the symbols under it one level deeper, adding one bit to each, so the total cost is the sum of all merge results:</p>
+<pre><code class="language-go">// huffmanCost: total bits to encode, given how often each symbol appears.
+// intHeap is a container/heap of ints (the five methods, ordered by &lt;).
+func huffmanCost(freq []int) int {
+	h := intHeap(slices.Clone(freq))
+	heap.Init(&amp;h)
+	cost := 0
+	for h.Len() &gt; 1 {
+		a, b := heap.Pop(&amp;h).(int), heap.Pop(&amp;h).(int)
+		cost += a + b // every symbol under the new node gets one bit longer
+		heap.Push(&amp;h, a+b)
+	}
+	return cost
+}</code></pre>
+	<p>Counts <code>45 13 12 16 9 5</code> (thousands) cost 224 thousand bits, against 300 thousand with a fixed 3 bits each. Why “merge the two rarest” is safe is an exchange argument again: in some best tree the two rarest symbols are the deepest pair of siblings. The same “merge the two smallest” loop solves rope- and stick-joining problems.</p>
+
+	<h2><span class="section-no">§ 9</span>Recognition cues</h2>
+	<ul>
+		<li><strong>Intervals: “maximum number that don't overlap”, “minimum to remove”, “minimum arrows/points to hit all”</strong> → sort by end, one pass.</li>
+		<li><strong>Intervals: “merge”, “total covered length”, “insert”</strong> → sort by start.</li>
+		<li><strong>“Minimum rooms / platforms at the same time”</strong> → sort starts and ends separately, sweep (or a min-heap of end times).</li>
+		<li><strong>Pairing: cookies to children, people to boats</strong> → sort both sides, match with two pointers.</li>
+		<li><strong>“Repeatedly combine the two smallest”</strong> → a min-heap.</li>
+		<li><strong>The greedy choice can block a better future</strong> (coins, knapsack with whole items, “at most k” constraints) → probably DP. Find a counterexample before writing any code.</li>
+	</ul>
+	<p>Common bugs: sorting by the wrong key; <code>&gt;</code> versus <code>&gt;=</code> on touching intervals; trusting an idea because the samples pass. Defence: a ten-line brute force over all subsets for <code>n ≤ 10</code>, and a loop comparing it with your greedy on random inputs.</p>
+
+	<h2><span class="section-no">§ 10</span>Complexity</h2>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Problem</th><th>Time</th><th>Space</th></tr></thead>
+		<tbody>
+			<tr><td>Interval scheduling, merging intervals</td><td><code>O(n log n)</code>, for the sort</td><td><code>O(1)</code> beyond the sort</td></tr>
+			<tr><td>Jump game</td><td><code>O(n)</code></td><td><code>O(1)</code></td></tr>
+			<tr><td>Greedy coin change (<code>k</code> coin types)</td><td><code>O(k log k)</code></td><td><code>O(k)</code></td></tr>
+			<tr><td>Huffman, <code>n</code> symbols</td><td><code>O(n log n)</code></td><td><code>O(n)</code></td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 11</span>Check yourself</h2>
+	<p>Answer out loud before you open each one.</p>
+	<details class="recall"><summary>Give a set of meetings where “shortest first” takes fewer than the best possible.</summary><div class="a"><code>[0,5) [4,7) [6,11)</code>. The shortest, <code>[4,7)</code>, overlaps both others, so shortest-first takes 1. Earliest-end takes <code>[0,5)</code> then <code>[6,11)</code>: 2.</div></details>
+	<details class="recall"><summary>State the exchange argument for interval scheduling in two sentences.</summary><div class="a">Any best schedule's first meeting ends no earlier than the meeting that ends first overall, so swapping that one in keeps the schedule valid and the same size. What remains is the same problem on the meetings starting after it ends.</div></details>
+	<details class="recall"><summary>Why does greedy coin change fail for coins 1, 3, 4 and amount 6?</summary><div class="a">Greedy takes 4, leaving 2, which needs 1 + 1: three coins. But 3 + 3 is two. Taking the biggest coin now forced a bad remainder; the optimal answer doesn't contain a 4 at all.</div></details>
+	<details class="recall"><summary>In jump game, why is one number, <code>reach</code>, enough?</summary><div class="a">Reachable indices always form a prefix: if you can reach index <code>j</code>, you can reach every index before it, because jumps may be shorter than the maximum. So the furthest reachable index describes the whole set.</div></details>
+
+	<div class="noai"><span class="label">Drill by hand · AI off</span>
+	<p>Do these with no assistant, no autocomplete, and no peeking at the code above. Paper is fine for the traces. Tick each one as you finish; your progress is saved on this device.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="drill-1" aria-label="Drill 1 done"><div><p><strong>Trace on paper.</strong> Meetings <code>[1,3) [2,5) [4,7) [1,8) [5,9) [8,10) [9,12) [11,13)</code>. Sort by end, scan, and list each as taken or rejected with <code>lastEnd</code> after each step.</p>
+		<details class="recall"><summary>Check your trace</summary><div class="a">Sorted by end: [1,3) [2,5) [4,7) [1,8) [5,9) [8,10) [9,12) [11,13). [1,3) take, lastEnd 3. [2,5) reject (2 &lt; 3). [4,7) take, lastEnd 7. [1,8) reject. [5,9) reject. [8,10) take, lastEnd 10. [9,12) reject. [11,13) take, lastEnd 13. Answer: 4.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-2" aria-label="Drill 2 done"><div><p><strong>Blank file, fifteen minutes.</strong> Write <code>maxActivities</code>, <code>canJump</code> and <code>merge</code> from memory. Test each on an empty input, one element, and the examples on this page.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-3" aria-label="Drill 3 done"><div><p><strong>Brute force versus greedy.</strong> Write a brute force for interval scheduling that tries all <code>2ⁿ</code> subsets. Generate 10,000 random inputs with <code>n ≤ 10</code> and compare it with <code>maxActivities</code>. Then swap in “sort by start” and watch the checker catch it.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-4" aria-label="Drill 4 done"><div><p><strong>Find the counterexample.</strong> For coins <code>1, 7, 10</code>, find the smallest amount where greedy uses more coins than the best answer. Confirm with a DP.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-5" aria-label="Drill 5 done"><div><p><strong>Explain it.</strong> In five sentences, explain to nobody why sorting by end time is right for scheduling but sorting by start time is right for merging.</p></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 12</span>Problems</h2>
+	<p>Do them in order. Give each one 30–45 minutes of honest effort before reading any hint. If you read a solution, close it, wait a day, then solve it again from scratch.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th></th><th>Problem</th><th>Where</th><th>Level</th><th>Why it's here</th></tr></thead>
+		<tbody>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-455" aria-label="Done"></td><td><a href="https://leetcode.com/problems/assign-cookies/">455. Assign Cookies</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Sort both sides, match greedily.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-230A" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/230/A">230A. Dragons</a></td><td>Codeforces</td><td><span class="tag easy">1000</span></td><td>The order of fights is the whole problem.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1090" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1090">Ferris Wheel</a></td><td>CSES</td><td><span class="tag easy">Easy</span></td><td>Heaviest with lightest, two pointers.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1629" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1629">Movie Festival</a></td><td>CSES</td><td><span class="tag easy">Easy</span></td><td>§ 2, judged.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-55" aria-label="Done"></td><td><a href="https://leetcode.com/problems/jump-game/">55. Jump Game</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>§ 6.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-56" aria-label="Done"></td><td><a href="https://leetcode.com/problems/merge-intervals/">56. Merge Intervals</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>§ 7.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-435" aria-label="Done"></td><td><a href="https://leetcode.com/problems/non-overlapping-intervals/">435. Non-overlapping Intervals</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Scheduling, asked backwards.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-452" aria-label="Done"></td><td><a href="https://leetcode.com/problems/minimum-number-of-arrows-to-burst-balloons/">452. Minimum Number of Arrows to Burst Balloons</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Same scan; mind <code>&gt;</code> versus <code>&gt;=</code>.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc103_d" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc103/tasks/abc103_d">ABC103 D. Islands War</a></td><td>AtCoder</td><td><span class="tag medium">400 pts</span></td><td>Arrows again, in disguise.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-keyence2020_b" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/keyence2020/tasks/keyence2020_b">KEYENCE 2020 B. Robot Arms</a></td><td>AtCoder</td><td><span class="tag medium">200 pts</span></td><td>Turn each robot into an interval first.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-45" aria-label="Done"></td><td><a href="https://leetcode.com/problems/jump-game-ii/">45. Jump Game II</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Fewest jumps: BFS by layers, in one pass.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-763" aria-label="Done"></td><td><a href="https://leetcode.com/problems/partition-labels/">763. Partition Labels</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Merging intervals without saying so.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-134" aria-label="Done"></td><td><a href="https://leetcode.com/problems/gas-station/">134. Gas Station</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>A greedy you must prove to believe.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1630" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1630">Tasks and Deadlines</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>An exchange argument decides the order.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-545C" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/545/C">545C. Woodcutters</a></td><td>Codeforces</td><td><span class="tag hard">1500</span></td><td>Fell left if you can, else right.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-135" aria-label="Done"></td><td><a href="https://leetcode.com/problems/candy/">135. Candy</a></td><td>LeetCode</td><td><span class="tag hard">Hard</span></td><td>Two greedy passes, one from each side.</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 13</span>Go deeper</h2>
+	<ul>
+		<li><a href="https://cses.fi/book/book.pdf"><em>Competitive Programmer's Handbook</em></a>, Antti Laaksonen — chapter 6, “Greedy algorithms” (§6.1 the coin problem, §6.2 scheduling, §6.5 data compression, which is Huffman coding).</li>
+		<li><a href="https://usaco.guide/silver/greedy-sorting">USACO Guide — Greedy Algorithms with Sorting</a>. More problems, sorted by difficulty.</li>
+		<li><a href="https://pkg.go.dev/container/heap"><code>container/heap</code></a> on pkg.go.dev, for the Huffman loop and every “two smallest” problem.</li>
+	</ul>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've read this lesson and done the drills.</label>
+
+	<nav class="pager" aria-label="Lessons">
+		<a class="prev" href="27-dp-advanced.html"><small>Previous</small>27 · Dynamic programming III</a>
+		<a class="next" href="29-bits.html"><small>Next</small>29 · Bit manipulation</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+<script>
+(function () {
+	/* ---------- viz 1: interval scheduling ---------- */
+	function traceIntervals(input) {
+		const toks = input.split(',').map((t) => t.trim()).filter(Boolean);
+		const iv = toks.map((t, id) => {
+			const m = t.match(/^(\d+)\s*-\s*(\d+)$/);
+			if (!m) throw new Error(`Can't read “${t}”. Write meetings as start-end, e.g. 1-4, 3-5`);
+			const s = +m[1], e = +m[2];
+			if (s >= e) throw new Error(`${t}: a meeting must end after it starts.`);
+			if (e > 24) throw new Error(`${t}: keep times from 0 to 24.`);
+			return { s, e, id };
+		});
+		if (!iv.length) throw new Error('Give at least one meeting, e.g. 1-4');
+		if (iv.length > 12) throw new Error('Up to 12 meetings, please.');
+		const T = Math.max(...iv.map((x) => x.e));
+		const S = [];
+		let order = iv.slice(), lastEnd = null, count = 0;
+		const status = {};
+		const snap = (line, note, ex = {}) => S.push({ order: order.slice(), status: { ...status }, cur: ex.cur ?? null, clash: ex.clash ?? null, lastEnd, T, line, note,
+			vars: { lastEnd: lastEnd === null ? '−∞' : lastEnd, count } });
+		snap(null, `${iv.length} meetings, in the order they were asked for.`);
+		order.sort((a, b) => a.e - b.e || a.s - b.s);
+		snap(2, `Sort by <b>end</b> time. The meeting that frees the room soonest comes first.`);
+		let lastId = null;
+		for (const x of order) {
+			if (lastEnd === null || x.s >= lastEnd) {
+				const was = lastEnd;
+				status[x.id] = 'take'; count++; lastEnd = x.e; lastId = x.id;
+				snap([5, 6, 7], was === null
+					? `[${x.s}, ${x.e}) ends first of all. Nothing is chosen yet, so it fits: <b>take it</b>. <code>lastEnd = ${x.e}</code>.`
+					: `[${x.s}, ${x.e}) starts at ${x.s} ≥ lastEnd ${was}: it fits after the last chosen meeting. <b>Take it</b>; <code>lastEnd = ${x.e}</code>.`, { cur: x.id });
+			} else {
+				status[x.id] = 'rej';
+				snap(5, `[${x.s}, ${x.e}) starts at ${x.s} &lt; lastEnd ${lastEnd}: it overlaps the meeting we already took. <b>Reject</b>. No regrets: the one we kept ends no later than this one.`, { cur: x.id, clash: lastId });
+			}
+		}
+		snap(10, `Done: <b>${count}</b> meeting${count === 1 ? '' : 's'}, the most that fit. One sort, one pass.`);
+		return S;
+	}
+
+	function renderIntervals(s, st) {
+		const X0 = 30, X1 = 390, rowH = 26, top = 30;
+		const tx = (t) => X0 + (t / st.T) * (X1 - X0);
+		const bottom = top + st.order.length * rowH + 6;
+		// time axis
+		s.edge('axis', X0, bottom, X1, bottom, { color: 'muted', sw: 1 });
+		const stepT = st.T > 12 ? 2 : 1;
+		for (let t = 0; t <= st.T; t += stepT) s.text('tick:' + t, tx(t), bottom + 14, t, { size: 10, fill: 'muted' });
+		st.order.forEach((x, row) => {
+			const y = top + row * rowH;
+			const stt = st.status[x.id];
+			let style = { fill: 'paper', stroke: 'ink' }, color = 'ink';
+			if (st.cur === x.id) style = { fill: 'mark', stroke: 'ink', sw: 2 };
+			else if (stt === 'take') { style = { fill: 'greenWash', stroke: 'green', sw: 1.6 }; color = 'green'; }
+			else if (stt === 'rej') { style = { fill: 'redWash', stroke: 'red', opacity: 0.8 }; color = 'red'; }
+			if (st.cur === x.id && stt === 'rej') { style = { fill: 'redWash', stroke: 'red', sw: 2 }; color = 'red'; }
+			if (st.clash === x.id) style = { fill: 'greenWash', stroke: 'green', sw: 2.6 };
+			s.rect('bar:' + x.id, { x: tx(x.s), y, w: tx(x.e) - tx(x.s), h: rowH - 6, rx: 3, ...style });
+			s.text('lbl:' + x.id, (tx(x.s) + tx(x.e)) / 2, y + (rowH - 6) / 2, `${x.s}–${x.e}`, { size: 11, fill: color, weight: st.cur === x.id ? 600 : 400 });
+		});
+		if (st.lastEnd !== null) {
+			s.edge('last', tx(st.lastEnd), top - 14, tx(st.lastEnd), bottom, { color: 'blue', sw: 1.6, dash: '5 4' });
+			s.text('last-t', tx(st.lastEnd), top - 22, 'lastEnd', { size: 11, fill: 'blue' });
+		}
+	}
+
+	Viz.player('#viz-intervals', {
+		width: 420, height: 380,
+		label: 'Interval scheduling: sort by end time, then one pass',
+		code: `
+func maxActivities(iv [][2]int) int {
+	slices.SortFunc(iv, byEnd)
+	count, lastEnd := 0, math.MinInt
+	for _, x := range iv {
+		if x[0] >= lastEnd {
+			count++
+			lastEnd = x[1]
+		}
+	}
+	return count
+}`,
+		input: { label: 'Meetings, start-end', value: '1-4, 3-5, 0-6, 5-7, 3-9, 5-9, 6-10, 8-11, 8-12, 2-14, 12-16' },
+		build: traceIntervals,
+		render: renderIntervals,
+	});
+
+	/* ---------- viz 2: greedy coin change against the optimum ---------- */
+	function traceCoins(input) {
+		const [cPart, aPart = ''] = input.split('|');
+		const coins = [...new Set(cPart.trim().split(/[\s,]+/).filter(Boolean).map(Number))].sort((a, b) => a - b);
+		const amount = Number(aPart.trim());
+		if (!coins.length || coins.some((c) => !Number.isInteger(c) || c < 1 || c > 50)) throw new Error('Coins are whole numbers from 1 to 50, e.g. 1 3 4 | 6');
+		if (coins.length > 6) throw new Error('Up to 6 different coins, please.');
+		if (!Number.isInteger(amount) || amount < 1 || amount > 99) throw new Error('After |, give an amount from 1 to 99.');
+		// greedy
+		const g = [];
+		let left = amount;
+		for (let i = coins.length - 1; i >= 0; i--) while (left >= coins[i]) { g.push(coins[i]); left -= coins[i]; }
+		const gStuck = left;
+		// DP: fewest coins for every amount, then rebuild
+		const best = Array(amount + 1).fill(Infinity), from = Array(amount + 1).fill(0);
+		best[0] = 0;
+		for (let a = 1; a <= amount; a++) for (const c of coins) if (c <= a && best[a - c] + 1 < best[a]) { best[a] = best[a - c] + 1; from[a] = c; }
+		const o = [];
+		if (best[amount] !== Infinity) for (let a = amount; a > 0; a -= from[a]) o.push(from[a]);
+		o.sort((x, y) => y - x);
+		if (Math.max(g.length, o.length) > 12) throw new Error('That needs more than 12 coins to draw. Try a smaller amount or bigger coins.');
+		const S = [];
+		const snap = (k, line, note, end = false) => {
+			const gl = amount - g.slice(0, k).reduce((x, y) => x + y, 0);
+			const ol = amount - o.slice(0, k).reduce((x, y) => x + y, 0);
+			S.push({ g: g.slice(0, k), o: o.slice(0, k), gl, ol, k, end, gStuck, oOk: best[amount] !== Infinity, line, note, vars: { coins: coins.join(' '), amount } });
+		};
+		snap(0, null, `Pay <b>${amount}</b> with coins ${coins.join(', ')}. Left: the greedy rule, largest coin that fits. Right: the true minimum, found by DP (lesson 25).`);
+		const steps = Math.max(g.length, o.length);
+		for (let k = 1; k <= steps; k++) {
+			const gl = amount - g.slice(0, k - 1).reduce((x, y) => x + y, 0);
+			const parts = [];
+			if (k <= g.length) parts.push(`Greedy: the largest coin ≤ ${gl} is <b>${g[k - 1]}</b>.`);
+			else parts.push(gStuck ? `Greedy has ${gStuck} left and no coin fits.` : `Greedy is already done.`);
+			if (k <= o.length) parts.push(`Optimal takes <b>${o[k - 1]}</b>.`);
+			else if (best[amount] !== Infinity) parts.push('Optimal is already done.');
+			snap(k, [6, 7], parts.join(' '));
+		}
+		let verdict;
+		if (best[amount] === Infinity) verdict = `No combination of these coins makes ${amount} at all, so greedy had no chance either.`;
+		else if (gStuck) verdict = `Greedy is <b>stuck</b> with ${gStuck} left: its early big coin made the rest impossible. Yet ${o.length} coin${o.length === 1 ? '' : 's'} (${o.join(' + ')}) work.`;
+		else if (g.length > o.length) verdict = `Greedy used <b>${g.length}</b> coins, the optimum is <b>${o.length}</b>. The big first coin looked best and wasn't.`;
+		else verdict = `Both use <b>${g.length}</b> coin${g.length === 1 ? '' : 's'}. For this coin set and amount, greedy happens to be optimal.`;
+		snap(steps, gStuck ? [9, 10] : 12, verdict, true);
+		return S;
+	}
+
+	function renderCoins(s, st) {
+		const cols = [{ x: 20, key: 'g', title: 'greedy', coins: st.g, left: st.gl }, { x: 220, key: 'o', title: 'optimal', coins: st.o, left: st.ol }];
+		for (const c of cols) {
+			s.text(c.key + ':title', c.x + 85, 20, c.title, { size: 14, weight: 600, fill: c.key === 'g' ? 'ink' : 'blue' });
+			const fail = st.end && c.key === 'g' && (st.gStuck || st.g.length > st.o.length) && st.oOk;
+			const win = st.end && (c.key === 'o' ? st.oOk : !st.gStuck && st.g.length <= st.o.length);
+			s.text(c.key + ':left', c.x + 85, 44, c.key === 'o' && !st.oOk ? 'impossible' : `left ${c.left}`, { size: 13, fill: c.left === 0 ? 'green' : 'muted' });
+			c.coins.forEach((v, k) => {
+				const last = k === c.coins.length - 1 && !st.end && k === st.k - 1;
+				const style = last ? { fill: 'mark', stroke: 'ink', sw: 2 } : fail ? { fill: 'redWash', stroke: 'red', color: 'red' } : win ? { fill: 'greenWash', stroke: 'green', color: 'green' } : { fill: 'amberWash', stroke: 'amber' };
+				s.node(`${c.key}:coin:${k}`, c.x + 22 + (k % 4) * 42, 82 + Math.floor(k / 4) * 42, v, { r: 18, size: 14, weight: 600, ...style });
+			});
+			if (st.end) s.text(c.key + ':count', c.x + 85, 82 + Math.max(1, Math.ceil(Math.max(st.g.length, st.o.length) / 4)) * 42, c.key === 'o' && !st.oOk ? '—' : c.key === 'g' && st.gStuck ? `stuck after ${c.coins.length}` : `${c.coins.length} coin${c.coins.length === 1 ? '' : 's'}`, { size: 14, weight: 600, fill: fail ? 'red' : win ? 'green' : 'ink' });
+		}
+		s.edge('divider', 200, 6, 200, 90 + Math.max(1, Math.ceil(Math.max(st.g.length, st.o.length, 1) / 4)) * 42, { color: 'rule', sw: 1 });
+	}
+
+	Viz.player('#viz-coins', {
+		width: 400, height: 220,
+		label: 'Greedy coin change beside the optimal answer',
+		code: `
+func greedyCoins(coins []int, amount int) int {
+	slices.Sort(coins)
+	n := 0
+	for i := len(coins) - 1; i >= 0; i-- {
+		// take coins[i] while it fits
+		n += amount / coins[i]
+		amount %= coins[i]
+	}
+	if amount != 0 {
+		return -1 // stuck
+	}
+	return n
+}`,
+		input: { label: 'Coins | amount', value: '1 3 4 | 6' },
+		build: traceCoins,
+		render: renderCoins,
+	});
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The plan — Bibliotheca</title>
+<meta name="description" content="Twenty-six weeks, about 28 hours a week: DSA, Go, backend, distributed systems, ML, LLMs and agents, in parallel.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="preload" href="assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/css/site.css">
+<style>
+	.weeks { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--ink); }
+	.weeks > li { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 1rem; padding: 1.1rem 0.4rem; border-bottom: 1px solid var(--rule); margin: 0; transition: background 0.3s var(--ease); }
+	.weeks > li.phase-start { border-top: 1px solid var(--ink); }
+	.weeks .wk { font-family: var(--sans); font-size: 0.78rem; color: var(--muted); line-height: 1.4; }
+	.weeks .wk b { display: block; font-family: var(--serif); font-variation-settings: 'STYL' 0; font-weight: 350; font-size: 1.6rem; color: var(--ink); line-height: 1.1; }
+	.weeks dl { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 0.25rem 1rem; margin: 0; font-size: 0.95rem; }
+	.weeks dt { font-family: var(--sans); font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); padding-top: 0.3rem; }
+	.weeks dd { margin: 0; }
+	.weeks .ph { font-family: var(--sans); font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink); margin-bottom: 0.5rem; display: block; }
+	.weeks li.current { background: var(--mark); }
+	.weeks li.current .wk::after { content: 'This week'; display: block; color: var(--ink); margin-top: 0.3rem; }
+	.weeks li.past { opacity: 0.55; }
+	@media (max-width: 40rem) { .weeks > li { grid-template-columns: 1fr; gap: 0.4rem; } .weeks .wk b { display: inline; margin-right: 0.5rem; } .weeks dl { grid-template-columns: 1fr; } .weeks dt { padding-top: 0.5rem; } }
+</style>
+</head>
+<body data-page="plan">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="index.html">Library</a><a href="plan.html" aria-current="page">The plan</a><a href="dsa/index.html">DSA</a><a href="courses/index.html">Courses</a></nav>
+</div></header>
+
+<main>
+	<div class="prose">
+		<header class="hero">
+			<p class="kicker">4 January – 4 July 2027</p>
+			<h1>The plan</h1>
+			<p class="dek">Twenty-six weeks. About twenty-eight hours a week. Everything at once, with the weight shifting as the months go.</p>
+		</header>
+		<p class="today" data-plan-now="" style="margin-top:2rem">&nbsp;</p>
+
+		<h2><span class="section-no">§ 1</span>Where this ends</h2>
+		<p>By week 26 you will:</p>
+		<ul>
+			<li>write Go and Python fluently <strong>from a blank file, without AI</strong>;</li>
+			<li>solve most LeetCode mediums in under 30 minutes, and hold roughly <strong>AtCoder green (1000+)</strong> and <strong>Codeforces specialist (1400)</strong>;</li>
+			<li>have <strong>five public projects you wrote by hand</strong> — a REST service, a Raft key–value store, micrograd in Go, an agent runtime, an LLM gateway — each with a README that explains the design;</li>
+			<li>be able to explain how a language model is trained and how an agent runtime works, down to the code.</li>
+		</ul>
+		<p>That is the profile of a backend engineer who understands AI systems from the inside — rare, and paid accordingly. The six months don't make you senior. They make you <em>real</em>: everything after compounds on it.</p>
+
+		<h2><span class="section-no">§ 2</span>The week</h2>
+		<div class="table-wrap"><table>
+			<thead><tr><th>When</th><th>What</th><th>Hours</th></tr></thead>
+			<tbody>
+				<tr><td>Mon–Fri, first block</td><td>DSA: the week's lesson, then 2–3 problems</td><td>1.5 × 5</td></tr>
+				<tr><td>Mon–Fri, second block</td><td>The phase's main track (3 days) and secondary track (2 days)</td><td>2 × 5</td></tr>
+				<tr><td>Saturday</td><td>AtCoder Beginner Contest, live at 17:30 IST; then upsolve two problems</td><td>3.5</td></tr>
+				<tr><td>Weekend</td><td>Codeforces Div 2 or 3 if scheduled, otherwise CSES</td><td>2</td></tr>
+				<tr><td>Sunday</td><td>Build day: the phase's hand-written project. Push to GitHub.</td><td>3</td></tr>
+				<tr><td>Sunday evening</td><td>Review: journal, recall questions, plan the next week</td><td>0.5</td></tr>
+			</tbody>
+		</table></div>
+	</div>
+
+	<h2><span class="section-no">§ 3</span>Week by week</h2>
+	<ol class="weeks" id="weeks"></ol>
+
+	<div class="prose">
+		<h2><span class="section-no">§ 4</span>The rules</h2>
+		<ol>
+			<li><strong>AI off while learning.</strong> No assistant, no Copilot, nothing beyond gopls. Use AI only after you've solved something, to compare approaches — and log that you did.</li>
+			<li><strong>Blank-file reps.</strong> Every data structure and algorithm gets written from memory at least twice, on different days.</li>
+			<li><strong>30–45 minutes of honest struggle</strong> before any hint. A solution read is a solution owed: redo it from scratch two days later.</li>
+			<li><strong>Contests are not optional.</strong> Ratings are proof that can't be faked. Upsolving is where the learning happens.</li>
+			<li><strong>Ship weekly.</strong> Something hand-written is pushed to GitHub every Sunday.</li>
+		</ol>
+		<div class="note"><span class="label">If you fall behind</span><p>Don't skip ahead to catch up. Drop the secondary track for a week and keep DSA, the main track, and the Saturday contest. Consistency beats intensity: four honest weeks beat one heroic one.</p></div>
+	</div>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="assets/js/site.js"></script>
+<script src="assets/js/plan.js"></script>
+<script>
+	// one row per week: [dsa, main, secondary, build]
+	const W = [
+		['<a href="dsa/00-how-to-practice.html">00</a>, <a href="dsa/01-complexity.html">01</a> · first AtCoder practice contest', 'Tour of Go: basics, flow control, more types. <em>Learning Go</em> ch. 1–2', 'Python tutorial (docs.python.org) §3–5', 'Set up Go, an editor, a contest template. A <code>wc</code> clone.'],
+		['<a href="dsa/02-arrays.html">02</a>, <a href="dsa/03-strings.html">03</a>', '<em>Learning Go</em> ch. 3–4: composite types, blocks and control flow', 'Python tutorial §6–9: modules, I/O, errors, classes', 'A <code>grep</code>-lite with flags'],
+		['<a href="dsa/04-hashing.html">04</a> · first live ABC', '<em>Learning Go</em> ch. 5–6: functions, pointers', 'Python: dicts, sets, comprehensions — rewrite three Go drills in Python', 'A todo CLI that stores JSON'],
+		['Review 00–04: redo every drill from a blank file', '<em>Learning Go</em> ch. 7: types, methods, interfaces', 'Python: files, exceptions, <code>pathlib</code>', 'Finish the todo CLI; tests; a README'],
+		['<a href="dsa/05-two-pointers.html">05</a>, <a href="dsa/06-sliding-window.html">06</a>', '<em>Learning Go</em> ch. 8–9: generics, errors', '3Blue1Brown, <em>Essence of Linear Algebra</em> 1–5', 'Web crawler, sequential'],
+		['<a href="dsa/07-prefix-sums.html">07</a>, <a href="dsa/08-binary-search.html">08</a>', '<em>Learning Go</em> ch. 10–11, 15: modules, tooling, testing', '<em>Linear Algebra</em> 6–10', 'Crawler with goroutines, a worker pool, a rate limit'],
+		['<a href="dsa/09-sorting-basic.html">09</a>', '<em>Learning Go</em> ch. 12; <em>Concurrency in Go</em> ch. 1–2', '<em>Linear Algebra</em> 11–16', 'Key–value server over TCP: GET/SET/DEL'],
+		['<a href="dsa/10-sorting-fast.html">10</a>', '<em>Concurrency in Go</em> ch. 3–4: patterns, pipelines, context', '3Blue1Brown, <em>Essence of Calculus</em> 1–6', 'KV server: an append-only log, recovery, tests'],
+		['<a href="dsa/11-linked-lists.html">11</a>, <a href="dsa/12-stacks-queues.html">12</a>', '<em>Let\'s Go</em>: setup, routing, handlers', '<em>Fluent Python</em> ch. 1–3; <em>Computer Networking</em> ch. 1', 'REST service: design, schema, the first endpoints'],
+		['<a href="dsa/13-monotonic-stack.html">13</a>, <a href="dsa/14-recursion.html">14</a>', '<em>Let\'s Go</em>: database-driven responses; SQLBolt; Postgres', '<em>Fluent Python</em> ch. 4–7; Beej\'s Guide to Network Programming', 'REST: CRUD, migrations'],
+		['<a href="dsa/15-backtracking.html">15</a>, <a href="dsa/16-trees.html">16</a>', '<em>Let\'s Go</em>: sessions, security, authentication', '<em>Fluent Python</em> ch. 8–12; <em>Computer Networking</em> ch. 2 (HTTP, DNS)', 'REST: authentication, middleware, tests'],
+		['<a href="dsa/17-bst.html">17</a>', '<em>Let\'s Go</em>: testing; Docker', '<em>Computer Networking</em> ch. 3 (TCP)', 'REST: containerise, deploy, write the README'],
+		['<a href="dsa/18-heaps.html">18</a>, <a href="dsa/19-tries.html">19</a>', '<em>DDIA</em> ch. 1–3', 'Karpathy, <em>Zero to Hero</em> 1: micrograd', 'micrograd in Python, by hand'],
+		['<a href="dsa/20-graphs.html">20</a>', '<em>DDIA</em> ch. 4–5; MIT 6.5840 Lab 1 (MapReduce)', '<em>Zero to Hero</em> 2; Ng, ML Specialization course 1, week 1', 'micrograd, ported to Go'],
+		['<a href="dsa/21-topo-sort.html">21</a>, <a href="dsa/22-shortest-paths.html">22</a>', '<em>DDIA</em> ch. 6–7; 6.5840 Lab 2 (KV server)', '<em>Zero to Hero</em> 3; Ng course 1, week 2', 'Labs 1 and 2, passing'],
+		['<a href="dsa/23-union-find.html">23</a>', '<em>DDIA</em> ch. 8; 6.5840 Lab 3A–3B (Raft)', 'Ng course 1, week 3', 'Raft: election, log replication'],
+		['<a href="dsa/24-mst.html">24</a>', '<em>DDIA</em> ch. 9; Raft 3C–3D; Gossip Glomers 1–3', 'Rest week for the secondary track — catch up', 'Raft KV store done; write-up'],
+		['<a href="dsa/25-dp-intro.html">25</a>', 'Karpathy, <em>Let\'s build GPT</em>; <em>The Illustrated Transformer</em>', 'PortSwigger Academy: SQL injection, authentication', 'A tiny GPT: tokenizer and model'],
+		['<a href="dsa/26-dp-2d.html">26</a>', 'Raschka, <em>Build an LLM from Scratch</em> ch. 2–4', 'PortSwigger: XSS, CSRF, access control', 'Tiny GPT: train it, sample from it'],
+		['<a href="dsa/27-dp-advanced.html">27</a>', 'Raschka ch. 5–7; <em>Building effective agents</em>; the MCP spec', 'pandas: <em>Python for Data Analysis</em> ch. 5–7', 'Agent runtime in Go: the loop, tools over raw HTTP'],
+		['<a href="dsa/28-greedy.html">28</a>', 'Agent runtime: retries, timeouts, durable steps', '<em>Think Stats</em> ch. 1–4', 'Agent runtime: crash and resume mid-task'],
+		['<a href="dsa/29-bits.html">29</a>, <a href="dsa/30-number-theory.html">30</a>', 'Evals and tracing for agents; Chip Huyen, <em>AI Engineering</em>', 'A Kaggle notebook on a real dataset', 'Agent runtime: an eval harness'],
+		['<a href="dsa/31-segment-trees.html">31</a>', 'Inference: KV cache, batching, quantisation (CS336 lectures)', 'Data project: clean, analyse, write it up', 'Agent runtime: README and a demo'],
+		['<a href="dsa/32-string-algorithms.html">32</a>', 'System design practice: one design a day, out loud', 'Security review of your own REST service', 'LLM gateway: routing, rate limits'],
+		['Review: graphs and DP, from blank files', 'Mock interviews: two DSA, one system design', 'Polish the data project', 'LLM gateway: caching, cost tracking'],
+		['Review: a virtual contest, then upsolve', 'Write-ups for all five projects', 'An honest résumé, written by you', 'Portfolio site. Plan the next six months.'],
+	];
+	const phaseOf = (w) => Plan.PHASES.find((p) => w >= p.from && w <= p.to);
+	const fmt = (d) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+	const ol = document.getElementById('weeks');
+	W.forEach(([dsa, main, sec, build], k) => {
+		const w = k + 1, ph = phaseOf(w);
+		const from = new Date(Plan.START); from.setDate(from.getDate() + k * 7);
+		const to = new Date(from); to.setDate(to.getDate() + 6);
+		const li = document.createElement('li');
+		li.dataset.planWeek = w;
+		if (ph.from === w) li.classList.add('phase-start');
+		li.innerHTML = `<div class="wk"><b>${w}</b>${fmt(from)} – ${fmt(to)}</div><div>${ph.from === w ? `<span class="ph">Phase · ${ph.name}</span>` : ''}<dl><dt>DSA</dt><dd>${dsa}</dd><dt>Main</dt><dd>${main}</dd><dt>Secondary</dt><dd>${sec}</dd><dt>Build</dt><dd>${build}</dd></dl></div>`;
+		ol.append(li);
+	});
+	Plan.mark();
+	document.querySelector('.weeks .current')?.scrollIntoView({ block: 'center' });
+</script>
+</body>
+</html>

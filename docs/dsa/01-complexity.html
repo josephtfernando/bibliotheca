@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Big-O, by feel — Bibliotheca</title>
+<meta name="description" content="Big-O from first principles: counting operations, how n, n log n, n² and 2ⁿ grow, the 10⁸ operations per second rule, amortised cost, and space complexity. In Go, with step-through animations.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="dsa/01-complexity">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Data structures &amp; algorithms</a> / Part I / Lesson 01</p>
+
+	<header class="hero">
+		<p class="kicker">Lesson 01 · Foundations</p>
+		<h1>Big-O, by feel</h1>
+		<p class="dek">How to look at a loop and know, before running it, whether it finishes in a millisecond or after the heat death of the universe.</p>
+		<div class="meta"><span>Reading ≈ 25 min</span><span>Practice ≈ 4 h</span><span>Needs: <a href="00-how-to-practice.html">How to practise</a></span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>The idea</h2>
+	<p>A party of <code>n</code> people. If everyone waves hello to the room once, that is <code>n</code> waves. If everyone shakes hands with everyone else, that is <code>n(n−1)/2</code> handshakes. At 10 people the difference is 10 against 45: who cares. At 10,000 people it is 10,000 against nearly fifty million. The kind of work matters far more than how fast each hand moves.</p>
+	<p>That is what <strong>Big-O</strong> describes: how the amount of work grows as the input grows. We count <strong>basic operations</strong> (an add, a compare, reading one array cell) as a function of the input size <code>n</code>, then keep only the part that dominates when <code>n</code> is large. Waving is <code>O(n)</code>; handshakes are <code>O(n²)</code>.</p>
+
+	<figure>
+		<svg class="illus draw" viewBox="0 0 480 270" aria-labelledby="fig1">
+			<title id="fig1">Four growth curves on the same axes: n stays low, n log n a little higher, n squared bends upward, 2 to the n shoots almost straight up</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+				<path d="M50 236 L450 236"/><path d="M50 236 L50 20"/>
+				<path d="M444 231 L451 236 L444 241"/><path d="M45 27 L50 20 L55 27"/>
+				<path d="M50 236 C150 216 300 186 430 160"/>
+				<path d="M50 236 C150 210 290 160 430 108" stroke="#0000ee"/>
+				<path d="M50 236 C180 228 300 170 380 30"/>
+				<path d="M50 236 C120 234 170 220 196 150 C206 110 212 60 216 24" stroke="#c8102e"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif">
+				<text x="436" y="164">n</text>
+				<text x="436" y="110" fill="#0000ee">n log n</text>
+				<text x="386" y="34">n²</text>
+				<text x="224" y="30" fill="#c8102e">2ⁿ</text>
+				<text x="450" y="254" text-anchor="end">input size n →</text>
+				<text x="40" y="24" text-anchor="end">work</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — Growth rates. For small <code>n</code> they all look alike; the shape only shows once <code>n</code> is big, and that's the only place it matters.</figcaption>
+	</figure>
+
+	<div class="note"><span class="label">Why throw away constants?</span>
+	<p>Because they depend on the machine, the language and the compiler, and the shape does not. An <code>O(n)</code> loop that does 5 operations per step beats an <code>O(n²)</code> loop doing 1 per step once <code>n</code> passes 5, and from then on the gap only grows.</p></div>
+
+	<h2><span class="section-no">§ 2</span>Watch it: counting pairs</h2>
+	<p>The handshake loop. For each person <code>i</code>, shake hands with every later person <code>j</code>. Each filled square is one run of the innermost line. Watch the rows get shorter, and see what fraction of the full square we fill.</p>
+	<div id="viz-pairs"></div>
+	<p>The count is <code>n(n−1)/2</code>: a little under half the square. Half is a constant, so this is still <code>O(n²)</code>. Double <code>n</code> and the work roughly quadruples; that is the fingerprint of a quadratic loop.</p>
+
+	<h3>How the curves pull apart</h3>
+	<p>Four growth rates on one chart, the vertical axis going up to 1,000 operations. Step <code>n</code> from 1 to 30 and watch which ones leave.</p>
+	<div id="viz-growth"></div>
+	<p>At <code>n = 30</code>, <code>2ⁿ</code> is about a billion: if this chart were drawn to scale, its curve would end a million chart-heights above the page. <code>n log n</code> stays close to <code>n</code>; that is why “sort first” is almost always affordable.</p>
+
+	<h2><span class="section-no">§ 3</span>The code: four loop shapes</h2>
+	<p>Almost every loop you write is one of these four shapes. Each function counts how many times its innermost line runs.</p>
+<pre><code class="language-go">func linear(n int) (ops int) {
+	for i := 0; i &lt; n; i++ {
+		ops++
+	}
+	return
+}
+
+func pairs(n int) (ops int) {
+	for i := 0; i &lt; n; i++ {
+		for j := i + 1; j &lt; n; j++ {
+			ops++
+		}
+	}
+	return
+}
+
+func halving(n int) (ops int) {
+	for i := n; i &gt; 1; i /= 2 { // i halves each time
+		ops++
+	}
+	return
+}
+
+func nLogN(n int) (ops int) {
+	for i := 0; i &lt; n; i++ {
+		for j := 1; j &lt; n; j *= 2 { // j doubles: log₂ n steps
+			ops++
+		}
+	}
+	return
+}</code></pre>
+	<p>Running them prints this. Read down each column and compare how fast it grows as <code>n</code> goes up by ten each row:</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th><code>n</code></th><th><code>halving</code> · O(log n)</th><th><code>linear</code> · O(n)</th><th><code>nLogN</code> · O(n log n)</th><th><code>pairs</code> · O(n²)</th></tr></thead>
+		<tbody>
+			<tr><td>10</td><td>3</td><td>10</td><td>40</td><td>45</td></tr>
+			<tr><td>100</td><td>6</td><td>100</td><td>700</td><td>4,950</td></tr>
+			<tr><td>1,000</td><td>9</td><td>1,000</td><td>10,000</td><td>499,500</td></tr>
+			<tr><td>10,000</td><td>13</td><td>10,000</td><td>140,000</td><td>49,995,000</td></tr>
+		</tbody>
+	</table></div>
+	<p>Three rules turn a count into a Big-O:</p>
+	<ol>
+		<li><strong>Loops in sequence add; loops inside loops multiply.</strong> A loop of <code>n</code> followed by a loop of <code>n</code> is <code>2n</code>, so <code>O(n)</code>. A loop of <code>n</code> inside a loop of <code>n</code> is <code>O(n²)</code>.</li>
+		<li><strong>Keep the biggest term, drop its constant.</strong> <code>3n² + 100n + 7</code> is <code>O(n²)</code>. For large <code>n</code> the rest is noise.</li>
+		<li><strong>Halving or doubling is a logarithm.</strong> Starting at <code>n</code> and halving until you reach 1 takes about <code>log₂ n</code> steps: 20 for a million, 30 for a billion. The base of the log doesn't matter in Big-O, since logs in different bases differ by a constant factor.</li>
+	</ol>
+
+	<h2><span class="section-no">§ 4</span>The 10<sup>8</sup> rule</h2>
+	<p>A judge machine does roughly 10<sup>8</sup> simple operations per second in Go, C++ or Java (Python, about 10<sup>7</sup>). It's a rule of thumb, good to a factor of a few, and it is all you need: compute the count, divide by 10<sup>8</sup>, and you have seconds.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Class</th><th><code>n = 10<sup>5</sup></code></th><th><code>n = 10<sup>6</sup></code></th></tr></thead>
+		<tbody>
+			<tr><td><code>O(log n)</code></td><td>17 ops · instant</td><td>20 ops · instant</td></tr>
+			<tr><td><code>O(n)</code></td><td>10<sup>5</sup> · 1 ms</td><td>10<sup>6</sup> · 10 ms</td></tr>
+			<tr><td><code>O(n log n)</code></td><td>1.7·10<sup>6</sup> · 17 ms</td><td>2·10<sup>7</sup> · 0.2 s</td></tr>
+			<tr><td><code>O(n²)</code></td><td>10<sup>10</sup> · 100 s</td><td>10<sup>12</sup> · 3 hours</td></tr>
+			<tr><td><code>O(2ⁿ)</code></td><td colspan="2">already 10 s at <code>n = 30</code>; centuries at <code>n = 60</code></td></tr>
+		</tbody>
+	</table></div>
+	<p>Read it backwards and you get the table from <a href="00-how-to-practice.html">lesson 00</a>: with <code>n ≤ 10<sup>5</sup></code>, you need <code>O(n log n)</code> or better, and the problem is telling you so.</p>
+
+	<h2><span class="section-no">§ 5</span>Amortised cost: a preview</h2>
+	<p>Some operations are usually cheap and occasionally expensive. Go's <code>append</code> is the standard example. A slice has room for a few more elements; while there is room, <code>append</code> writes one value. When it is full, Go allocates a new array about twice as big and copies everything across. That one append costs <code>O(n)</code>.</p>
+	<p>But the expensive appends get rarer as the slice grows: copies happen at sizes 1, 2, 4, 8, …, so over <code>n</code> appends the total copying is at most <code>1 + 2 + 4 + … + n &lt; 2n</code>. Spread over <code>n</code> appends, that is a constant per append. We say <code>append</code> is <strong>amortised <code>O(1)</code></strong>: any sequence of <code>n</code> appends costs <code>O(n)</code> in total, even though one of them can be slow. You'll watch this happen in <a href="02-arrays.html">lesson 02</a>.</p>
+
+	<h2><span class="section-no">§ 6</span>Space complexity</h2>
+	<p>The same counting works for memory. <strong>Space complexity</strong> is the extra memory an algorithm uses beyond its input, as a function of <code>n</code>. Reversing a slice in place by swapping the ends uses two index variables: <code>O(1)</code>. Building a reversed copy uses a new slice: <code>O(n)</code>. A table of every pair <code>(i, j)</code> is <code>O(n²)</code>.</p>
+	<p>Judges also limit memory, usually to 256 MB. An <code>int</code> in Go is 8 bytes, so 256 MB holds about 3·10<sup>7</sup> of them. A 10<sup>4</sup> × 10<sup>4</sup> table is 10<sup>8</sup> ints, 800 MB: “memory limit exceeded” before you've computed anything. Recursion counts too: each call waiting on the stack holds its own variables, so recursion <code>n</code> levels deep is <code>O(n)</code> space.</p>
+
+	<h2><span class="section-no">§ 7</span>Hidden loops</h2>
+	<p>Big-O is easy when the loops are in front of you. The bugs come from loops hidden inside one line. Learn these; the recognition cue is <strong>“a library call inside a loop”</strong>.</p>
+	<ul>
+		<li><code>slices.Contains(a, x)</code>, <code>slices.Index</code>, <code>strings.Contains</code>: each scans, <code>O(n)</code>. Inside a loop over <code>n</code> items, the total is <code>O(n²)</code>. A map makes the lookup <code>O(1)</code> (<a href="04-hashing.html">lesson 04</a>).</li>
+		<li><code>s += t</code> on strings copies the whole string every time. In a loop, <code>O(n²)</code> (<a href="03-strings.html">lesson 03</a>).</li>
+		<li><code>append([]int{x}, a...)</code> (adding at the front) and <code>slices.Insert</code>/<code>slices.Delete</code> shift every later element: <code>O(n)</code> each.</li>
+		<li>Passing an <em>array</em> (<code>[1000]int</code>) to a function copies all of it. Passing a <em>slice</em> copies only a three-word header: <code>O(1)</code>.</li>
+		<li>Sorting inside a loop: <code>O(n log n)</code> per iteration. Sort once, outside.</li>
+	</ul>
+
+	<h2><span class="section-no">§ 8</span>Complexity of everyday Go</h2>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Operation</th><th>Time</th></tr></thead>
+		<tbody>
+			<tr><td><code>a[i]</code>, <code>len(a)</code>, <code>a[i:j]</code> (slicing shares memory)</td><td><code>O(1)</code></td></tr>
+			<tr><td><code>append(a, x)</code></td><td><code>O(1)</code> amortised</td></tr>
+			<tr><td><code>m[k]</code> read, write or <code>delete</code> on a map</td><td><code>O(1)</code> on average</td></tr>
+			<tr><td><code>copy</code>, <code>slices.Contains</code>, <code>slices.Max</code>, string <code>+</code></td><td><code>O(n)</code></td></tr>
+			<tr><td><code>slices.Sort</code>, <code>sort.Ints</code></td><td><code>O(n log n)</code></td></tr>
+			<tr><td><code>sort.Search</code>, <code>slices.BinarySearch</code></td><td><code>O(log n)</code></td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 9</span>Check yourself</h2>
+	<p>Answer out loud before you open each one.</p>
+	<details class="recall"><summary><span>What is the Big-O of <code>5n + 3n log n + 200</code>?</span></summary><div class="a"><code>O(n log n)</code>. It's the biggest term; the constant 3 and the smaller terms drop.</div></details>
+	<details class="recall"><summary><span>An <code>O(n²)</code> program takes 1 second for <code>n = 10,000</code>. About how long for <code>n = 20,000</code>?</span></summary><div class="a">About 4 seconds. Doubling <code>n</code> multiplies <code>n²</code> by four.</div></details>
+	<details class="recall"><summary><span>Why does the base of the logarithm not matter in <code>O(log n)</code>?</span></summary><div class="a"><code>log₂ n = log₁₀ n / log₁₀ 2</code>, and <code>1 / log₁₀ 2</code> is a constant (about 3.3). Big-O ignores constant factors.</div></details>
+	<details class="recall"><summary><span>One call to <code>append</code> can copy the whole slice. Why is <code>append</code> still called <code>O(1)</code>?</span></summary><div class="a">Amortised: the copies happen at sizes 1, 2, 4, 8, … so <code>n</code> appends copy fewer than <code>2n</code> elements in total. Averaged over the sequence, each append costs a constant.</div></details>
+	<details class="recall"><summary><span>You need a <code>dp[i][j]</code> table with <code>n = 5000</code>. Time is fine. What about memory?</span></summary><div class="a">25 million ints × 8 bytes = 200 MB. Under a 256 MB limit, but only just; use <code>int32</code> (100 MB) if values fit, or find a way to keep only two rows.</div></details>
+
+	<div class="noai"><span class="label">Drill by hand · AI off</span>
+	<p>Do these with no assistant, no autocomplete, and no peeking at the code above. Paper is fine for the traces. Tick each one as you finish; your progress is saved on this device.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="drill-1" aria-label="Drill 1 done"><div><p><strong>Trace on paper.</strong> Count exactly how many times <code>ops++</code> runs for <code>n = 16</code>, then give the Big-O:</p>
+<pre><code class="language-go">for i := 1; i &lt; n; i *= 2 {
+	for j := 0; j &lt; i; j++ {
+		ops++
+	}
+}</code></pre>
+		<details class="recall"><summary><span>Check your count</span></summary><div class="a"><code>i</code> takes 1, 2, 4, 8, so the inner loop runs 1 + 2 + 4 + 8 = <b>15</b> times. In general fewer than <code>2n</code>: this is <code>O(n)</code>, not <code>O(n log n)</code>. The outer loop runs <code>log n</code> times, but most of them are short.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-2" aria-label="Drill 2 done"><div><p><strong>Blank file, fifteen minutes.</strong> Write <code>linear</code>, <code>pairs</code>, <code>halving</code> and <code>nLogN</code> from memory and print the table in § 3. Then time <code>pairs</code> with <code>time.Now()</code> / <code>time.Since</code> for <code>n</code> = 10,000, 20,000, 40,000. Does each doubling take about four times as long?</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-3" aria-label="Drill 3 done"><div><p><strong>Classify.</strong> Give the Big-O of each, with one sentence of why: (a) for each of <code>n</code> words, <code>slices.Contains(seen, w)</code>, then append it; (b) sort, then one loop; (c) a loop over <code>n</code> rows and, inside, a loop over <code>m</code> columns; (d) <code>for n &gt; 0 { n /= 10 }</code>.</p>
+		<details class="recall"><summary><span>Check your answers</span></summary><div class="a">(a) <code>O(n²)</code>: the scan is hidden in <code>Contains</code>. (b) <code>O(n log n)</code>: the sort dominates. (c) <code>O(n·m)</code>: two different inputs keep two letters. (d) <code>O(log n)</code>: it counts the decimal digits.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-4" aria-label="Drill 4 done"><div><p><strong>Price it.</strong> For <a href="https://atcoder.jp/contests/abc085/tasks/abc085_c">ABC085 C</a>, <code>N ≤ 2000</code>. Before solving, count the operations of trying every number of each of the three bills (three loops), then of fixing two and computing the third. Which one fits?</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-5" aria-label="Drill 5 done"><div><p><strong>Explain it.</strong> In five sentences, to nobody, explain why <code>append</code> is amortised <code>O(1)</code>. Use the numbers 1, 2, 4, 8.</p></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 10</span>Problems</h2>
+	<p>For each one, write the target complexity from the constraints <em>before</em> you start. Give each 30–45 minutes of honest effort before reading any hint. If you read a solution, close it, wait two days, then solve it again from scratch.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th></th><th>Problem</th><th>Where</th><th>Level</th><th>Why it's here</th></tr></thead>
+		<tbody>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-977A" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/977/A">977A. Wrong Subtraction</a></td><td>Codeforces</td><td><span class="tag easy">800</span></td><td><code>k ≤ 50</code>: just simulate.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-266A" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/266/A">266A. Stones on the Table</a></td><td>Codeforces</td><td><span class="tag easy">800</span></td><td>One pass, <code>O(n)</code>.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1365" aria-label="Done"></td><td><a href="https://leetcode.com/problems/how-many-numbers-are-smaller-than-the-current-number/">1365. How Many Numbers Are Smaller Than the Current Number</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td><code>n ≤ 500</code>: <code>O(n²)</code> is fine. Then do it faster anyway.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc087_b" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc087/tasks/abc087_b">ABC087 B. Coins</a></td><td>AtCoder</td><td><span class="tag easy">200 pts</span></td><td>Three nested loops of 50: count them first.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-268" aria-label="Done"></td><td><a href="https://leetcode.com/problems/missing-number/">268. Missing Number</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td><code>O(n)</code> time and <code>O(1)</code> space, by arithmetic.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1588" aria-label="Done"></td><td><a href="https://leetcode.com/problems/sum-of-all-odd-length-subarrays/">1588. Sum of All Odd Length Subarrays</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Brute force is <code>O(n³)</code>; find <code>O(n)</code>.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1094" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1094">Increasing Array</a></td><td>CSES</td><td><span class="tag easy">Easy</span></td><td><code>n ≤ 2·10<sup>5</sup></code>, and the answer overflows 32 bits.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-1520B" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/1520/B">1520B. Ordinary Numbers</a></td><td>Codeforces</td><td><span class="tag easy">800</span></td><td><code>n ≤ 10<sup>9</sup></code>, 10<sup>4</sup> tests: count, don't loop.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-121" aria-label="Done"></td><td><a href="https://leetcode.com/problems/best-time-to-buy-and-sell-stock/">121. Best Time to Buy and Sell Stock</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Every pair is <code>O(n²)</code>; one pass is enough.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1618" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1618">Trailing Zeros</a></td><td>CSES</td><td><span class="tag medium">Easy+</span></td><td><code>n ≤ 10<sup>9</sup></code>: an <code>O(log n)</code> answer.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1617" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1617">Bit Strings</a></td><td>CSES</td><td><span class="tag medium">Easy+</span></td><td>Count 2ⁿ things without listing them.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc085_c" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc085/tasks/abc085_c">ABC085 C. Otoshidama</a></td><td>AtCoder</td><td><span class="tag medium">300 pts</span></td><td>Turn <code>O(N³)</code> into <code>O(N²)</code> (drill 4).</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-53" aria-label="Done"></td><td><a href="https://leetcode.com/problems/maximum-subarray/">53. Maximum Subarray</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>From <code>O(n³)</code> to <code>O(n²)</code> to <code>O(n)</code>; do all three.</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 11</span>Go deeper</h2>
+	<ul>
+		<li><a href="https://cses.fi/book/book.pdf"><em>Competitive Programmer's Handbook</em></a>, Antti Laaksonen — chapter 2, “Time complexity”: the calculation rules, the classes, and §2.3 on estimating efficiency from the input size.</li>
+		<li><a href="https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/">MIT OCW 6.006, Spring 2020</a> — lectures 1 and 2 define the model of computation and asymptotic notation properly, with <code>Θ</code> and <code>Ω</code> as well as <code>O</code>.</li>
+		<li><a href="https://pkg.go.dev/slices">pkg.go.dev — slices</a>. Read each function and say its complexity before you use it.</li>
+	</ul>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've read this lesson and done the drills.</label>
+
+	<nav class="pager" aria-label="Lessons">
+		<a class="prev" href="00-how-to-practice.html"><small>Previous</small>00 · How to practise</a>
+		<a class="next" href="02-arrays.html"><small>Next</small>02 · Arrays &amp; slices</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+<script>
+(function () {
+
+	/* ---------- viz 1: the pairs loop fills a triangle ---------- */
+	function tracePairs(input) {
+		const n = Number(String(input).trim());
+		if (!Number.isInteger(n) || n < 1 || n > 8) throw new Error('Enter a whole number n from 1 to 8');
+		const S = [];
+		const done = [];
+		let ops = 0;
+		const snap = (line, note, extra = {}) => S.push({ n, done: done.slice(), i: extra.i ?? null, j: extra.j ?? null, end: !!extra.end, line, note, vars: { n, ...(extra.i != null ? { i: extra.i } : {}), ...(extra.j != null ? { j: extra.j } : {}), ops } });
+		snap(2, `An <code>${n}×${n}</code> grid has a square for every ordered pair <code>(i, j)</code>: ${n * n} of them. Which ones will the loop visit?`);
+		for (let i = 0; i < n; i++) {
+			const len = n - 1 - i;
+			snap(3, len > 0 ? `<code>i = ${i}</code>. The inner loop starts at <code>j = i + 1 = ${i + 1}</code>, so this row will do <b>${len}</b> operation${len > 1 ? 's' : ''}: pairs with everyone after ${i}.` : `<code>i = ${i}</code>, the last person. Everyone after them is nobody: <code>j = ${i + 1}</code> fails <code>j &lt; ${n}</code> at once. Zero work.`, { i });
+			for (let j = i + 1; j < n; j++) {
+				ops++;
+				done.push(`${i},${j}`);
+				snap(5, j === i + 1 && i === 0 ? `Pair <code>(${i}, ${j})</code>: one run of <code>ops++</code>. Its mirror <code>(${j}, ${i})</code> is the same handshake, so the loop never visits it.` : `Pair <code>(${i}, ${j})</code>. <code>ops = ${ops}</code>.`, { i, j });
+			}
+		}
+		snap(8, `Done: <b>${ops}</b> operation${ops === 1 ? '' : 's'}, which is <code>n(n−1)/2 = ${n}·${n - 1}/2</code>. That's ${n > 1 ? Math.round((100 * ops) / (n * n)) : 0}% of the ${n * n} square${n > 1 ? 's' : ''}, heading for half as <code>n</code> grows. Half of <code>n²</code> is still <code>O(n²)</code>.`, { end: true });
+		return S;
+	}
+
+	const PW = 40, PG = 4, PX = 40, PY = 40;
+	function renderPairs(s, st) {
+		const n = st.n;
+		const seen = new Set(st.done);
+		for (let i = 0; i < n; i++) {
+			s.text(`ri:${i}`, PX - 16, PY + i * (PW + PG) + PW / 2, i, { size: 12, fill: st.i === i ? 'blue' : 'muted', weight: st.i === i ? 600 : 400 });
+			s.text(`ci:${i}`, PX + i * (PW + PG) + PW / 2, PY - 14, i, { size: 12, fill: st.j === i ? 'red' : 'muted', weight: st.j === i ? 600 : 400 });
+			for (let j = 0; j < n; j++) {
+				const key = `${i},${j}`;
+				const cur = st.i === i && st.j === j;
+				let style;
+				if (cur) style = { fill: 'mark', stroke: 'ink', sw: 2 };
+				else if (seen.has(key)) style = { fill: st.end ? 'greenWash' : 'blueWash', stroke: st.end ? 'green' : 'blue' };
+				else if (j <= i) style = { fill: 'wash', stroke: 'rule' };
+				else style = { fill: 'paper', stroke: 'rule' };
+				s.rect(`p:${key}`, { x: PX + j * (PW + PG), y: PY + i * (PW + PG), w: PW, h: PW, ...style, fill: style.fill, stroke: style.stroke, sw: style.sw || 1 });
+			}
+		}
+		s.text('lab-i', PX - 16, PY - 14, 'i\\j', { size: 11, fill: 'muted' });
+		if (st.i != null && st.i < n) s.rect('row', { x: PX - 4, y: PY + st.i * (PW + PG) - 3, w: n * (PW + PG) + 4, h: PW + 6, fill: 'none', stroke: 'blue', sw: 1.4, dash: '4 3', rx: 4 });
+	}
+
+	Viz.player('#viz-pairs', {
+		width: 420, height: 420,
+		label: 'Counting the operations of a nested loop over pairs',
+		code: `
+func pairs(n int) int {
+	ops := 0
+	for i := 0; i < n; i++ {
+		for j := i + 1; j < n; j++ {
+			ops++ // look at pair (i, j)
+		}
+	}
+	return ops
+}`,
+		input: { label: 'n (1–8)', value: '6' },
+		build: tracePairs,
+		render: renderPairs,
+	});
+
+	/* ---------- viz 2: growth curves on one linear chart ---------- */
+	const CURVES = [
+		{ id: 'n', label: 'n', f: (n) => n, color: 'ink' },
+		{ id: 'nlogn', label: 'n log n', f: (n) => n * Math.log2(n), color: 'blue' },
+		{ id: 'n2', label: 'n²', f: (n) => n * n, color: 'amber' },
+		{ id: 'exp', label: '2ⁿ', f: (n) => 2 ** n, color: 'red' },
+	];
+	const NS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 18, 21, 24, 27, 30];
+	const YMAX = 1000, XMAX = 30;
+	const CX0 = 50, CX1 = 400, CY0 = 290, CY1 = 40;
+	const px = (n) => CX0 + (n / XMAX) * (CX1 - CX0);
+	const py = (v) => CY0 - (Math.min(v, YMAX) / YMAX) * (CY0 - CY1);
+	function traceGrowth() {
+		const S = [];
+		const left = {};
+		NS.forEach((n, k) => {
+			const vals = Object.fromEntries(CURVES.map((c) => [c.id, c.f(n)]));
+			const fresh = CURVES.filter((c) => vals[c.id] > YMAX && !left[c.id]);
+			fresh.forEach((c) => (left[c.id] = n));
+			let note;
+			if (k === 0) note = `<code>n = 1</code>. Every curve starts near zero. At this size nothing is slow.`;
+			else if (fresh.some((c) => c.id === 'exp')) note = `<code>n = ${n}</code>: <code>2ⁿ = ${vals.exp.toLocaleString('en')}</code> has left the chart. <code>n²</code> is only ${vals.n2}. Each +1 to <code>n</code> <em>doubles</em> <code>2ⁿ</code>; that is what exponential means.`;
+			else if (n === 5) note = `<code>n = 5</code>: <code>2ⁿ = 32</code> has already passed <code>n² = 25</code>. From here on it is never caught.`;
+			else if (n === 15) note = `<code>n = 15</code>: <code>n² = 225</code> is pulling away from <code>n log n ≈ ${Math.round(vals.nlogn)}</code>. Going from 15 to 30 will quadruple <code>n²</code> but only roughly double the others.`;
+			else if (n === 30) note = `<code>n = 30</code>: <code>n = 30</code>, <code>n log n ≈ ${Math.round(vals.nlogn)}</code>, <code>n² = 900</code>, and <code>2ⁿ ≈ 1.07 billion</code>, a million times this chart's height.`;
+			else note = `<code>n = ${n}</code>. Watch the gaps between the curves, not the values.`;
+			S.push({ n, k, left: { ...left }, note, vars: { n, 'n log n': Math.round(vals.nlogn), 'n²': vals.n2, '2ⁿ': vals.exp > 1e6 ? vals.exp.toExponential(2).replace('e+', '·10^') : vals.exp.toLocaleString('en') } });
+		});
+		return S;
+	}
+	function renderGrowth(s, st) {
+		s.edge('ax-x', CX0, CY0, CX1 + 10, CY0, { color: 'ink', arrow: true });
+		s.edge('ax-y', CX0, CY0, CX0, CY1 - 10, { color: 'ink', arrow: true });
+		[0, 250, 500, 750, 1000].forEach((v) => {
+			s.text(`yt:${v}`, CX0 - 8, py(v), v, { size: 14, fill: 'muted' });
+			if (v) s.edge(`yg:${v}`, CX0, py(v), CX1, py(v), { color: 'rule', sw: 1 });
+		});
+		[0, 10, 20, 30].forEach((n) => s.text(`xt:${n}`, px(n), CY0 + 18, n, { size: 14, fill: 'muted' }));
+		s.text('xl', CX1 + 18, CY0 + 18, 'n', { size: 15, fill: 'muted', italic: true });
+		const shown = NS.slice(0, st.k + 1);
+		CURVES.forEach((c) => {
+			for (let k = 1; k < shown.length; k++) {
+				const a = shown[k - 1], b = shown[k];
+				const va = c.f(a), vb = c.f(b);
+				if (va > YMAX) break;
+				let bx = b, bv = vb;
+				if (vb > YMAX) { // cut the segment where it crosses the top
+					const t = (YMAX - va) / (vb - va);
+					bx = a + t * (b - a); bv = YMAX;
+				}
+				s.edge(`seg:${c.id}:${k}`, px(a), py(va), px(bx), py(bv), { color: c.color, sw: 2.2 });
+			}
+			const v = c.f(st.n);
+			if (v <= YMAX) {
+				s.el(`dot:${c.id}`, 'circle', { cx: px(st.n), cy: py(v), r: 4.5, fill: s.color(c.color), stroke: s.color('paper'), 'stroke-width': 1.5 });
+				s.text(`lab:${c.id}`, px(st.n) + 9, py(v) - (c.id === 'n' ? -12 : 10), c.label, { size: 16, fill: c.color, weight: 600 });
+			} else {
+				const at = st.left[c.id];
+				s.text(`lab:${c.id}`, Math.min(px(at), CX1 - 20), CY1 - 22, `${c.label} ↑ off the chart`, { size: 15, fill: c.color, weight: 600 });
+			}
+		});
+	}
+	Viz.player('#viz-growth', {
+		width: 480, height: 340,
+		label: 'Growth curves n, n log n, n squared and 2 to the n as n increases',
+		steps: traceGrowth(),
+		render: renderGrowth,
+		interval: 1100,
+	});
+})();
+</script>
+</body>
+</html>

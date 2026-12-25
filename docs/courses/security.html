@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Security — Bibliotheca</title>
+<meta name="description" content="The web security course: the trust boundary, injection, authentication, access control, XSS, CSRF and SSRF, learned by attacking PortSwigger labs and fixing your own Go code.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="courses/security">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="../dsa/index.html">DSA</a><a href="index.html" aria-current="page">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Courses</a> / Intermediate track / Security</p>
+
+	<header class="hero">
+		<p class="kicker">Course · Intermediate track</p>
+		<h1>Security</h1>
+		<p class="dek">Break real web apps in PortSwigger's labs, then find and fix the same bugs in your own Go service.</p>
+		<div class="meta"><span>Weeks 18–23, secondary track</span><span>≈ 2–3 h a week</span><span>≈ 15 h, projects extra</span><span>Needs: <a href="backend.html">Backend</a></span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>Why this, and what “good” looks like</h2>
+	<p>A backend engineer is the last line of defence for the data behind the API. Most breaches are not clever: an unchecked object id, a string-built SQL query, a server that fetches any URL it is given. Agent runtimes make the last one urgent, because the model chooses the URL. This is an intermediate track: you will not become a penetration tester, but you will stop writing these bugs and spot them in review. The texts are the <strong>PortSwigger Web Security Academy</strong> (core labs) and the <strong>OWASP Top 10</strong>, applied to the Ledger service you built in the backend course.</p>
+	<p>At the end of week 23, each of these should be true:</p>
+	<ol>
+		<li>You can draw a service's trust boundaries and list what crosses each one.</li>
+		<li>You have exploited SQL injection, XSS, CSRF, IDOR and SSRF in the labs, by hand, with Burp Suite or <code>curl</code>.</li>
+		<li>For each of those, you can show the vulnerable Go code, the fixed code, and a test that would have caught it.</li>
+		<li>You store passwords and tokens correctly and can explain every cookie attribute you set.</li>
+		<li>You can write an HTTP client that refuses to reach private network addresses, even through redirects and DNS tricks.</li>
+		<li>Your projects run <code>govulncheck</code> in CI and keep secrets out of the repository.</li>
+	</ol>
+
+	<figure>
+		<svg class="illus draw" viewBox="0 0 420 250" aria-labelledby="fig1">
+			<title id="fig1">Untrusted inputs on the left cross a trust boundary into the service on the right. At the boundary, input is parsed, validated, authenticated and authorised.</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+				<rect x="10" y="22" width="110" height="28" rx="4"/><rect x="10" y="66" width="110" height="28" rx="4"/><rect x="10" y="110" width="110" height="28" rx="4"/><rect x="10" y="154" width="110" height="28" rx="4"/>
+				<path d="M120 36 L 186 98"/><path d="M120 80 L 186 104"/><path d="M120 124 L 186 110"/><path d="M120 168 L 186 116"/>
+				<rect x="186" y="84" width="54" height="46" rx="4"/>
+				<path d="M240 107 L 290 107"/><path d="M282 102 L 291 107 L 282 112"/>
+				<rect x="294" y="60" width="116" height="30" rx="4"/><rect x="294" y="124" width="116" height="30" rx="4"/>
+				<path d="M352 90 L 352 124"/>
+				<line x1="213" y1="12" x2="213" y2="84" stroke="#c8102e" stroke-width="1.6"/><line x1="213" y1="130" x2="213" y2="210" stroke="#c8102e" stroke-width="1.6"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif">
+				<text x="65" y="40" text-anchor="middle">browser</text><text x="65" y="84" text-anchor="middle">request body</text>
+				<text x="65" y="128" text-anchor="middle">uploaded file</text><text x="65" y="172" text-anchor="middle">model output</text>
+				<text x="213" y="104" text-anchor="middle">gate</text>
+				<text x="352" y="79" text-anchor="middle">handler, service</text><text x="352" y="143" text-anchor="middle">database</text>
+				<text x="10" y="206">untrusted</text><text x="410" y="206" text-anchor="end">trusted</text>
+				<text x="213" y="226" text-anchor="middle" fill="#c8102e">trust boundary</text>
+				<text x="213" y="242" text-anchor="middle">parse · validate · authenticate · authorise</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — The trust boundary. Everything on the left can be forged. Nothing crosses without being checked, and the checks happen at the boundary, not deep inside.</figcaption>
+	</figure>
+	<p>A <strong>trust boundary</strong> is any line where data passes from something you do not control to something you do. Every header, cookie, form field, file name, URL and, now, every piece of LLM output arrives from the left side. Almost every bug in this course is the same mistake: data from the left was treated as if it came from the right. When it becomes SQL, it is injection; when it becomes HTML, XSS; when it becomes a URL your server fetches, SSRF.</p>
+
+	<h2><span class="section-no">§ 2</span>The modules</h2>
+	<p>Ten modules, about two a week. Each one pairs a PortSwigger topic (do its Apprentice labs, and the Practitioner ones named) with a by-hand exercise in Go: write the bug yourself, exploit it, fix it, and add a test.</p>
+
+	<h3>01 · Threat modelling and the trust boundary</h3>
+	<ul>
+		<li><strong>When.</strong> Week 18.</li>
+		<li><strong>Goal.</strong> Find where attacks can come from before looking for bugs.</li>
+		<li><strong>Read.</strong> <a href="https://owasp.org/Top10/">OWASP Top 10</a>: the introduction and each category's summary. OWASP <a href="https://cheatsheetseries.owasp.org/cheatsheets/Threat_Modeling_Cheat_Sheet.html">Threat Modeling Cheat Sheet</a>.</li>
+		<li><strong>By hand.</strong> Draw the Ledger's data flow on paper: clients, API, Postgres, logs. Mark every trust boundary, and for each one list what could be forged or leaked.</li>
+	</ul>
+	<details class="recall"><summary><span>A request carries a header <code>X-User-Id: 42</code> set by your own front-end. Can the handler trust it?</span></summary><div class="a">No. Anything in a request can be set by whoever sends it. Identity must come from something the server verifies: a session it issued, or a signed token checked on every request.</div></details>
+
+	<h3>02 · SQL injection</h3>
+	<ul>
+		<li><strong>When.</strong> Week 18.</li>
+		<li><strong>Goal.</strong> See how data becomes code, and why placeholders end it.</li>
+		<li><strong>Read.</strong> PortSwigger, <a href="https://portswigger.net/web-security/sql-injection">SQL injection</a>, including UNION attacks; labs: retrieving hidden data, subverting login, and the UNION column-count lab.</li>
+		<li><strong>By hand.</strong> A Go handler that builds <code>WHERE name = '" + q + "'</code>. Dump the users table through it with <code>curl</code>. Fix it with <code>$1</code>, and add a test that sends <code>' OR 1=1 --</code>.</li>
+	</ul>
+	<details class="recall"><summary><span>You need <code>ORDER BY</code> on a column the user picks. Placeholders cannot hold column names. What do you do?</span></summary><div class="a">Map the user's choice through an allowlist (<code>"date" → "created_at"</code>) and reject anything else. Never put the raw value in the query.</div></details>
+
+	<h3>03 · Authentication</h3>
+	<ul>
+		<li><strong>When.</strong> Week 19.</li>
+		<li><strong>Goal.</strong> Log-in that resists guessing, enumeration and broken reset flows.</li>
+		<li><strong>Read.</strong> PortSwigger, <a href="https://portswigger.net/web-security/authentication">Authentication vulnerabilities</a>: username enumeration, 2FA bypass, password reset labs. OWASP <a href="https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html">Password Storage Cheat Sheet</a>.</li>
+		<li><strong>By hand.</strong> Add per-account and per-IP throttling to the Ledger's log-in. Make the response and its timing the same for “no such user” and “wrong password”. Write a reset flow with a single-use, expiring, hashed token.</li>
+	</ul>
+	<details class="recall"><summary><span>Why must “unknown email” and “wrong password” take the same time, not just show the same message?</span></summary><div class="a">If unknown emails return early, skipping the slow bcrypt compare, response time reveals which emails have accounts. Compare against a dummy hash when the user does not exist.</div></details>
+
+	<h3>04 · Access control and IDOR</h3>
+	<ul>
+		<li><strong>When.</strong> Week 19.</li>
+		<li><strong>Goal.</strong> Check authorisation on every object, every time.</li>
+		<li><strong>Read.</strong> PortSwigger, <a href="https://portswigger.net/web-security/access-control">Access control vulnerabilities</a>, including the insecure direct object reference (IDOR) labs.</li>
+		<li><strong>By hand.</strong> A test suite for the Ledger in which user B tries every endpoint with user A's account and transfer ids. Each must return 404 or 403. Fix whatever fails by scoping queries: <code>WHERE id = $1 AND owner_id = $2</code>.</li>
+	</ul>
+	<details class="recall"><summary><span>For another user's object, why return 404 rather than 403?</span></summary><div class="a">A 403 confirms the object exists, which leaks information (and lets an attacker enumerate ids). A 404 says the same thing as for a missing object.</div></details>
+
+	<h3>05 · Cross-site scripting</h3>
+	<ul>
+		<li><strong>When.</strong> Week 20.</li>
+		<li><strong>Goal.</strong> Know reflected, stored and DOM XSS, and how contextual escaping prevents them.</li>
+		<li><strong>Read.</strong> PortSwigger, <a href="https://portswigger.net/web-security/cross-site-scripting">Cross-site scripting</a>: the reflected, stored and DOM-based Apprentice labs. The <a href="https://pkg.go.dev/html/template">html/template</a> docs, the section on contexts.</li>
+		<li><strong>By hand.</strong> Render a user's comment with <code>text/template</code>, steal a fake cookie with a payload, then switch to <code>html/template</code> and see the output escaped. Add a <code>Content-Security-Policy</code> header and check it in the browser's console.</li>
+	</ul>
+	<details class="recall"><summary><span>Why is one HTML-escaping function not enough to stop XSS?</span></summary><div class="a">The right escaping depends on where the data lands: HTML text, an attribute, a URL, inside JavaScript or CSS. <code>html/template</code> works out the context and escapes for each one.</div></details>
+
+	<h3>06 · CSRF, CORS and cookies</h3>
+	<ul>
+		<li><strong>When.</strong> Week 20.</li>
+		<li><strong>Goal.</strong> Know what a browser sends automatically, and how to stop another site from using that.</li>
+		<li><strong>Read.</strong> PortSwigger, <a href="https://portswigger.net/web-security/csrf">CSRF</a> and <a href="https://portswigger.net/web-security/cors">CORS</a>: the Apprentice labs in each.</li>
+		<li><strong>By hand.</strong> Set the Ledger's session cookie with <code>HttpOnly</code>, <code>Secure</code> and <code>SameSite=Lax</code>, and write one sentence on what each prevents. Build an evil page on another port that tries a cross-site transfer, and show it failing.</li>
+	</ul>
+	<details class="recall"><summary><span>Does CORS protect your API from CSRF?</span></summary><div class="a">No. CORS controls whether a page on another origin may <em>read</em> a response. A simple cross-site form POST is still sent, with cookies. CSRF defences are <code>SameSite</code> cookies, CSRF tokens, or not using cookies for auth.</div></details>
+
+	<h3>07 · Paths, commands and uploads</h3>
+	<ul>
+		<li><strong>When.</strong> Week 21.</li>
+		<li><strong>Goal.</strong> Keep user input out of file paths and shell commands.</li>
+		<li><strong>Read.</strong> PortSwigger, <a href="https://portswigger.net/web-security/file-path-traversal">Path traversal</a>, <a href="https://portswigger.net/web-security/os-command-injection">OS command injection</a> and <a href="https://portswigger.net/web-security/file-upload">File upload vulnerabilities</a>, the Apprentice labs.</li>
+		<li><strong>By hand.</strong> A Go file-download handler; read <code>/etc/passwd</code> through it with <code>../</code>. Fix it with <code>os.Root</code> (Go 1.24+), and explain why <code>filepath.Clean</code> alone is not a fix. Replace an <code>exec.Command("sh", "-c", …)</code> with an argument list.</li>
+	</ul>
+	<details class="recall"><summary><span>Why is <code>exec.Command("convert", userFile, "out.png")</code> safe from shell injection, when <code>sh -c "convert " + userFile</code> is not?</span></summary><div class="a">With an argument list there is no shell: the file name is passed as one argument, and characters like <code>;</code> and <code>$( )</code> mean nothing. (A name starting with <code>-</code> can still be read as a flag; put <code>--</code> first where the program supports it.)</div></details>
+
+	<h3>08 · Server-side request forgery</h3>
+	<ul>
+		<li><strong>When.</strong> Week 21.</li>
+		<li><strong>Goal.</strong> Make a server that fetches URLs without becoming a proxy into your private network. This matters for every agent with a “fetch” tool.</li>
+		<li><strong>Read.</strong> PortSwigger, <a href="https://portswigger.net/web-security/ssrf">Server-side request forgery</a>: the basic SSRF labs and the blacklist-bypass lab.</li>
+		<li><strong>By hand.</strong> A Go fetcher that rejects loopback, private, link-local (including 169.254.169.254) and unspecified addresses, checked in <code>net.Dialer.Control</code> on the IP actually dialled. Test it with a hostname that resolves to <code>127.0.0.1</code> and with a redirect to an internal address.</li>
+	</ul>
+	<details class="recall"><summary><span>Why is resolving the hostname and checking its IP before the request not enough?</span></summary><div class="a">The client resolves again when it connects, and the answer can change (DNS rebinding); redirects lead to new hosts too. Check the address at dial time, on every connection the client makes.</div></details>
+
+	<h3>09 · Tokens: JWTs and sessions</h3>
+	<ul>
+		<li><strong>When.</strong> Week 22.</li>
+		<li><strong>Goal.</strong> Know what a signed token proves, and the classic ways verification goes wrong.</li>
+		<li><strong>Read.</strong> PortSwigger, <a href="https://portswigger.net/web-security/jwt">JWT attacks</a>: unverified signature, flawed signature verification, and weak signing key labs.</li>
+		<li><strong>By hand.</strong> Decode a JWT with <code>base64</code> on the command line. Verify an HS256 signature yourself with <code>crypto/hmac</code>. Write one paragraph comparing JWTs to the Ledger's opaque tokens: revocation, size, and what a leak costs.</li>
+	</ul>
+	<details class="recall"><summary><span>Why must the server choose the algorithm, never the token's <code>alg</code> header?</span></summary><div class="a">The header is attacker-controlled. Trusting it allows <code>alg: none</code>, or switching RS256 to HS256 so the public key is used as an HMAC secret. Pin the expected algorithm and key.</div></details>
+
+	<h3>10 · Secrets, dependencies and TLS</h3>
+	<ul>
+		<li><strong>When.</strong> Weeks 22–23.</li>
+		<li><strong>Goal.</strong> Keep secrets out of code, know which dependencies are vulnerable, and serve TLS with sane settings.</li>
+		<li><strong>Read.</strong> Go, <a href="https://go.dev/doc/security/best-practices">Security Best Practices for Go Developers</a> and <a href="https://go.dev/doc/security/vuln/">Go vulnerability management</a>.</li>
+		<li><strong>By hand.</strong> Move every secret in your projects to environment variables and add <code>.env</code> to <code>.gitignore</code>. Add <code>govulncheck ./...</code> to CI. Serve the Ledger over HTTPS locally with <code>crypto/tls</code> and read the handshake in <code>curl -v</code>.</li>
+	</ul>
+	<details class="recall"><summary><span>You committed an API key and then deleted it in the next commit. Is it safe?</span></summary><div class="a">No. It is still in the history, and anyone who cloned or forked has it. Revoke and rotate the key first; cleaning history is secondary.</div></details>
+
+	<h2><span class="section-no">§ 3</span>Projects, by hand</h2>
+	<p>Project A fits inside the course hours. B and C are worth the extra time if you are aiming at AI-infrastructure roles.</p>
+
+	<h3>A · A security review of the Ledger</h3>
+	<p><strong>Spec.</strong> Treat your backend-course Ledger as a client's system. Deliver, in its repository, a <code>SECURITY.md</code> with a threat model, a findings table (issue, severity, evidence, fix), a commit per fix, and a regression test per finding.</p>
+	<ol>
+		<li>Threat model and data-flow diagram.</li>
+		<li>Test every module's bug class against the Ledger; record findings with evidence.</li>
+		<li>Fix each one with a test that fails before and passes after.</li>
+		<li><code>govulncheck</code> in CI; security headers; a written review of the cookie and token design.</li>
+	</ol>
+	<p><strong>Stretch.</strong> Run Burp Suite's scanner or OWASP ZAP against it and triage the output; add a fuzz test for every parser.</p>
+
+	<h3>B · <code>safefetch</code>: an SSRF-safe HTTP client for Go</h3>
+	<p><strong>Spec.</strong> A small, documented Go package that returns an <code>*http.Client</code> which refuses private, loopback, link-local and cloud-metadata addresses at dial time, limits redirects and re-checks each hop, caps response size, and sets timeouts. Built for the agent runtime's fetch tool in weeks 18–23.</p>
+	<ol>
+		<li>Dial-time IP checks with an allowlist and denylist of networks.</li>
+		<li>Redirect policy; response size and time limits.</li>
+		<li>Tests with <code>httptest</code>, a fake resolver for rebinding, IPv6 and IPv4-mapped addresses.</li>
+		<li>README with the threat model and examples; tagged release.</li>
+	</ol>
+	<p><strong>Stretch.</strong> Use it in the agent runtime and the LLM gateway; a fuzz test over addresses; a proxy mode.</p>
+
+	<h3>C · Vulnerable by design</h3>
+	<p><strong>Spec.</strong> A small Go web app with six planted bugs from this course (SQLi, stored XSS, CSRF, IDOR, path traversal, SSRF). Each has an exploit script in <code>exploits/</code>, a write-up, and a fix on a separate branch, so others can practise on it.</p>
+	<ol>
+		<li>The app, with the first three bugs and their exploits.</li>
+		<li>The other three bugs and exploits.</li>
+		<li>The <code>fixed</code> branch with regression tests.</li>
+		<li>A README that teaches each bug in a paragraph.</li>
+	</ol>
+	<p><strong>Stretch.</strong> A Docker image and a CI job that runs every exploit against both branches: they must succeed on <code>main</code> and fail on <code>fixed</code>.</p>
+
+	<div class="noai"><span class="label">Rules for this track · AI off</span>
+	<p>Do every lab yourself; read the PortSwigger solution only after 30 minutes stuck, then redo the lab from scratch two days later. No AI for payloads or code. Attack only the labs and your own code on your own machine, never a system you do not own.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="m01" aria-label="Module 01 done"><div><p><strong>01 · Threat model.</strong> Ledger data flow with boundaries drawn.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m02" aria-label="Module 02 done"><div><p><strong>02 · SQL injection.</strong> Labs done; bug written, exploited, fixed, tested.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m03" aria-label="Module 03 done"><div><p><strong>03 · Authentication.</strong> Throttling and constant-time log-in.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m04" aria-label="Module 04 done"><div><p><strong>04 · Access control.</strong> Cross-user tests pass on every endpoint.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m05" aria-label="Module 05 done"><div><p><strong>05 · XSS.</strong> Labs done; template switch and CSP.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m06" aria-label="Module 06 done"><div><p><strong>06 · CSRF and CORS.</strong> Evil page fails against the Ledger.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m07" aria-label="Module 07 done"><div><p><strong>07 · Paths and commands.</strong> Traversal exploited and fixed with <code>os.Root</code>.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m08" aria-label="Module 08 done"><div><p><strong>08 · SSRF.</strong> Dial-time checks beat rebinding and redirects.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m09" aria-label="Module 09 done"><div><p><strong>09 · JWTs.</strong> Signature verified by hand.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m10" aria-label="Module 10 done"><div><p><strong>10 · Secrets and TLS.</strong> <code>govulncheck</code> in CI; HTTPS locally.</p></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 4</span>Resources</h2>
+	<p>In the order you will first need them.</p>
+	<ol>
+		<li><a href="https://portswigger.net/web-security"><strong>PortSwigger Web Security Academy</strong></a>. The main text and the labs: free, current, and hands-on. Follow the topics in the module order above.</li>
+		<li><a href="https://owasp.org/Top10/"><strong>OWASP Top 10</strong></a>. Week 18, as the map of what goes wrong most; come back to each category as its module arrives.</li>
+		<li><a href="https://cheatsheetseries.owasp.org/"><strong>OWASP Cheat Sheet Series</strong></a>. The fix-it reference: passwords, sessions, threat modelling, input validation.</li>
+		<li><a href="https://pkg.go.dev/html/template"><strong>Go's <code>html/template</code></strong></a>, <a href="https://pkg.go.dev/crypto"><code>crypto</code></a> and <a href="https://pkg.go.dev/golang.org/x/crypto/bcrypt"><code>x/crypto/bcrypt</code></a> docs. For every fix you write.</li>
+		<li><a href="https://go.dev/doc/security/best-practices"><strong>Security Best Practices for Go Developers</strong></a>. Weeks 22–23: <code>govulncheck</code>, fuzzing and the race detector as security tools.</li>
+		<li><a href="https://www.rfc-editor.org/rfc/rfc8446"><strong>RFC 8446, TLS 1.3</strong></a>. Optional: §2, the protocol overview, if module 10 leaves you curious.</li>
+		<li><strong>OWASP Top 10 for LLM Applications.</strong> After the course, before you ship the agent runtime: prompt injection and insecure output handling are this course's trust boundary again, with a model on the left.</li>
+	</ol>
+
+	<div class="note"><span class="label">Deep-dive tutorials (coming)</span>
+	<ul>
+		<li>SQL injection, step by step: how a string becomes part of a query, and how a placeholder stops it.</li>
+		<li>A CSRF attack, animated: what the browser sends automatically, and where <code>SameSite</code> cuts it off.</li>
+		<li>SSRF and DNS rebinding: one hostname, two answers, and the dial-time check that catches it.</li>
+	</ul></div>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've finished this course: every module ticked and the Ledger review shipped.</label>
+
+	<nav class="pager" aria-label="Courses">
+		<a class="prev" href="index.html"><small>Back</small>All courses</a>
+		<a class="next" href="networking.html"><small>Related</small>Networking</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+</body>
+</html>

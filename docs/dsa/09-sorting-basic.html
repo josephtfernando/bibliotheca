@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Elementary sorts — Bibliotheca</title>
+<meta name="description" content="Bubble, selection and insertion sort from first principles: their invariants, why they are O(n²), stability, when insertion sort wins, and sorting in Go with slices.Sort and custom comparators. With step-through animations.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="dsa/09-sorting-basic">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Data structures &amp; algorithms</a> / Part II / Lesson 09</p>
+
+	<header class="hero">
+		<p class="kicker">Lesson 09 · Array patterns</p>
+		<h1>Elementary sorts</h1>
+		<p class="dek">Three simple sorts, each built on one sentence that stays true. Learn those sentences, why all three are O(n²), and the case where the simplest one beats everything else.</p>
+		<div class="meta"><span>Reading ≈ 30 min</span><span>Practice ≈ 4 h</span><span>Needs: <a href="02-arrays.html">Arrays</a>, <a href="01-complexity.html">Big-O</a></span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>The idea</h2>
+	<p>Pick up a hand of playing cards one at a time. Almost everyone sorts them the same way without being taught: the cards already in your hand are in order, and each new card slides left past the bigger ones until it reaches its place. That is <strong>insertion sort</strong>, and the important part is the first half of the sentence: <em>the cards already in your hand are in order</em>. Every step keeps that true, and the sorted part grows by one card.</p>
+
+	<figure>
+		<svg class="illus draw" viewBox="0 0 460 196" aria-labelledby="fig1">
+			<title id="fig1">Insertion sort with cards: the sorted part holds 2, 5, 7; the next card, 4, is lifted and slides in after 2</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+				<rect x="60" y="96" width="40" height="56" rx="4"/><rect x="108" y="96" width="40" height="56" rx="4"/><rect x="156" y="96" width="40" height="56" rx="4"/>
+				<rect x="204" y="20" width="40" height="56" rx="4" stroke="#0000ee"/>
+				<rect x="252" y="96" width="40" height="56" rx="4"/><rect x="300" y="96" width="40" height="56" rx="4"/><rect x="348" y="96" width="40" height="56" rx="4"/>
+				<path d="M204 44 Q132 40 104 88" stroke="#c8102e"/><path d="M101 80 L104 88 L110 82" stroke="#c8102e"/>
+				<path d="M60 164 L60 170 L196 170 L196 164" stroke="#12784a"/>
+				<path d="M136 86 L150 86" stroke="#141414"/><path d="M146 82 L150 86 L146 90"/>
+				<path d="M184 86 L198 86"/><path d="M194 82 L198 86 L194 90"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif" text-anchor="middle">
+				<text x="80" y="128">2</text><text x="128" y="128">5</text><text x="176" y="128">7</text>
+				<text x="224" y="52" fill="#0000ee">4</text>
+				<text x="272" y="128">9</text><text x="320" y="128">1</text><text x="368" y="128">6</text>
+				<text x="290" y="44" fill="#0000ee">next card</text>
+				<text x="128" y="188" fill="#12784a">sorted so far</text>
+				<text x="320" y="176">not looked at yet</text>
+				<text x="40" y="30" text-anchor="start" fill="#c8102e">slides in</text><text x="40" y="44" text-anchor="start" fill="#c8102e">after 2</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — The 4 is lifted out. The 7 and the 5 each move one place right to make room, and the 4 drops into the gap after the 2. The sorted part is now one card longer.</figcaption>
+	</figure>
+
+	<p>All three sorts in this lesson work like that. Each keeps an <strong>invariant</strong>, a sentence about the array that is true before and after every step, and each step makes the “done” part one element bigger:</p>
+	<ul>
+		<li><strong>Bubble sort.</strong> Walk left to right swapping any neighbours in the wrong order. After pass <code>k</code>, the <code>k</code> largest values sit at the end in their final places.</li>
+		<li><strong>Selection sort.</strong> Find the smallest of the unsorted part and swap it to the front. After <code>i</code> rounds, <code>a[:i]</code> holds the <code>i</code> smallest values in their final places.</li>
+		<li><strong>Insertion sort.</strong> Take the next element and slide it left into place. After <code>i</code> rounds, <code>a[:i]</code> is sorted, though later elements may still land inside it.</li>
+	</ul>
+
+	<h2><span class="section-no">§ 2</span>Watch them</h2>
+	<p>Each cell is a <em>thing</em>, not a slot: when two values swap you see them physically change places. Equal values carry a small letter (a, b) so you can tell them apart. Watch the letters at the end of each run; § 5 explains why.</p>
+
+	<h3>Bubble sort</h3>
+	<p>The pair being compared is yellow, or red when it is in the wrong order and about to swap. Green cells are final.</p>
+	<div id="viz-bubble"></div>
+
+	<h3>Selection sort</h3>
+	<p>Blue is the smallest value found so far in this round; yellow is the one being compared with it.</p>
+	<div id="viz-selection"></div>
+
+	<h3>Insertion sort</h3>
+	<p>The lifted cell is <code>x</code>, the value being inserted. Bigger values shift right under it, one at a time. Try the input <code>1 2 3 5 4 6</code> and count the steps.</p>
+	<div id="viz-insertion"></div>
+
+	<h2><span class="section-no">§ 3</span>The code</h2>
+<pre><code class="language-go">func bubbleSort(a []int) {
+	for end := len(a) - 1; end &gt; 0; end-- {
+		swapped := false
+		for j := 0; j &lt; end; j++ {
+			if a[j] &gt; a[j+1] { // strict &gt;: equal items never swap, so it is stable
+				a[j], a[j+1] = a[j+1], a[j]
+				swapped = true
+			}
+		}
+		if !swapped {
+			return // a full pass with no swap: already sorted
+		}
+	}
+}
+
+func selectionSort(a []int) {
+	for i := 0; i &lt; len(a)-1; i++ {
+		m := i
+		for j := i + 1; j &lt; len(a); j++ {
+			if a[j] &lt; a[m] {
+				m = j
+			}
+		}
+		a[i], a[m] = a[m], a[i] // this long jump is what breaks stability
+	}
+}
+
+func insertionSort(a []int) {
+	for i := 1; i &lt; len(a); i++ {
+		x := a[i]
+		j := i - 1
+		for j &gt;= 0 &amp;&amp; a[j] &gt; x { // shift bigger items right to open a gap
+			a[j+1] = a[j]
+			j--
+		}
+		a[j+1] = x
+	}
+}</code></pre>
+	<p>The details that carry the correctness:</p>
+	<ol>
+		<li><strong>Bubble's inner loop stops at <code>end</code>.</strong> Everything after <code>end</code> is already final, so comparing it again is wasted work. The <code>swapped</code> flag makes an already-sorted input cost one pass.</li>
+		<li><strong>Selection swaps once per round</strong>, after the scan, not every time it sees a smaller value. That is why it makes at most <code>n − 1</code> swaps.</li>
+		<li><strong>Insertion checks <code>j &gt;= 0</code> first.</strong> Go's <code>&amp;&amp;</code> stops at the first false, so <code>a[-1]</code> is never read. Swap the two conditions and the smallest element panics with “index out of range”.</li>
+		<li><strong>Insertion shifts instead of swapping.</strong> It holds <code>x</code> aside and copies each bigger value one place right: one write per step instead of three.</li>
+	</ol>
+
+	<h2><span class="section-no">§ 4</span>Why they are O(n²)</h2>
+	<p>Selection sort's scans look at <code>n − 1</code>, then <code>n − 2</code>, … then 1 elements. That adds up to <code>n(n − 1)/2</code> comparisons, on every input, sorted or not. For <code>n = 100,000</code> that is about 5 billion: several seconds, too slow for a contest limit of one second. Bubble sort makes the same number of comparisons in the worst case.</p>
+	<p>A sharper way to see it uses <strong>inversions</strong>: pairs <code>i &lt; j</code> with <code>a[i] &gt; a[j]</code>, pairs that are in the wrong order. A sorted array has 0; a reversed one has <code>n(n − 1)/2</code>, the most possible. Swapping two <em>neighbours</em> that are out of order fixes exactly one inversion and creates none. Bubble and insertion sort only ever move things one neighbour at a time, so they need at least as many moves as there are inversions, which is about <code>n²/4</code> for a random array. Any sort that only swaps neighbours is <code>O(n²)</code>. The fast sorts in <a href="10-sorting-fast.html">lesson 10</a> win by moving elements far in one step.</p>
+
+	<h2><span class="section-no">§ 5</span>Stability</h2>
+	<p>A sort is <strong>stable</strong> if equal elements stay in the order they had before. With plain numbers you can't tell. With records you can: sort a class list by name, then <em>stably</em> by grade, and each grade group stays in name order. An unstable sort may scramble the names within a grade.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Sort</th><th>Stable?</th><th>Why</th></tr></thead>
+		<tbody>
+			<tr><td>Bubble</td><td>Yes</td><td>It swaps only neighbours, and only when <code>a[j] &gt; a[j+1]</code>, strictly.</td></tr>
+			<tr><td>Insertion</td><td>Yes</td><td>The shift stops at the first value <code>&lt;= x</code>, so <code>x</code> stays behind its equals.</td></tr>
+			<tr><td>Selection</td><td>No</td><td>The final swap throws <code>a[i]</code> to a far position, possibly past an equal value.</td></tr>
+		</tbody>
+	</table></div>
+	<p>Change <code>&gt;</code> to <code>&gt;=</code> in bubble or insertion sort and they still sort, but stop being stable. Run the selection player on its default input: the two 3s end up swapped.</p>
+
+	<h2><span class="section-no">§ 6</span>When insertion sort is actually good</h2>
+	<p>On an input with few inversions, insertion sort does almost nothing: its total work is <code>O(n + inversions)</code>. A sorted array costs <code>n − 1</code> comparisons and no shifts. An array where each element is at most <code>k</code> places from home costs <code>O(n·k)</code>. That makes it the right tool for data that arrives almost sorted, like a list you keep sorted while adding a few items, or timestamps that are rarely out of order.</p>
+	<p>It is also fast on tiny inputs, because its inner loop is simple and uses no extra memory. Go's own sort relies on this: <code>slices.Sort</code> is a pattern-defeating quicksort that switches to insertion sort for pieces of 12 elements or fewer, and the stable sorts insertion-sort blocks of 20 before merging them.</p>
+	<p>Selection sort has one niche of its own: it makes at most <code>n − 1</code> swaps. When writing is far more expensive than reading, that can matter. Bubble sort has no practical niche; learn it because interviewers ask and because it explains inversions.</p>
+
+	<h2><span class="section-no">§ 7</span>Sorting in Go</h2>
+	<p>In real code you call the library: <code>O(n log n)</code>, carefully tuned. There are two families. The newer <code>slices</code> package (Go 1.21+) is generic and is what you should reach for. The older <code>sort</code> package works through closures on indices and is still everywhere in existing code.</p>
+<pre><code class="language-go">nums := []int{5, 2, 9, 1}
+slices.Sort(nums) // any ordered type: ints, floats, strings
+
+type person struct {
+	name string
+	age  int
+}
+people := []person{{"Ravi", 31}, {"Ana", 25}, {"Bo", 31}, {"Cy", 25}}
+
+// a comparator returns negative (x first), zero (tie), or positive (y first)
+slices.SortStableFunc(people, func(x, y person) int {
+	return cmp.Compare(x.age, y.age)
+})
+// [{Ana 25} {Cy 25} {Ravi 31} {Bo 31}]: ties keep their original order
+
+// by age descending, then name ascending
+slices.SortFunc(people, func(x, y person) int {
+	if c := cmp.Compare(y.age, x.age); c != 0 {
+		return c
+	}
+	return strings.Compare(x.name, y.name)
+})
+// [{Bo 31} {Ravi 31} {Ana 25} {Cy 25}]
+
+// the same order in one line: cmp.Or returns the first non-zero comparison
+slices.SortFunc(people, func(x, y person) int {
+	return cmp.Or(cmp.Compare(y.age, x.age), strings.Compare(x.name, y.name))
+})
+
+// the older API: less(i, j) reports whether element i goes before element j
+words := []string{"pear", "fig", "apple"}
+sort.Slice(words, func(i, j int) bool { return len(words[i]) &lt; len(words[j]) })</code></pre>
+	<p>Four things to know:</p>
+	<ul>
+		<li><strong>Descending order</strong> is the comparator with its arguments swapped: <code>cmp.Compare(y, x)</code>. No separate “reverse” step needed.</li>
+		<li><strong><code>slices.SortFunc</code> and <code>sort.Slice</code> are not stable.</strong> When ties must keep their order, use <code>slices.SortStableFunc</code> or <code>sort.SliceStable</code>.</li>
+		<li><strong>The comparator must be consistent.</strong> For <code>sort.Slice</code>, <code>less</code> must be strict: <code>&lt;</code>, never <code>&lt;=</code>. A comparator that disagrees with itself can leave the slice in a jumbled order with no error.</li>
+		<li><strong>Sorting is in place.</strong> A slice shares its backing array, so sorting it inside a function changes the caller's data. Sort a copy (<code>slices.Clone</code>) if the caller needs the original order.</li>
+	</ul>
+
+	<h2><span class="section-no">§ 8</span>Recognising it</h2>
+	<ul>
+		<li><strong>“Sort” in the statement, <code>n</code> up to about 10⁶</strong> → call the library. Writing your own sort in a contest is almost never the point.</li>
+		<li><strong>Pairs, duplicates, closest values, “the k-th”</strong> → sort first, then scan. Many problems become two pointers (<a href="05-two-pointers.html">lesson 05</a>) or binary search (<a href="08-binary-search.html">lesson 08</a>) after sorting.</li>
+		<li><strong>“Process in order of deadline / end time / size”</strong> → sort by that key with a comparator, then go greedy.</li>
+		<li><strong>“Count the swaps of adjacent elements needed”</strong> → count inversions.</li>
+		<li><strong>A custom order</strong> (“by frequency, then by value”; “by the order in another list”) → one comparator with <code>cmp.Or</code>.</li>
+	</ul>
+
+	<h2><span class="section-no">§ 9</span>Complexity</h2>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Sort</th><th>Best</th><th>Worst</th><th>Swaps / writes</th><th>Stable</th></tr></thead>
+		<tbody>
+			<tr><td>Bubble (early exit)</td><td><code>O(n)</code></td><td><code>O(n²)</code></td><td>one swap per inversion</td><td>Yes</td></tr>
+			<tr><td>Selection</td><td><code>O(n²)</code></td><td><code>O(n²)</code></td><td>at most <code>n − 1</code> swaps</td><td>No</td></tr>
+			<tr><td>Insertion</td><td><code>O(n)</code></td><td><code>O(n²)</code></td><td>one shift per inversion</td><td>Yes</td></tr>
+			<tr><td><code>slices.Sort</code> / <code>SortFunc</code></td><td><code>O(n)</code> on some patterns</td><td><code>O(n log n)</code></td><td>—</td><td>No</td></tr>
+		</tbody>
+	</table></div>
+	<p>All three elementary sorts use <code>O(1)</code> extra space: they sort <strong>in place</strong>.</p>
+
+	<h2><span class="section-no">§ 10</span>Check yourself</h2>
+	<p>Answer out loud before you open each one.</p>
+	<details class="recall"><summary><span>State the invariant of each of the three sorts.</span></summary><div class="a">Bubble: after pass <code>k</code>, the last <code>k</code> positions hold the <code>k</code> largest values, final. Selection: <code>a[:i]</code> holds the <code>i</code> smallest values, final. Insertion: <code>a[:i]</code> is sorted, but not necessarily final.</div></details>
+	<details class="recall"><summary><span>Why is selection sort not stable? Give a three-element example.</span></summary><div class="a"><code>[2a 2b 1]</code>: the first round swaps <code>2a</code> with the <code>1</code>, giving <code>[1 2b 2a]</code>. Nothing moves after that, so <code>2b</code> ends before <code>2a</code>.</div></details>
+	<details class="recall"><summary><span>How many shifts does insertion sort make on <code>[2 1 4 3 6 5]</code>?</span></summary><div class="a">Three, one per inversion: (2,1), (4,3), (6,5).</div></details>
+	<details class="recall"><summary><span>Why must any sort that only swaps neighbours be <code>O(n²)</code> in the worst case?</span></summary><div class="a">Each neighbour swap removes at most one inversion, and a reversed array has <code>n(n − 1)/2</code> inversions.</div></details>
+	<details class="recall"><summary><span>How do you sort a slice of structs by score descending, breaking ties by name ascending?</span></summary><div class="a"><code>slices.SortFunc(s, func(x, y T) int { return cmp.Or(cmp.Compare(y.score, x.score), strings.Compare(x.name, y.name)) })</code></div></details>
+
+	<div class="noai"><span class="label">Drill by hand · AI off</span>
+	<p>Do these with no assistant, no autocomplete, and no peeking at the code above. Paper is fine for the traces. Tick each one as you finish; your progress is saved on this device.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="drill-1" aria-label="Drill 1 done"><div><p><strong>Trace on paper.</strong> Insertion-sort <code>[4 3 1 2]</code>. Write the array after each value of <code>i</code>, and count the shifts.</p>
+		<details class="recall"><summary><span>Check your trace</span></summary><div class="a">i=1: [3 4 1 2] (1 shift). i=2: [1 3 4 2] (2 shifts). i=3: [1 2 3 4] (2 shifts). Total 5, the number of inversions.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-2" aria-label="Drill 2 done"><div><p><strong>Blank file, timed: fifteen minutes.</strong> Write all three sorts from memory. Test each on an empty slice, one element, already sorted, reversed, and all-equal input. Compare against <code>slices.IsSorted</code>.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-3" aria-label="Drill 3 done"><div><p><strong>Count inversions.</strong> Add a counter to <code>bubbleSort</code> that counts swaps. Check that it equals a brute-force count of pairs <code>i &lt; j</code> with <code>a[i] &gt; a[j]</code> on ten random slices.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-4" aria-label="Drill 4 done"><div><p><strong>Comparators.</strong> Given <code>[]string</code> words, sort them by length descending, then alphabetically. Write it twice: once with <code>slices.SortFunc</code> and <code>cmp.Or</code>, once with <code>sort.Slice</code>.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-5" aria-label="Drill 5 done"><div><p><strong>Explain it.</strong> In five sentences, explain to nobody why insertion sort is fast on nearly sorted input and selection sort isn't.</p></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 11</span>Problems</h2>
+	<p>Do them in order. Give each one 30–45 minutes of honest effort before reading any hint. If you read a solution, close it, wait a day, then solve it again from scratch.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th></th><th>Problem</th><th>Where</th><th>Level</th><th>Why it's here</th></tr></thead>
+		<tbody>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1051" aria-label="Done"></td><td><a href="https://leetcode.com/problems/height-checker/">1051. Height Checker</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Sort a copy and compare.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-339A" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/339/A">339A. Helpful Maths</a></td><td>Codeforces</td><td><span class="tag easy">800</span></td><td>Parse, sort, print.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-160A" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/160/A">160A. Twins</a></td><td>Codeforces</td><td><span class="tag easy">900</span></td><td>Sort descending, take greedily.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc088_b" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc088/tasks/abc088_b">ABC088 B. Card Game for Two</a></td><td>AtCoder</td><td><span class="tag easy">200 pts</span></td><td>Sort descending, alternate turns.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-2418" aria-label="Done"></td><td><a href="https://leetcode.com/problems/sort-the-people/">2418. Sort the People</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Sort records by one field.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1122" aria-label="Done"></td><td><a href="https://leetcode.com/problems/relative-sort-array/">1122. Relative Sort Array</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>A comparator built from another list.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1636" aria-label="Done"></td><td><a href="https://leetcode.com/problems/sort-array-by-increasing-frequency/">1636. Sort Array by Increasing Frequency</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Two keys, one ascending, one descending.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-230A" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/230/A">230A. Dragons</a></td><td>Codeforces</td><td><span class="tag easy">1000</span></td><td>Sort pairs by strength, then simulate.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1621" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1621">Distinct Numbers</a></td><td>CSES</td><td><span class="tag easy">Easy</span></td><td>Sort, then count changes between neighbours.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-75" aria-label="Done"></td><td><a href="https://leetcode.com/problems/sort-colors/">75. Sort Colors</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Only three values: beat <code>O(n log n)</code> in one pass.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-147" aria-label="Done"></td><td><a href="https://leetcode.com/problems/insertion-sort-list/">147. Insertion Sort List</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Insertion sort without indices. After lesson 11 if lists are new.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-451B" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/451/B">451B. Sort the Array</a></td><td>Codeforces</td><td><span class="tag medium">1300</span></td><td>Compare against a sorted copy.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-56" aria-label="Done"></td><td><a href="https://leetcode.com/problems/merge-intervals/">56. Merge Intervals</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Sort by start, then one scan.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1629" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1629">Movie Festival</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>Sort by end time, then greedy.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-179" aria-label="Done"></td><td><a href="https://leetcode.com/problems/largest-number/">179. Largest Number</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>A comparator you have to invent: compare <code>a+b</code> with <code>b+a</code>.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-912" aria-label="Done"></td><td><a href="https://leetcode.com/problems/sort-an-array/">912. Sort an Array</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Submit insertion sort and see what the judge says on 50,000 numbers. Return after lesson 10.</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 12</span>Go deeper</h2>
+	<ul>
+		<li><a href="https://cses.fi/book/book.pdf"><em>Competitive Programmer's Handbook</em></a>, Antti Laaksonen — §3.1, “Sorting theory”: bubble sort, inversions, and the <code>O(n²)</code> argument in a few pages.</li>
+		<li><a href="https://visualgo.net/en/sorting">VisuAlgo — Sorting</a>. Run bubble, selection and insertion sort on your own input, with the pseudocode highlighted as it goes.</li>
+		<li><a href="https://pkg.go.dev/slices#SortFunc">pkg.go.dev — <code>slices.SortFunc</code></a> and <a href="https://pkg.go.dev/cmp#Or"><code>cmp.Or</code></a>. The exact contracts for comparators.</li>
+	</ul>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've read this lesson and done the drills.</label>
+
+	<nav class="pager" aria-label="Lessons">
+		<a class="prev" href="08-binary-search.html"><small>Previous</small>08 · Binary search</a>
+		<a class="next" href="10-sorting-fast.html"><small>Next</small>10 · Fast sorts</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+<script>
+(function () {
+	const W = 40, G = 5, X0 = 20, Y = 60;
+	const cx = (i) => X0 + i * (W + G);
+	const DONE = { fill: 'greenWash', stroke: 'green', color: 'green', weight: 600 };
+
+	// items keep their identity (id) so the renderer can key cells by it and swaps become moves
+	function parseItems(input) {
+		const a = input.trim().split(/[\s,]+/).filter(Boolean).map(Number);
+		if (a.length < 2 || a.length > 9 || a.some((x) => !Number.isInteger(x) || Math.abs(x) > 999)) throw new Error('Use 2 to 9 whole numbers. e.g. 5 2 4 6 1 3');
+		const seen = new Map();
+		const total = new Map();
+		a.forEach((v) => total.set(v, (total.get(v) || 0) + 1));
+		return a.map((v, id) => {
+			const k = seen.get(v) || 0;
+			seen.set(v, k + 1);
+			return { id, v, tag: total.get(v) > 1 ? 'abcdefghi'[k] : '' };
+		});
+	}
+	const pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+	const name = (it) => `${it.v}${it.tag ? `<sub>${it.tag}</sub>` : ''}`;
+	// after sorting, do equal values still appear in their original order?
+	const stableNote = (arr) => {
+		const bad = arr.find((it, i) => arr.some((o, j) => j > i && o.v === it.v && o.id < it.id));
+		if (bad) {
+			const other = arr.find((o) => o.v === bad.v && o.id < bad.id);
+			return ` Look at the letters: ${name(bad)} now comes before ${name(other)}. The sort was <b>not stable</b>.`;
+		}
+		return arr.some((it) => it.tag) ? ' Equal values kept their original order (a before b): <b>stable</b>.' : '';
+	};
+
+	// draw the row; style(it, i) gives cell style, lifted id is drawn above the row
+	function drawRow(s, arr, style, lifted = null, liftAt = null) {
+		arr.forEach((it, i) => {
+			const up = it.id === lifted;
+			const x = cx(up && liftAt !== null ? liftAt : i), y = up ? Y - 62 : Y;
+			s.cell(`c:${it.id}`, x, y, it.v, { w: W, h: W, ...(style(it, i) || {}) });
+			if (it.tag) s.text(`t:${it.id}`, x + W - 6, y + 9, it.tag, { size: 10, fill: 'muted', italic: true });
+		});
+		arr.forEach((_, i) => s.text(`i:${i}`, cx(i) + W / 2, Y + W + 14, i, { size: 10, fill: 'muted' }));
+	}
+
+	/* ---------- bubble sort ---------- */
+	function traceBubble(input) {
+		const a = parseItems(input);
+		const n = a.length;
+		const S = [];
+		let comps = 0, swaps = 0, final = n;
+		const snap = (line, note, extra = {}) => S.push({ arr: a.slice(), final, j: null, bad: false, line, note, vars: { comparisons: comps, swaps }, ...extra });
+		snap(2, `Unsorted. Each pass walks the unsorted part and swaps neighbours that are in the wrong order.`);
+		for (let end = n - 1; end > 0; end--) {
+			let swapped = false;
+			for (let j = 0; j < end; j++) {
+				comps++;
+				if (a[j].v > a[j + 1].v) {
+					snap(5, `Compare ${name(a[j])} and ${name(a[j + 1])}: wrong order.`, { j, bad: true });
+					[a[j], a[j + 1]] = [a[j + 1], a[j]];
+					swaps++;
+					swapped = true;
+					snap([6, 7], `Swap them. That fixes exactly one inversion. The bigger value keeps travelling right.`, { j });
+				} else {
+					snap(5, `Compare ${name(a[j])} and ${name(a[j + 1])}: ${a[j].v === a[j + 1].v ? 'equal, so no swap. Strict <code>&gt;</code> keeps equal values in their order.' : 'already in order.'}`, { j });
+				}
+			}
+			final = end;
+			snap(10, `End of the pass. The largest value of the unsorted part has bubbled to index ${end}: it is <b>final</b>. Positions ${end}–${n - 1} are done.`);
+			if (!swapped) {
+				final = 0;
+				snap(11, `That pass made no swaps, so every neighbour pair is in order: the array is sorted. Stop early.${stableNote(a)}`, { done: true });
+				return S;
+			}
+		}
+		final = 0;
+		snap(14, `Sorted with ${pl(comps, 'comparison')} and ${pl(swaps, 'swap')}. ${swaps} is exactly the number of inversions in the input.${stableNote(a)}`, { done: true });
+		return S;
+	}
+	function renderBubble(s, st) {
+		drawRow(s, st.arr, (it, i) => {
+			if (i >= st.final) return DONE;
+			if (st.j !== null && (i === st.j || i === st.j + 1)) return st.bad ? { fill: 'redWash', stroke: 'red', color: 'red', sw: 2 } : { fill: 'mark', sw: 2 };
+			return {};
+		});
+		if (st.j !== null) s.pointer('j', cx(st.j) + W / 2, Y + W + 24, 'j', { color: 'blue' });
+		if (st.final < st.arr.length && st.final > 0) s.text('fin', (cx(st.final) + cx(st.arr.length - 1) + W) / 2, Y - 16, 'final', { size: 11, fill: 'green' });
+	}
+	Viz.player('#viz-bubble', {
+		width: 430, height: 150,
+		label: 'Bubble sort, with cells that move',
+		code: `
+func bubbleSort(a []int) {
+	for end := len(a) - 1; end > 0; end-- {
+		swapped := false
+		for j := 0; j < end; j++ {
+			if a[j] > a[j+1] {
+				a[j], a[j+1] = a[j+1], a[j]
+				swapped = true
+			}
+		}
+		if !swapped {
+			return
+		}
+	}
+}`,
+		input: { label: 'Numbers', value: '3 1 4 1 5 2' },
+		build: traceBubble,
+		render: renderBubble,
+	});
+
+	/* ---------- selection sort ---------- */
+	function traceSelection(input) {
+		const a = parseItems(input);
+		const n = a.length;
+		const S = [];
+		let comps = 0, swaps = 0;
+		const snap = (line, note, extra = {}) => S.push({ arr: a.slice(), i: null, m: null, j: null, line, note, vars: { comparisons: comps, swaps }, ...extra });
+		snap(2, `Unsorted. Each round finds the smallest value left and puts it at the front of the unsorted part.`, { i: 0 });
+		for (let i = 0; i < n - 1; i++) {
+			let m = i;
+			snap(3, `Round ${i + 1}: assume ${name(a[i])} at index ${i} is the smallest so far.`, { i, m });
+			for (let j = i + 1; j < n; j++) {
+				comps++;
+				if (a[j].v < a[m].v) {
+					const old = m;
+					m = j;
+					snap([5, 6], `${name(a[j])} &lt; ${name(a[old])}: new smallest, <code>m = ${j}</code>.`, { i, m, j });
+				} else {
+					snap(5, `${name(a[j])} is not smaller than ${name(a[m])}${a[j].v === a[m].v ? ' (equal does not count)' : ''}.`, { i, m, j });
+				}
+			}
+			if (m !== i) {
+				const far = m - i > 1 ? ` It jumps over ${m - i - 1} value${m - i - 1 > 1 ? 's' : ''} in between.` : '';
+				snap(9, `Scan done: ${name(a[m])} is the smallest left. Swap it with ${name(a[i])} at index ${i}.${far}`, { i, m });
+				[a[i], a[m]] = [a[m], a[i]];
+				swaps++;
+			} else {
+				snap(9, `Scan done: ${name(a[i])} is already the smallest left. It swaps with itself.`, { i, m });
+			}
+			snap(9, `Index ${i} is <b>final</b>: <code>a[:${i + 1}]</code> holds the ${i + 1} smallest value${i ? 's' : ''}, in order.`, { i: i + 1 });
+		}
+		snap(11, `The last value is the largest by elimination. Sorted with ${pl(comps, 'comparison')} (always n(n−1)/2) but only ${pl(swaps, 'swap')}.${stableNote(a)}`, { i: n, done: true });
+		return S;
+	}
+	function renderSelection(s, st) {
+		drawRow(s, st.arr, (it, i) => {
+			if (st.i !== null && i < st.i) return DONE;
+			if (i === st.j) return { fill: 'mark', sw: 2 };
+			if (i === st.m) return { fill: 'blueWash', stroke: 'blue', color: 'blue', sw: 2, weight: 600 };
+			return {};
+		});
+		const n = st.arr.length;
+		if (st.m !== null) s.pointer('m', cx(st.m) + W / 2, Y + W + 24, st.m === st.i ? 'i = m' : 'm', { color: 'blue' });
+		if (st.i !== null && st.i < n && st.m !== st.i) s.pointer('i', cx(st.i) + W / 2, Y + W + 24, 'i', { color: 'ink' });
+	}
+	Viz.player('#viz-selection', {
+		width: 430, height: 150,
+		label: 'Selection sort, with cells that move',
+		code: `
+func selectionSort(a []int) {
+	for i := 0; i < len(a)-1; i++ {
+		m := i
+		for j := i + 1; j < len(a); j++ {
+			if a[j] < a[m] {
+				m = j
+			}
+		}
+		a[i], a[m] = a[m], a[i]
+	}
+}`,
+		input: { label: 'Numbers', value: '3 5 3 1 4 2' },
+		build: traceSelection,
+		render: renderSelection,
+	});
+
+	/* ---------- insertion sort ---------- */
+	function traceInsertion(input) {
+		const a = parseItems(input);
+		const n = a.length;
+		const S = [];
+		let comps = 0, shifts = 0;
+		// a is kept in list order with x inside it at index `hole`; the renderer lifts x above the row
+		const snap = (line, note, extra = {}) => S.push({ arr: a.slice(), sorted: 1, lifted: null, hole: null, j: null, line, note, vars: { comparisons: comps, shifts }, ...extra });
+		snap(2, `<code>a[:1]</code> is a sorted list of one. Now insert the others, one at a time.`);
+		for (let i = 1; i < n; i++) {
+			const x = a[i];
+			let j = i - 1;
+			snap([3, 4], `Lift <code>x = </code>${name(x)}. The gap is at index ${i}; everything left of it is sorted.`, { sorted: i, lifted: x.id, hole: i });
+			while (j >= 0) {
+				comps++;
+				if (a[j].v > x.v) {
+					[a[j], a[j + 1]] = [a[j + 1], a[j]];
+					shifts++;
+					snap([5, 6, 7], `${name(a[j + 1])} &gt; ${name(x)}: shift it right into the gap. The gap moves to index ${j}.`, { sorted: i, lifted: x.id, hole: j, j: j + 1 });
+					j--;
+				} else break;
+			}
+			const why = j < 0 ? `Reached the front: ${name(x)} is the smallest so far.` : `${name(a[j])} ≤ ${name(x)}: stop. ${a[j].v === x.v ? 'Equal stops the shift, so x stays behind its twin: that is what makes insertion sort stable. ' : ''}`;
+			snap(9, `${why} Drop ${name(x)} into the gap at index ${j + 1}. <code>a[:${i + 1}]</code> is sorted.`, { sorted: i + 1, j: j >= 0 ? j : null, placed: x.id });
+		}
+		snap(11, `Sorted with ${pl(comps, 'comparison')} and ${pl(shifts, 'shift')}. Shifts = inversions in the input, so a nearly sorted input means almost no work.${stableNote(a)}`, { sorted: n, done: true });
+		return S;
+	}
+	function renderInsertion(s, st) {
+		drawRow(s, st.arr, (it, i) => {
+			if (st.done) return DONE;
+			if (it.id === st.lifted) return { fill: 'blueWash', stroke: 'blue', color: 'blue', sw: 2, weight: 600 };
+			if (it.id === st.placed) return { fill: 'blueWash', stroke: 'blue', color: 'blue', sw: 2, weight: 600 };
+			if (i === st.j) return { fill: 'mark', sw: 2 };
+			if (i >= st.sorted) return { color: 'ink2', stroke: 'rule' };
+			return {};
+		}, st.lifted, st.hole);
+		if (st.hole !== null) s.rect('gap', { x: cx(st.hole), y: Y, w: W, h: W, fill: 'none', stroke: 'blue', dash: '3 3' });
+		if (!st.done) {
+			const x2 = cx(Math.max(st.sorted, 1) - 1) + W;
+			s.edge('sb', X0, Y + W + 30, x2, Y + W + 30, { color: 'blue', sw: 1.4 });
+			s.edge('sbl', X0, Y + W + 24, X0, Y + W + 30, { color: 'blue', sw: 1.4 });
+			s.edge('sbr', x2, Y + W + 24, x2, Y + W + 30, { color: 'blue', sw: 1.4 });
+			s.text('sbt', (X0 + x2) / 2, Y + W + 44, 'sorted part', { size: 11, fill: 'blue' });
+		}
+	}
+	Viz.player('#viz-insertion', {
+		width: 430, height: 200,
+		label: 'Insertion sort, lifting each value and shifting bigger ones right',
+		code: `
+func insertionSort(a []int) {
+	for i := 1; i < len(a); i++ {
+		x := a[i]
+		j := i - 1
+		for j >= 0 && a[j] > x {
+			a[j+1] = a[j]
+			j--
+		}
+		a[j+1] = x
+	}
+}`,
+		input: { label: 'Numbers', value: '5 2 4 6 2 3' },
+		build: traceInsertion,
+		render: renderInsertion,
+	});
+})();
+</script>
+</body>
+</html>

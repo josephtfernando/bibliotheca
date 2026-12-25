@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bit manipulation — Bibliotheca</title>
+<meta name="description" content="Bit manipulation from first principles: binary as a row of switches, AND, OR, XOR, NOT and shifts, the x&amp;(x-1) and x&amp;-x tricks, XOR puzzles, subsets as masks, and math/bits in Go. With step-through animations.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="dsa/29-bits">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Data structures &amp; algorithms</a> / Part VIII / Lesson 29</p>
+
+	<header class="hero">
+		<p class="kicker">Lesson 29 · Contest toolkit</p>
+		<h1>Bit manipulation</h1>
+		<p class="dek">An integer is a row of switches. Learn the five operators that flip them, and a set of up to 64 things fits in one number.</p>
+		<div class="meta"><span>Reading ≈ 25 min</span><span>Practice ≈ 4 h</span><span>Needs: <a href="15-backtracking.html">Backtracking</a>, <a href="01-complexity.html">Big-O</a></span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>The idea</h2>
+	<p>Picture a panel of eight light switches. The rightmost is worth 1, the next 2, then 4, 8, 16, and so on, each worth double its right-hand neighbour. To show a number, switch on the ones that add up to it. 172 is 128 + 32 + 8 + 4, so switches 128, 32, 8 and 4 are on and the rest are off.</p>
+
+	<figure>
+		<svg class="illus draw" viewBox="84 12 432 138" aria-labelledby="fig1">
+			<title id="fig1">172 as eight switches worth 128, 64, 32, 16, 8, 4, 2, 1; the ones worth 128, 32, 8 and 4 are on</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round">
+				<rect x="142" y="40" width="40" height="40" rx="3"/><rect x="187" y="40" width="40" height="40" rx="3"/>
+				<rect x="232" y="40" width="40" height="40" rx="3"/><rect x="277" y="40" width="40" height="40" rx="3"/>
+				<rect x="322" y="40" width="40" height="40" rx="3"/><rect x="367" y="40" width="40" height="40" rx="3"/>
+				<rect x="412" y="40" width="40" height="40" rx="3"/><rect x="457" y="40" width="40" height="40" rx="3"/>
+				<line x1="162" y1="84" x2="162" y2="102"/><line x1="252" y1="84" x2="252" y2="102"/>
+				<line x1="342" y1="84" x2="342" y2="102"/><line x1="387" y1="84" x2="387" y2="102"/>
+				<line x1="162" y1="102" x2="387" y2="102"/>
+			</g>
+			<g fill="none" stroke="#0000ee" stroke-width="1.4">
+				<circle cx="162" cy="60" r="9"/><circle cx="252" cy="60" r="9"/><circle cx="342" cy="60" r="9"/><circle cx="387" cy="60" r="9"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif" text-anchor="middle">
+				<text x="162" y="30">128</text><text x="207" y="30">64</text><text x="252" y="30">32</text><text x="297" y="30">16</text>
+				<text x="342" y="30">8</text><text x="387" y="30">4</text><text x="432" y="30">2</text><text x="477" y="30">1</text>
+				<text x="274" y="122" fill="#0000ee">128 + 32 + 8 + 4 = 172</text>
+				<text x="130" y="64" text-anchor="end">on/off:</text>
+				<text x="320" y="142">binary 1010 1100</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — 172 written as switches. Reading the switches left to right as 1 (on) and 0 (off) gives its binary form, 10101100.</figcaption>
+	</figure>
+
+	<p>That row is how the computer stores every integer. Each switch is a <strong>bit</strong>; bit <code>i</code> is worth <code>2<sup>i</sup></code>, counting from 0 at the right. A Go <code>int</code> has 64 of them. <strong>Bit manipulation</strong> means working on the switches directly instead of on the number they spell. The operators do it for all 64 bits at once, in one machine instruction.</p>
+	<p>Two uses make this worth learning. Tricks: some questions (is this a power of two? how many 1s?) have one-line answers in bits. And sets: if you have <code>n ≤ 20</code> things, a number whose bit <code>i</code> says “thing <code>i</code> is in” <em>is</em> a set, and counting from 0 to <code>2<sup>n</sup> − 1</code> walks through every subset.</p>
+
+	<h2><span class="section-no">§ 2</span>Watch it</h2>
+	<p>Two 8-bit numbers and every operator. Each operator works column by column: the answer in one column depends only on the two bits above it. Change the numbers and watch the shifts slide.</p>
+	<div id="viz-ops"></div>
+	<p>Every rule fits a four-row truth table. Learn the right-hand column of each by its job, not by heart:</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th><code>x</code></th><th><code>y</code></th><th><code>x &amp; y</code> (AND)</th><th><code>x | y</code> (OR)</th><th><code>x ^ y</code> (XOR)</th></tr></thead>
+		<tbody>
+			<tr><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+			<tr><td>0</td><td>1</td><td>0</td><td>1</td><td>1</td></tr>
+			<tr><td>1</td><td>0</td><td>0</td><td>1</td><td>1</td></tr>
+			<tr><td>1</td><td>1</td><td>1</td><td>1</td><td>0</td></tr>
+			<tr><td colspan="2">its job</td><td>keep / test bits</td><td>turn bits on</td><td>flip bits</td></tr>
+		</tbody>
+	</table></div>
+	<p>Shifts move the whole row: <code>x &lt;&lt; k</code> multiplies by <code>2<sup>k</sup></code> (bits that fall off the top are lost), <code>x &gt;&gt; k</code> divides by <code>2<sup>k</sup></code> and rounds down. So <code>1 &lt;&lt; i</code> is the number with only bit <code>i</code> on. It is the tool for naming one bit.</p>
+
+	<h2><span class="section-no">§ 3</span>The code</h2>
+	<p>Four one-liners do almost all single-bit work. Each pairs <code>1&lt;&lt;i</code> (“only bit <code>i</code>”) with the operator whose job matches.</p>
+<pre><code class="language-go">func isSet(x uint, i int) bool    { return x&gt;&gt;i&amp;1 == 1 }   // is bit i on?
+func setBit(x uint, i int) uint   { return x | 1&lt;&lt;i }      // turn bit i on
+func clearBit(x uint, i int) uint { return x &amp;^ (1 &lt;&lt; i) } // turn bit i off (AND NOT)
+func flipBit(x uint, i int) uint  { return x ^ 1&lt;&lt;i }      // toggle bit i
+
+// popcount counts set bits: each x &amp;= x-1 removes the lowest one.
+func popcount(x uint) int {
+	n := 0
+	for x != 0 {
+		x &amp;= x - 1
+		n++
+	}
+	return n
+}
+
+func isPowerOfTwo(x int) bool { return x &gt; 0 &amp;&amp; x&amp;(x-1) == 0 }
+
+func lowbit(x int) int { return x &amp; -x } // the lowest set bit, as a value</code></pre>
+	<p>Three Go details carry the correctness:</p>
+	<ol>
+		<li><strong>NOT is <code>^x</code>, not <code>~x</code>.</strong> Go has no <code>~</code> operator. The same <code>^</code> between two values is XOR. Go also has <code>&amp;^</code> (AND NOT): <code>x &amp;^ y</code> clears in <code>x</code> every bit that is on in <code>y</code>.</li>
+		<li><strong>Go's precedence is not C's.</strong> In Go, <code>&amp;</code>, <code>&lt;&lt;</code> and <code>&gt;&gt;</code> bind as tightly as <code>*</code>, and <code>|</code> and <code>^</code> as tightly as <code>+</code>, all above <code>==</code>. So <code>x&amp;1 == 0</code> means <code>(x&amp;1) == 0</code>, as you want; in C it would not. Copying a C solution? Add parentheses.</li>
+		<li><strong><code>x&gt;&gt;i&amp;1</code> beats <code>x&amp;(1&lt;&lt;i) != 0</code>.</strong> Both test bit <code>i</code>, but the first gives a plain 0 or 1 you can add up or index with.</li>
+	</ol>
+
+	<h2><span class="section-no">§ 4</span>The two tricks: <code>x &amp; (x−1)</code> and <code>x &amp; −x</code></h2>
+	<p>Subtracting 1 from a binary number works like a car's odometer going backwards. The lowest 1 becomes 0, and every 0 below it becomes 1 (the borrow). Nothing above the lowest 1 changes. So <code>x</code> and <code>x−1</code> agree above that bit and disagree at it and below it. AND them, and the disagreeing part becomes all zeros: <strong><code>x &amp; (x−1)</code> is <code>x</code> with its lowest 1 removed.</strong></p>
+	<div id="viz-kernighan"></div>
+	<p>Two uses fall out at once. <code>popcount</code> loops once per 1-bit, not once per bit. And a <strong>power of two</strong> has exactly one 1, so removing it leaves zero: <code>x &gt; 0 &amp;&amp; x&amp;(x−1) == 0</code>.</p>
+	<p>The twin trick needs one fact about negative numbers. Go (like every modern CPU) stores <code>−x</code> as <code>^x + 1</code>, which is called <strong>two's complement</strong>. Flipping every bit of <code>x</code> turns its lowest 1 into a 0 and the zeros below it into 1s; adding 1 carries back through those 1s and stops at the same spot. So <code>−x</code> matches <code>x</code> at the lowest 1 and below it, and is the opposite above it. AND them: <strong><code>x &amp; −x</code> keeps only the lowest 1</strong>. For <code>x = 12 = 1100</code>, <code>x &amp; −x = 100 = 4</code>. The Fenwick tree in <a href="31-segment-trees.html">lesson 31</a> is built entirely on this.</p>
+
+	<h2><span class="section-no">§ 5</span>XOR, the self-cancelling operator</h2>
+	<p>XOR has four properties, and together they make a whole family of puzzles one line long:</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Property</th><th>Why</th></tr></thead>
+		<tbody>
+			<tr><td><code>x ^ x == 0</code></td><td>every column has two equal bits</td></tr>
+			<tr><td><code>x ^ 0 == x</code></td><td>XOR with 0 flips nothing</td></tr>
+			<tr><td>order doesn't matter</td><td>each column just counts its 1s: odd gives 1, even gives 0</td></tr>
+			<tr><td><code>a ^ b == c</code> ⇔ <code>a ^ c == b</code></td><td>XOR both sides by the same value; it undoes itself</td></tr>
+		</tbody>
+	</table></div>
+	<p><strong>Example — <a href="https://leetcode.com/problems/single-number/">Single Number</a>.</strong> Every value appears twice except one. Find it in <code>O(n)</code> time and <code>O(1)</code> space. XOR everything. Order doesn't matter, so imagine the equal pairs side by side: each pair becomes 0, and the loner XOR 0 is the loner.</p>
+<pre><code class="language-go">func singleNumber(nums []int) int {
+	x := 0
+	for _, v := range nums {
+		x ^= v // pairs cancel: v ^ v == 0
+	}
+	return x
+}</code></pre>
+	<p>The same idea finds a missing number in <code>0..n</code> (XOR all indices and all values; everything present cancels) and swaps two variables without a temporary (in Go, write <code>a, b = b, a</code> instead).</p>
+
+	<h2><span class="section-no">§ 6</span>Subsets as numbers</h2>
+	<p>In <a href="15-backtracking.html">backtracking</a> you built subsets by choosing “in or out” for each item, recursively. A number with <code>n</code> bits makes exactly those choices: bit <code>i</code> on means item <code>i</code> is in. Such a number is called a <strong>mask</strong>. Every number from <code>0</code> to <code>2<sup>n</sup> − 1</code> is a different on/off pattern, so counting up visits every subset exactly once, with no recursion at all.</p>
+	<div id="viz-subsets"></div>
+<pre><code class="language-go">// subsets lists every subset of items, one per mask.
+func subsets(items []string) [][]string {
+	n := len(items)
+	var out [][]string
+	for mask := range 1 &lt;&lt; n {
+		var s []string
+		for i := range n {
+			if mask&gt;&gt;i&amp;1 == 1 {
+				s = append(s, items[i])
+			}
+		}
+		out = append(out, s)
+	}
+	return out
+}</code></pre>
+	<p>Masks make sets cheap: union is <code>a | b</code>, intersection <code>a &amp; b</code>, “add item <code>i</code>” is <code>a | 1&lt;&lt;i</code>, the size is <code>bits.OnesCount(uint(a))</code>, and a mask is a plain int, so it can index a slice. That last fact is the whole of <strong>bitmask DP</strong> (<a href="27-dp-advanced.html">lesson 27</a>): <code>dp[mask]</code> = the best answer using exactly the items in <code>mask</code>.</p>
+	<p>One more loop is worth knowing by sight. It visits every <strong>submask</strong> of <code>m</code> (every mask whose bits are a subset of <code>m</code>'s), largest first:</p>
+<pre><code class="language-go">for s := m; s &gt; 0; s = (s - 1) &amp; m {
+	// use s; the empty submask 0 is not visited
+}</code></pre>
+	<p>Subtracting 1 drops to the next smaller number, and <code>&amp; m</code> throws away the bits <code>m</code> doesn't have. Over all masks <code>m</code> of <code>n</code> bits, this inner loop runs <code>3<sup>n</sup></code> times in total, not <code>4<sup>n</sup></code>.</p>
+
+	<h2><span class="section-no">§ 7</span>Bits in Go</h2>
+	<p>The <a href="https://pkg.go.dev/math/bits"><code>math/bits</code></a> package compiles each function to one CPU instruction where the hardware has it. It works on unsigned types, so convert with <code>uint(x)</code>.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Call</th><th>Returns</th><th>For <code>x = 40 = 101000</code></th></tr></thead>
+		<tbody>
+			<tr><td><code>bits.OnesCount(x)</code></td><td>number of 1 bits</td><td>2</td></tr>
+			<tr><td><code>bits.TrailingZeros(x)</code></td><td>zeros below the lowest 1: its index</td><td>3</td></tr>
+			<tr><td><code>bits.Len(x)</code></td><td>bits needed to write <code>x</code>: highest 1's index + 1</td><td>6</td></tr>
+			<tr><td><code>bits.LeadingZeros64(x)</code></td><td>zeros above the highest 1, in 64 bits</td><td>58</td></tr>
+			<tr><td><code>bits.Reverse8(x)</code>, <code>bits.RotateLeft(x, k)</code></td><td>mirror the bits; shift with wrap-around</td><td></td></tr>
+		</tbody>
+	</table></div>
+	<p>Write binary literals as <code>0b1010_1100</code>; print with <code>fmt.Printf("%08b", x)</code>.</p>
+	<p><strong>Signed versus unsigned shifts.</strong> The Go spec is exact here, and kinder than C:</p>
+	<ul>
+		<li><code>&gt;&gt;</code> on a <em>signed</em> type is <strong>arithmetic</strong>: it copies the sign bit in from the left, so it still divides by 2 rounding down. <code>int8(-8) &gt;&gt; 1 == -4</code>. On an <em>unsigned</em> type it is <strong>logical</strong>: zeros come in. <code>uint8(0xF8) &gt;&gt; 1 == 124</code>.</li>
+		<li>Shifting by the full width or more is defined: with <code>n := 64</code>, <code>uint64(1) &lt;&lt; n == 0</code>, and a negative signed value shifted right that far is <code>-1</code>. (In C this is undefined behaviour. With constants, <code>uint64(1) &lt;&lt; 64</code> is a compile error, because the compiler sees the overflow.)</li>
+		<li>A negative shift count panics at run time. If <code>i</code> could be <code>-1</code>, check first.</li>
+		<li><code>&lt;&lt;</code> on a signed type can change the sign. <code>int8(-8) &lt;&lt; 4 == -128</code>, and with <code>i := 63</code>, <code>1 &lt;&lt; i</code> is the most negative <code>int</code>. If you use all 64 bits as a set, use <code>uint64</code>.</li>
+	</ul>
+
+	<h2><span class="section-no">§ 8</span>Recognising it, and common bugs</h2>
+	<ul>
+		<li><strong>“n ≤ 20” (or 16, or 18)</strong> with a set of choices: enumerate all <code>2<sup>n</sup></code> masks, or bitmask DP. <code>2<sup>20</sup></code> is about a million.</li>
+		<li><strong>“every element appears twice except…”</strong>, or “pairs”, “cancel”, “parity”: XOR.</li>
+		<li><strong>The answer only depends on each bit separately</strong> (maximise an XOR, sum of ANDs): solve each of the ~30 bit positions on its own, then add the results up.</li>
+		<li><strong>“power of two”, “binary representation”, “operations that double”</strong>: count bits or look at the highest bit.</li>
+	</ul>
+	<p>The bugs: writing <code>~x</code> (does not compile) or <code>x ^ y</code> when you meant power (Go has no power operator; <code>2 ^ 3 == 1</code>); <code>1 &lt;&lt; n</code> with <code>n ≥ 63</code> in an <code>int</code>; forgetting that <code>&gt;&gt;</code> on a negative <code>int</code> rounds toward −∞ (<code>-7 &gt;&gt; 1 == -4</code>) while <code>-7 / 2 == -3</code>; and passing an <code>int</code> to <code>bits.OnesCount</code> without <code>uint(...)</code>.</p>
+
+	<h2><span class="section-no">§ 9</span>Complexity</h2>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Operation</th><th>Time</th></tr></thead>
+		<tbody>
+			<tr><td>Any operator, <code>math/bits</code> call</td><td><code>O(1)</code></td></tr>
+			<tr><td><code>popcount</code> by <code>x &amp;= x−1</code></td><td><code>O(number of 1 bits)</code></td></tr>
+			<tr><td>All subsets of <code>n</code> items, listed</td><td><code>O(2<sup>n</sup> · n)</code></td></tr>
+			<tr><td>All submasks of all masks</td><td><code>O(3<sup>n</sup>)</code></td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 10</span>Check yourself</h2>
+	<p>Answer out loud before you open each one.</p>
+	<details class="recall"><summary><span>Write 45 in binary, without a calculator.</span></summary><div class="a">45 = 32 + 8 + 4 + 1, so <code>101101</code>. Take the biggest power of two that fits, subtract, repeat.</div></details>
+	<details class="recall"><summary><span>Why does <code>x &amp; (x−1)</code> remove exactly the lowest 1 bit?</span></summary><div class="a">Subtracting 1 turns the lowest 1 into 0 and the zeros below it into 1s, and changes nothing above. So <code>x</code> and <code>x−1</code> disagree in exactly the columns from the lowest 1 downward. AND makes those 0 and keeps the higher bits.</div></details>
+	<details class="recall"><summary><span>What is <code>12 &amp; -12</code>, and why?</span></summary><div class="a">4. <code>12 = 1100</code>. <code>-12 = ^12 + 1</code> ends in <code>…0100</code>, and every bit above that is the opposite of 12's. AND keeps only the common bit: <code>100</code>.</div></details>
+	<details class="recall"><summary><span>How do you clear bit <code>i</code> of <code>x</code> in Go, two ways?</span></summary><div class="a"><code>x &amp;^ (1 &lt;&lt; i)</code>, or <code>x &amp; ^(1 &lt;&lt; i)</code>. The second builds a mask of all ones except bit <code>i</code> and ANDs with it.</div></details>
+	<details class="recall"><summary><span>What is <code>int8(-1) &gt;&gt; 3</code> in Go? And <code>uint8(255) &gt;&gt; 3</code>?</span></summary><div class="a"><code>-1</code>: arithmetic shift copies the sign bit in, so all bits stay 1. <code>31</code>: logical shift brings in zeros, <code>00011111</code>. Same bits, different type, different answer.</div></details>
+
+	<div class="noai"><span class="label">Drill by hand · AI off</span>
+	<p>Do these with no assistant, no autocomplete, and no peeking at the code above. Paper is fine for the traces. Tick each one as you finish; your progress is saved on this device.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="drill-1" aria-label="Drill 1 done"><div><p><strong>Trace on paper.</strong> For <code>a = 0b1101 (13)</code> and <code>b = 0b1011 (11)</code>, write in binary and decimal: <code>a&amp;b</code>, <code>a|b</code>, <code>a^b</code>, <code>a&amp;^b</code>, <code>a&lt;&lt;2</code>, <code>a&gt;&gt;1</code>, <code>a&amp;(a-1)</code>, <code>a&amp;-a</code>.</p>
+		<details class="recall"><summary><span>Check your trace</span></summary><div class="a"><code>1001</code> = 9, <code>1111</code> = 15, <code>0110</code> = 6, <code>0100</code> = 4, <code>110100</code> = 52, <code>110</code> = 6, <code>1100</code> = 12, <code>1</code> = 1.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-2" aria-label="Drill 2 done"><div><p><strong>Blank file, ten minutes.</strong> Write <code>isSet</code>, <code>setBit</code>, <code>clearBit</code>, <code>flipBit</code>, <code>popcount</code> and <code>isPowerOfTwo</code> from memory. Test against <code>bits.OnesCount</code> for every <code>x</code> from 0 to 1000, and test <code>isPowerOfTwo</code> on 0, 1, 2, 3, 64 and 96.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-3" aria-label="Drill 3 done"><div><p><strong>Subsets by masks.</strong> From a blank file, print every subset of <code>[3 1 4 1]</code> whose sum is 5, using a mask loop and no recursion. Then print the masks themselves with <code>%04b</code> and check each against its subset by eye.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-4" aria-label="Drill 4 done"><div><p><strong>Missing number.</strong> An array holds every number from <code>0</code> to <code>n</code> except one. Find it with XOR only: no sums, no sorting, no maps. Explain in two sentences why it works.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-5" aria-label="Drill 5 done"><div><p><strong>Explain it.</strong> Without looking, explain why the submask loop <code>s = (s - 1) &amp; m</code> never skips a submask and never visits one twice. Then run it for <code>m = 0b1011</code> on paper and list the seven values.</p>
+		<details class="recall"><summary><span>Check your list</span></summary><div class="a"><code>1011, 1010, 1001, 1000, 0011, 0010, 0001</code>. <code>(s−1) &amp; m</code> is the largest submask smaller than <code>s</code>, so the values strictly decrease and none is missed.</div></details></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 11</span>Problems</h2>
+	<p>Do them in order. Give each one 30–45 minutes of honest effort before reading any hint. If you read a solution, close it, wait a day, then solve it again from scratch.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th></th><th>Problem</th><th>Where</th><th>Level</th><th>Why it's here</th></tr></thead>
+		<tbody>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-191" aria-label="Done"></td><td><a href="https://leetcode.com/problems/number-of-1-bits/">191. Number of 1 Bits</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td><code>x &amp;= x−1</code>, then <code>bits.OnesCount</code>.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-231" aria-label="Done"></td><td><a href="https://leetcode.com/problems/power-of-two/">231. Power of Two</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>One 1 bit, and the <code>x &gt; 0</code> edge.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-136" aria-label="Done"></td><td><a href="https://leetcode.com/problems/single-number/">136. Single Number</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>§ 5, now alone.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-1421A" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/1421/A">1421A. XORwice</a></td><td>Codeforces</td><td><span class="tag easy">800</span></td><td>Reason per bit to find the minimum.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-579A" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/579/A">579A. Raising Bacteria</a></td><td>Codeforces</td><td><span class="tag easy">1000</span></td><td>Doubling is a shift: the answer is a popcount.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-338" aria-label="Done"></td><td><a href="https://leetcode.com/problems/counting-bits/">338. Counting Bits</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td><code>bits[x] = bits[x&gt;&gt;1] + x&amp;1</code>: DP over bits.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-268" aria-label="Done"></td><td><a href="https://leetcode.com/problems/missing-number/">268. Missing Number</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Drill 4, on the judge.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-78" aria-label="Done"></td><td><a href="https://leetcode.com/problems/subsets/">78. Subsets</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Masks instead of recursion.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1623" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1623">Apple Division</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>Try all <code>2<sup>n</sup></code> splits.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-1097B" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/1097/B">1097B. Petr and a Combination Lock</a></td><td>Codeforces</td><td><span class="tag medium">1200</span></td><td>Each mask is a choice of directions.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc128_c" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc128/tasks/abc128_c">ABC128 C. Switches</a></td><td>AtCoder</td><td><span class="tag medium">300 pts</span></td><td>Bit brute force, literally switches.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc147_c" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc147/tasks/abc147_c">ABC147 C. HonestOrUnkind2</a></td><td>AtCoder</td><td><span class="tag medium">300 pts</span></td><td>Guess who is honest with a mask, then check.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-137" aria-label="Done"></td><td><a href="https://leetcode.com/problems/single-number-ii/">137. Single Number II</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Count each bit position mod 3.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-260" aria-label="Done"></td><td><a href="https://leetcode.com/problems/single-number-iii/">260. Single Number III</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>XOR all, then split on <code>x &amp; -x</code>.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-371" aria-label="Done"></td><td><a href="https://leetcode.com/problems/sum-of-two-integers/">371. Sum of Two Integers</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Addition from XOR (sum) and AND (carry).</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 12</span>Go deeper</h2>
+	<ul>
+		<li><a href="https://cses.fi/book/book.pdf"><em>Competitive Programmer's Handbook</em></a>, Antti Laaksonen — chapter 10, “Bit manipulation”. Bit representation, set operations, and DP over subsets in twelve pages.</li>
+		<li><a href="https://cp-algorithms.com/algebra/bit-manipulation.html">cp-algorithms — Bit manipulation</a>. The tricks with proofs, including submask enumeration.</li>
+		<li><a href="https://pkg.go.dev/math/bits">pkg.go.dev — <code>math/bits</code></a>, and the shift rules in the <a href="https://go.dev/ref/spec#Arithmetic_operators">Go spec, “Arithmetic operators”</a>.</li>
+	</ul>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've read this lesson and done the drills.</label>
+
+	<nav class="pager" aria-label="Lessons">
+		<a class="prev" href="28-greedy.html"><small>Previous</small>28 · Greedy algorithms</a>
+		<a class="next" href="30-number-theory.html"><small>Next</small>30 · Number theory</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+<script>
+(function () {
+	const W = 40, G = 5;
+	const cellX = (n, i) => (700 - (n * (W + G) - G)) / 2 + i * (W + G);
+	const bits8 = (x) => Array.from({ length: 8 }, (_, c) => (x >> (7 - c)) & 1); // column 0 is bit 7
+	const bin = (x) => x.toString(2).padStart(8, '0');
+	const bitStyle = (v) => (v ? { weight: 600 } : { color: 'muted' });
+	const parseByte = (s, n) => {
+		const v = s.trim().split(/[\s,]+/).filter(Boolean).map(Number);
+		if (v.length !== n || v.some((x) => !Number.isInteger(x) || x < 0 || x > 255))
+			throw new Error(n === 2 ? 'Two whole numbers from 0 to 255, e.g. 172 202' : 'One whole number from 1 to 255, e.g. 180');
+		return v;
+	};
+	const sumTerms = (x) => bits8(x).map((b, c) => (b ? 128 >> c : 0)).filter(Boolean).join(' + ') || '0';
+	const placeRow = (s, y) => [128, 64, 32, 16, 8, 4, 2, 1].forEach((p, c) => s.text(`pv:${c}`, cellX(8, c) + W / 2, y, p, { size: 10, fill: 'muted' }));
+
+	/* ---------- viz 1: the operators, column by column ---------- */
+	function traceOps(input) {
+		const [a, b] = parseByte(input, 2);
+		const S = [];
+		const row = (x, pre) => bits8(x).map((v, c) => ({ k: pre + c, col: c, v }));
+		const snap = (o) => S.push({ a, b, showB: true, res: null, rlabel: '', green: false, ...o });
+		snap({ showB: false, note: `Each cell is a switch worth a power of two, 128 on the left down to 1 on the right. <code>a = ${a}</code> is ${sumTerms(a)}: those switches are on.`, vars: { a, binary: bin(a) } });
+		snap({ note: `<code>b = ${b}</code> = ${sumTerms(b)}. Now every operator below works on one column at a time.`, vars: { a, b } });
+		const ops = [
+			['&', a & b, `<code>a &amp; b</code> (AND): a column is 1 only if <em>both</em> bits are 1. Think of <code>b</code> as a stencil that keeps <code>a</code>'s bits where it has 1s and wipes the rest. That is how you <b>test</b> or <b>keep</b> bits.`],
+			['|', a | b, `<code>a | b</code> (OR): a column is 1 if <em>either</em> bit is 1. Wherever <code>b</code> has a 1, the result is switched on regardless of <code>a</code>. That is how you <b>set</b> bits.`],
+			['^', a ^ b, `<code>a ^ b</code> (XOR): a column is 1 where the bits <em>differ</em>. Where <code>b</code> has a 1, <code>a</code>'s bit flips; where it has a 0, it stays. XOR <b>flips</b> bits, and XOR-ing with <code>b</code> again would undo it.`],
+		];
+		for (const [op, r, note] of ops) snap({ res: row(r, 'r'), rlabel: `a ${op} b = ${r}`, green: true, note, vars: { a, b, [`a ${op} b`]: r } });
+		snap({ showB: false, res: row(~a & 255, 'r'), rlabel: `^a = ${~a & 255}`, note: `<code>^a</code> (NOT) flips every switch. Go writes NOT as <code>^</code> with one operand; there is no <code>~</code>. For a <code>uint8</code> this is <code>255 − ${a} = ${255 - a}</code>.`, vars: { a, '^a (uint8)': ~a & 255 } });
+		// shift left: copy a, then slide every bit one column left (keys follow the bit, so it moves)
+		const copy = (pre) => bits8(a).map((v, c) => ({ k: pre + c, col: c, v }));
+		snap({ showB: false, res: copy('sl'), rlabel: `a << 1 = ?`, note: `Shift left by one: <code>a &lt;&lt; 1</code>. Start from a copy of <code>a</code> and watch where each bit goes.`, vars: { a } });
+		const sl = copy('sl').map((c) => ({ ...c, col: c.col - 1, gone: c.col === 0 }));
+		sl.push({ k: 'slnew', col: 7, v: 0, fresh: true });
+		const l = (a << 1) & 255;
+		snap({ showB: false, res: sl, rlabel: `a << 1 = ${l}`, note: `Every bit moves one column up, to a place worth double. A 0 comes in on the right. So <code>a &lt;&lt; 1 = 2a</code>${a >= 128 ? `, except the top bit falls off: a <code>uint8</code> has no room for 256, so ${2 * a} wraps to <b>${l}</b>` : ` = <b>${l}</b>`}.`, vars: { a, 'a << 1': l } });
+		snap({ showB: false, res: copy('sr'), rlabel: `a >> 1 = ?`, note: `Shift right by one: <code>a &gt;&gt; 1</code>. Again from a copy of <code>a</code>.`, vars: { a } });
+		const sr = copy('sr').map((c) => ({ ...c, col: c.col + 1, gone: c.col === 7 }));
+		sr.unshift({ k: 'srnew', col: 0, v: 0, fresh: true });
+		snap({ showB: false, res: sr, rlabel: `a >> 1 = ${a >> 1}`, note: `Every bit moves one column down, to a place worth half. The bit worth 1 falls off the end, so this is division by 2 rounded down: <code>${a} / 2 = <b>${a >> 1}</b></code>. A 0 comes in at the top (for unsigned types; § 7 has the signed rule).`, vars: { a, 'a >> 1': a >> 1 } });
+		return S;
+	}
+
+	function renderOps(s, st) {
+		const lx = cellX(8, 0) - 62; // labels are centred: the viz CSS forces text-anchor: middle
+		placeRow(s, 26);
+		const drawRow = (pre, x, y) => bits8(x).forEach((v, c) => s.cell(`${pre}:${c}`, cellX(8, c), y, v, { w: W, h: W, ...bitStyle(v) }));
+		drawRow('a', st.a, 44);
+		s.text('la', lx, 64, `a = ${st.a}`, { size: 13 });
+		if (st.showB) {
+			drawRow('b', st.b, 96);
+			s.text('lb', lx, 116, `b = ${st.b}`, { size: 13 });
+		}
+		if (st.res) {
+			const y = 168;
+			s.edge('rule', cellX(8, 0), 152, cellX(8, 7) + W, 152, { color: 'ink', sw: 1.2 });
+			for (const c of st.res) {
+				let o = { w: W, h: W, ...bitStyle(c.v) };
+				if (st.green && c.v) o = { ...o, fill: 'greenWash', stroke: 'green', color: 'green' };
+				if (c.gone) o = { ...o, fill: 'redWash', stroke: 'red', color: 'red', opacity: 0.45 };
+				if (c.fresh) o = { ...o, fill: 'mark', sw: 2 };
+				s.cell(`res:${c.k}`, cellX(8, c.col), y, c.v, o);
+			}
+			s.text('lr', lx - (st.res.some((c) => c.col < 0) ? W + G : 0), 188, st.rlabel, { size: 13 });
+		}
+	}
+
+	Viz.player('#viz-ops', {
+		width: 700, height: 230,
+		label: 'Bitwise operators, column by column',
+		input: { label: 'Two numbers, 0 to 255', value: '172 202' },
+		build: traceOps,
+		render: renderOps,
+	});
+
+	/* ---------- viz 2: x &= x-1 removes the lowest 1 ---------- */
+	function traceKernighan(input) {
+		let [x] = parseByte(input, 1);
+		if (x === 0) throw new Error('Use a number from 1 to 255; 0 has no 1 bits to remove.');
+		const S = [];
+		let n = 0;
+		const low = (v) => 7 - Math.log2(v & -v); // column of the lowest 1
+		const snap = (o) => S.push({ x, n, xm1: null, res: null, low: null, ...o, vars: { x: `${x} (${bin(x)})`, n } });
+		snap({ line: 2, note: `<code>x = ${x}</code>. To count its 1 bits we could test all 8 columns. Instead, each pass of the loop deletes exactly one 1, so the loop runs once per 1 bit.` });
+		while (x) {
+			const c = low(x);
+			snap({ line: 3, low: c, note: `<code>x != 0</code>, so some bit is still on. The lowest 1 is the one worth ${128 >> c}.` });
+			snap({ line: 4, low: c, xm1: x - 1, note: `<code>x − 1 = ${x - 1}</code>. Subtracting borrows: the lowest 1 becomes 0 and every 0 below it becomes 1 (amber). Every bit above it stays the same.` });
+			snap({ line: 4, low: c, xm1: x - 1, res: x & (x - 1), note: `<code>x &amp; (x−1)</code>: above the lowest 1 both rows agree, so those bits survive. From the lowest 1 down they disagree, so AND gives 0. Exactly one 1 is gone.` });
+			x &= x - 1;
+			n++;
+			snap({ line: 5, note: `<code>x = ${x}</code>, and <code>n = ${n}</code>. ${x ? 'Repeat.' : 'Nothing is left on.'}` });
+		}
+		snap({ line: 7, done: true, note: `<code>x</code> is 0 after <b>${n}</b> pass${n > 1 ? 'es' : ''}, one per 1 bit. ${n === 1 ? 'Only one pass: the number was a <b>power of two</b>, which is exactly why <code>x&amp;(x−1) == 0</code> tests for one.' : 'A power of two would have taken one pass; that is the test <code>x&amp;(x−1) == 0</code>.'}` });
+		return S;
+	}
+
+	function renderKernighan(s, st) {
+		const lx = cellX(8, 0) - 62; // labels are centred: the viz CSS forces text-anchor: middle
+		placeRow(s, 26);
+		bits8(st.x).forEach((v, c) => {
+			let o = { w: W, h: W, ...bitStyle(v) };
+			if (st.low === c) o = { ...o, fill: 'mark', sw: 2, color: 'ink' };
+			if (st.done) o = { ...o, fill: 'greenWash', stroke: 'green', color: 'green' };
+			s.cell(`x:${c}`, cellX(8, c), 44, v, o);
+		});
+		s.text('lx', lx, 64, `x = ${st.x}`, { size: 13 });
+		if (st.xm1 !== null) {
+			bits8(st.xm1).forEach((v, c) => {
+				let o = { w: W, h: W, ...bitStyle(v) };
+				if (c >= st.low) o = { ...o, fill: 'amberWash', stroke: 'amber' };
+				s.cell(`m:${c}`, cellX(8, c), 96, v, o);
+			});
+			s.text('lm', lx, 116, `x − 1 = ${st.xm1}`, { size: 13 });
+		}
+		if (st.res !== null) {
+			s.edge('rule', cellX(8, 0), 152, cellX(8, 7) + W, 152, { color: 'ink', sw: 1.2 });
+			bits8(st.res).forEach((v, c) => {
+				let o = { w: W, h: W, ...bitStyle(v) };
+				if (c === st.low) o = { ...o, fill: 'wash', stroke: 'rule', color: 'muted' };
+				s.cell(`r:${c}`, cellX(8, c), 168, v, o);
+			});
+			s.text('lr', lx, 188, `x & (x−1) = ${st.res}`, { size: 13 });
+		}
+		s.text('cnt', cellX(8, 7) + W + 40, 64, `n = ${st.n}`, { size: 13, fill: st.done ? 'green' : 'ink', weight: 600 });
+	}
+
+	Viz.player('#viz-kernighan', {
+		width: 700, height: 230,
+		label: 'Counting bits by removing the lowest one',
+		code: `
+func popcount(x uint) int {
+	n := 0
+	for x != 0 {
+		x &= x - 1
+		n++
+	}
+	return n
+}`,
+		input: { label: 'A number, 1 to 255', value: '180' },
+		build: traceKernighan,
+		render: renderKernighan,
+	});
+
+	/* ---------- viz 3: every mask is a subset ---------- */
+	function traceSubsets(input) {
+		const items = input.trim().split(/[\s,]+/).filter(Boolean);
+		if (!items.length || items.length > 4 || items.some((t) => t.length > 3)) throw new Error('One to four short item names, e.g. a b c');
+		const n = items.length;
+		const S = [];
+		const out = [];
+		const snap = (o) => S.push({ n, items, out: out.slice(), mask: null, ...o });
+		snap({ line: 1, note: `${n} items, so masks run from 0 to <code>1&lt;&lt;${n} − 1 = ${(1 << n) - 1}</code>. Bit <i>i</i> of the mask answers “is <code>${items[0]}</code>${n > 1 ? `, <code>${items[1]}</code>…` : ''} item <i>i</i> in?”`, vars: { n, masks: 1 << n } });
+		for (let mask = 0; mask < 1 << n; mask++) {
+			const inSet = items.filter((_, i) => (mask >> i) & 1);
+			const why = items.map((t, i) => ((mask >> i) & 1 ? `bit ${i} on → <code>${t}</code>` : `bit ${i} off`)).join(', ');
+			out.push(inSet);
+			snap({ line: [4, 8], mask, note: `<code>mask = ${mask} = ${mask.toString(2).padStart(n, '0')}</code>: ${why}. Subset <b>{${inSet.join(', ')}}</b>.`, vars: { mask, binary: mask.toString(2).padStart(n, '0') } });
+		}
+		snap({ line: 9, done: true, note: `<b>${1 << n}</b> masks, <b>${1 << n}</b> subsets, each exactly once: every ${n}-bit number is a different on/off pattern. Notice the order: <code>${items[0]}</code> flips every step, ${n > 1 ? `<code>${items[1]}</code> every second step, ` : ''}like the digits of a counter.`, vars: { subsets: 1 << n } });
+		return S;
+	}
+
+	function renderSubsets(s, st) {
+		const n = st.n;
+		const cx = (i) => cellX(n, n - 1 - i); // bit i sits in column n-1-i, as numbers are written
+		st.items.forEach((t, i) => {
+			const on = st.mask !== null && (st.mask >> i) & 1;
+			s.cell(`item:${i}`, cx(i), 20, t, on ? { w: W, h: W, fill: 'greenWash', stroke: 'green', color: 'green', weight: 600 } : { w: W, h: W, fill: 'wash', stroke: 'rule', color: 'muted' });
+			const v = st.mask === null ? '?' : (st.mask >> i) & 1;
+			s.cell(`bit:${i}`, cx(i), 76, v, { w: W, h: W, ...(v === '?' ? { color: 'muted' } : bitStyle(v)), ...(st.mask !== null ? { fill: 'mark', sw: 2 } : {}) });
+			s.text(`bl:${i}`, cx(i) + W / 2, 130, `bit ${i}`, { size: 10, fill: 'muted' });
+		});
+		s.text('lm', cellX(n, 0) - 50, 96, st.mask === null ? 'mask' : `mask = ${st.mask}`, { size: 13 });
+		s.text('li', cellX(n, 0) - 50, 40, 'items', { size: 13, fill: 'muted' });
+		st.out.forEach((sub, m) => {
+			const col = m % 4, row = Math.floor(m / 4);
+			const last = m === st.out.length - 1 && !st.done;
+			s.text(`out:${m}`, 350 + (col - 1.5) * 118, 165 + row * 24, `${m}: {${sub.join(', ')}}`, { size: 12, fill: st.done ? 'green' : last ? 'ink' : 'muted', weight: last ? 600 : 400 });
+		});
+	}
+
+	Viz.player('#viz-subsets', {
+		width: 700, height: 260,
+		label: 'Every mask from 0 to 2^n − 1 is one subset',
+		code: `
+for mask := range 1 << n {
+	var s []string
+	for i := range n {
+		if mask>>i&1 == 1 {
+			s = append(s, items[i])
+		}
+	}
+	out = append(out, s)
+}`,
+		input: { label: 'Items (up to 4)', value: 'a b c' },
+		build: traceSubsets,
+		render: renderSubsets,
+	});
+})();
+</script>
+</body>
+</html>

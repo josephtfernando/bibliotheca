@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Heaps &amp; priority queues — Bibliotheca</title>
+<meta name="description" content="Binary heaps from first principles: a complete tree stored in a slice, sift-up and sift-down, building a heap in O(n), Go's container/heap, top-k, merging k lists and the two-heaps median.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="dsa/18-heaps">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Data structures &amp; algorithms</a> / Part V / Lesson 18</p>
+
+	<header class="hero">
+		<p class="kicker">Lesson 18 · Trees</p>
+		<h1>Heaps &amp; priority queues</h1>
+		<p class="dek">A tree that lives in a plain slice, always knows its smallest item, and hands it over in log n.</p>
+		<div class="meta"><span>Reading ≈ 30 min</span><span>Practice ≈ 5 h</span><span>Needs: <a href="16-trees.html">Binary trees</a>, <a href="02-arrays.html">Arrays</a></span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>The idea</h2>
+	<p>A hospital emergency room does not serve patients in the order they arrive. It serves the most urgent one first, and new patients keep arriving all night. You need two operations, over and over: <em>add a patient</em>, and <em>take out the most urgent</em>. That is a <strong>priority queue</strong>.</p>
+	<p>A sorted slice gives you the most urgent in <code>O(1)</code>, but every insert shifts up to <code>n</code> items. An unsorted slice inserts in <code>O(1)</code>, but every removal scans all <code>n</code>. A <strong>heap</strong> does both in <code>O(log n)</code> by keeping a weaker kind of order: it never sorts, it only promises that <em>every parent is ≤ its children</em>. That is the <strong>heap property</strong> (for a <strong>min-heap</strong>; a max-heap flips it). The smallest item must then sit at the top, because nothing can be above it.</p>
+	<p>The tree is always <strong>complete</strong>: every level is full except possibly the last, which fills from the left. A complete tree has no gaps, so you can store it level by level in a slice, with no pointers at all. Index arithmetic replaces the links:</p>
+
+	<figure>
+		<svg class="illus draw" viewBox="56 0 520 252" aria-labelledby="fig1">
+			<title id="fig1">A min-heap drawn as a tree and stored as the slice 1 3 2 6 5 8 4; the children of index 1 are at indices 3 and 4</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round">
+				<circle cx="320" cy="26" r="15"/>
+				<line x1="309" y1="37" x2="211" y2="71"/><line x1="331" y1="37" x2="429" y2="71"/>
+				<circle cx="200" cy="80" r="15" stroke="#0000ee"/><circle cx="440" cy="80" r="15"/>
+				<line x1="192" y1="93" x2="150" y2="122"/><line x1="208" y1="93" x2="250" y2="122"/>
+				<line x1="432" y1="93" x2="390" y2="122"/><line x1="448" y1="93" x2="490" y2="122"/>
+				<circle cx="140" cy="134" r="15"/><circle cx="260" cy="134" r="15"/><circle cx="380" cy="134" r="15"/><circle cx="500" cy="134" r="15"/>
+				<rect x="180" y="180" width="40" height="28"/><rect x="220" y="180" width="40" height="28" stroke="#0000ee"/><rect x="260" y="180" width="40" height="28"/>
+				<rect x="300" y="180" width="40" height="28"/><rect x="340" y="180" width="40" height="28"/><rect x="380" y="180" width="40" height="28"/><rect x="420" y="180" width="40" height="28"/>
+				<path d="M240 208 C 250 240, 310 240, 318 211" stroke="#0000ee"/>
+				<path d="M240 208 C 260 250, 350 250, 358 211" stroke="#0000ee"/>
+				<path d="M313 217 L318 210 L322 218" stroke="#0000ee"/>
+				<path d="M353 217 L358 210 L362 218" stroke="#0000ee"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif" text-anchor="middle">
+				<text x="320" y="30">1</text><text x="200" y="84">3</text><text x="440" y="84">2</text>
+				<text x="140" y="138">6</text><text x="260" y="138">5</text><text x="380" y="138">8</text><text x="500" y="138">4</text>
+				<text x="342" y="18">0</text><text x="222" y="72">1</text><text x="462" y="72">2</text>
+				<text x="162" y="126">3</text><text x="282" y="126">4</text><text x="402" y="126">5</text><text x="522" y="126">6</text>
+				<text x="200" y="198">1</text><text x="240" y="198">3</text><text x="280" y="198">2</text><text x="320" y="198">6</text><text x="360" y="198">5</text><text x="400" y="198">8</text><text x="440" y="198">4</text>
+				<text x="200" y="174">0</text><text x="240" y="174">1</text><text x="280" y="174">2</text><text x="320" y="174">3</text><text x="360" y="174">4</text><text x="400" y="174">5</text><text x="440" y="174">6</text>
+				<text x="474" y="198" text-anchor="start">slice a</text>
+				<text x="398" y="246" text-anchor="start" fill="#0000ee">children of i: 2i+1, 2i+2</text>
+				<text x="64" y="246" text-anchor="start">parent of i: (i−1)/2</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — The same heap twice. Small numbers are indices. Index 1 (value 3) has its children at 2·1+1 = 3 and 2·1+2 = 4.</figcaption>
+	</figure>
+
+	<p>For a node at index <code>i</code> (0-based): its children are at <code>2i+1</code> and <code>2i+2</code>, and its parent is at <code>(i−1)/2</code> with integer division. Check it on the figure: the parent of 4 is <code>(4−1)/2 = 1</code>. A complete tree with <code>n</code> nodes has height <code>⌊log₂ n⌋</code>, and every heap operation walks one path from top to bottom or bottom to top. That is where <code>O(log n)</code> comes from.</p>
+
+	<div class="note"><span class="label">What a heap is not</span>
+	<p>It is not sorted. The slice in Fig. 1 is 1 3 2 6 5 8 4: 3 comes before 2, and 6 before 5. Siblings and cousins have no order. Only the path from any node up to the root is sorted. That weaker promise is what makes the operations cheap.</p></div>
+
+	<h2><span class="section-no">§ 2</span>Watch it</h2>
+	<p>Both views move together: the tree on top, the slice underneath. Each value keeps its identity, so when two items swap you see them trade places in both pictures. The input is the values to push, in order, then <code>|</code> and how many to pop.</p>
+	<p><strong>Push</strong> puts the new item in the only place that keeps the tree complete, the next free slot at the end, then <strong>sifts it up</strong>: while it is smaller than its parent, swap them. <strong>Pop</strong> takes the root, moves the last item into the hole (again, the only move that keeps the shape complete), then <strong>sifts it down</strong>: swap it with its smaller child until neither child is smaller.</p>
+	<div id="viz-pushpop"></div>
+	<p>Every swap moves an item one level. The tree has <code>⌊log₂ n⌋</code> levels, so neither operation can make more than that many swaps. Notice too that a sift only ever touches one path: the rest of the tree is never looked at.</p>
+
+	<h3>Building a heap in O(n)</h3>
+	<p>Given <code>n</code> items up front, you could push them one at a time for <code>O(n log n)</code>. There is a faster way. Treat the slice as a complete tree that is not yet in order. Every leaf is already a one-node heap, and half the nodes are leaves. Then walk backwards from the last parent, <code>n/2 − 1</code>, to the root, and sift each one down. When you reach node <code>i</code>, both of its subtrees are already heaps, so one sift-down fixes the whole subtree under <code>i</code>.</p>
+	<div id="viz-build"></div>
+	<p>Why <code>O(n)</code> and not <code>O(n log n)</code>? A sift-down from a node costs at most its <em>height</em>, not the tree's. Half the nodes are leaves (cost 0), a quarter sit one level up (cost ≤ 1), an eighth cost ≤ 2, and so on. The sum <code>n/4·1 + n/8·2 + n/16·3 + …</code> is less than <code>n</code>. Most nodes are near the bottom, and the bottom is where sift-down is cheap.</p>
+
+	<h2><span class="section-no">§ 3</span>The code</h2>
+	<p>A min-heap of <code>int</code>, written by hand. This is what you will write from memory in the drills.</p>
+<pre><code class="language-go">// MinHeap keeps the smallest value at a[0].
+type MinHeap struct {
+	a []int
+}
+
+func (h *MinHeap) Len() int { return len(h.a) }
+
+func (h *MinHeap) Push(x int) {
+	h.a = append(h.a, x)
+	h.up(len(h.a) - 1)
+}
+
+// Pop removes and returns the minimum. The heap must not be empty.
+func (h *MinHeap) Pop() int {
+	top := h.a[0]
+	last := len(h.a) - 1
+	h.a[0] = h.a[last]
+	h.a = h.a[:last]
+	h.down(0)
+	return top
+}
+
+func (h *MinHeap) up(i int) {
+	for i &gt; 0 {
+		p := (i - 1) / 2
+		if h.a[p] &lt;= h.a[i] {
+			break // parent already smaller: order restored
+		}
+		h.a[p], h.a[i] = h.a[i], h.a[p]
+		i = p
+	}
+}
+
+func (h *MinHeap) down(i int) {
+	n := len(h.a)
+	for {
+		small := i
+		l, r := 2*i+1, 2*i+2
+		if l &lt; n &amp;&amp; h.a[l] &lt; h.a[small] {
+			small = l
+		}
+		if r &lt; n &amp;&amp; h.a[r] &lt; h.a[small] {
+			small = r
+		}
+		if small == i {
+			return // both children are bigger: order restored
+		}
+		h.a[i], h.a[small] = h.a[small], h.a[i]
+		i = small
+	}
+}
+
+// heapify turns any slice into a min-heap in O(n).
+func heapify(a []int) *MinHeap {
+	h := &amp;MinHeap{a: a}
+	for i := len(a)/2 - 1; i &gt;= 0; i-- {
+		h.down(i)
+	}
+	return h
+}</code></pre>
+	<p>Three details carry the correctness:</p>
+	<ol>
+		<li><strong>Swap with the <em>smaller</em> child.</strong> The child that moves up becomes the parent of the other child. Only the smaller one is ≤ its sibling, so only it keeps the property. Swapping with the left child by habit is the most common heap bug.</li>
+		<li><strong>Bounds-check both children.</strong> <code>l &lt; n</code> and <code>r &lt; n</code> are separate checks: a node can have a left child and no right one (index 2 in a 4-item heap, for example).</li>
+		<li><strong>Pop shrinks before sifting.</strong> <code>h.a = h.a[:last]</code> happens before <code>down(0)</code>, so the old last slot is no longer counted. With one item, <code>last</code> is 0: the item overwrites itself, the slice becomes empty, and <code>down</code> returns at once.</li>
+	</ol>
+
+	<h2><span class="section-no">§ 4</span>Go's <code>container/heap</code></h2>
+	<p>In real code and in contests you will use the standard library. <a href="https://pkg.go.dev/container/heap"><code>container/heap</code></a> holds the sift-up and sift-down logic; you supply the storage by implementing <code>heap.Interface</code>: <code>Len</code>, <code>Less</code>, <code>Swap</code> (that is <code>sort.Interface</code>), plus <code>Push(x any)</code> and <code>Pop() any</code>. This is the full, working program:</p>
+<pre><code class="language-go">package main
+
+import (
+	"container/heap"
+	"fmt"
+)
+
+// IntHeap is a min-heap of ints.
+type IntHeap []int
+
+func (h IntHeap) Len() int           { return len(h) }
+func (h IntHeap) Less(i, j int) bool { return h[i] &lt; h[j] }
+func (h IntHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+
+// Push and Pop use pointer receivers: they change the slice's length.
+func (h *IntHeap) Push(x any) { *h = append(*h, x.(int)) }
+
+func (h *IntHeap) Pop() any {
+	old := *h
+	n := len(old)
+	x := old[n-1] // heap.Pop has already swapped the min to the end
+	*h = old[:n-1]
+	return x
+}
+
+func main() {
+	h := &amp;IntHeap{5, 2, 8}
+	heap.Init(h) // O(n) build, as in § 2
+	heap.Push(h, 3)
+	fmt.Printf("min: %d\n", (*h)[0]) // min: 2
+	for h.Len() &gt; 0 {
+		fmt.Printf("%d ", heap.Pop(h)) // 2 3 5 8
+	}
+}</code></pre>
+	<p>The trap: you call the <em>package</em> functions <code>heap.Push(h, x)</code> and <code>heap.Pop(h)</code>, never your own methods <code>h.Push</code>/<code>h.Pop</code>. Your methods only append and truncate; the package functions call them and do the sifting. Calling <code>h.Pop()</code> directly returns the <em>last</em> slice element, not the minimum. Peek with <code>(*h)[0]</code>.</p>
+	<p>For a <strong>max-heap</strong>, flip <code>Less</code> to <code>h[i] &gt; h[j]</code>, or push negated values into a min-heap. For structs, <code>Less</code> compares whatever field is the priority: the same five methods work for any element type.</p>
+
+	<h2><span class="section-no">§ 5</span>Three patterns</h2>
+	<h3>Top-k: a heap of size k</h3>
+	<p>To find the k largest of a stream, keep a <em>min</em>-heap of the best k so far. Its root is the weakest of the champions. Push each new value; if the heap grows past k, pop the root. At the end the root is the k-th largest. Cost <code>O(n log k)</code> time and <code>O(k)</code> memory, and it works on a stream you cannot store. The counter-intuitive part is the direction: largest-k uses a min-heap, because the item you need to evict is the smallest.</p>
+<pre><code class="language-go">// kthLargest keeps the k largest values seen in a min-heap of size k.
+func kthLargest(nums []int, k int) int {
+	h := &amp;IntHeap{}
+	for _, x := range nums {
+		heap.Push(h, x)
+		if h.Len() &gt; k {
+			heap.Pop(h) // drop the smallest of the k+1
+		}
+	}
+	return (*h)[0]
+}</code></pre>
+
+	<h3>Merging k sorted lists</h3>
+	<p>The next output is always the smallest among the k list heads. Keep the heads in a min-heap, each remembering which list it came from. Pop the smallest, output it, push the next item from that same list. The heap never holds more than k items, so merging <code>N</code> items in total costs <code>O(N log k)</code>.</p>
+<pre><code class="language-go">// item is one value plus where it came from.
+type item struct{ val, list, idx int }
+
+type itemHeap []item
+
+func (h itemHeap) Len() int           { return len(h) }
+func (h itemHeap) Less(i, j int) bool { return h[i].val &lt; h[j].val }
+func (h itemHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+func (h *itemHeap) Push(x any)        { *h = append(*h, x.(item)) }
+func (h *itemHeap) Pop() any {
+	old := *h
+	x := old[len(old)-1]
+	*h = old[:len(old)-1]
+	return x
+}
+
+// mergeK merges k sorted slices in O(N log k).
+func mergeK(lists [][]int) []int {
+	h := &amp;itemHeap{}
+	for i, l := range lists {
+		if len(l) &gt; 0 {
+			heap.Push(h, item{l[0], i, 0})
+		}
+	}
+	var out []int
+	for h.Len() &gt; 0 {
+		it := heap.Pop(h).(item)
+		out = append(out, it.val)
+		if next := it.idx + 1; next &lt; len(lists[it.list]) {
+			heap.Push(h, item{lists[it.list][next], it.list, next})
+		}
+	}
+	return out
+}</code></pre>
+
+	<h3>Two heaps: the running median</h3>
+	<p>Split the numbers seen so far into a lower half and an upper half. Keep the lower half in a <em>max</em>-heap and the upper half in a <em>min</em>-heap. The two roots are then the two middle values, side by side. Two invariants: everything in <code>lo</code> ≤ everything in <code>hi</code>, and <code>lo</code> has the same size as <code>hi</code> or one more. Each add costs <code>O(log n)</code>; reading the median is <code>O(1)</code>.</p>
+<pre><code class="language-go">// MedianFinder: lo is a max-heap (stored negated), hi is a min-heap.
+// Invariant: every value in lo &lt;= every value in hi, and len(lo) is len(hi) or len(hi)+1.
+type MedianFinder struct {
+	lo, hi IntHeap
+}
+
+func (m *MedianFinder) Add(x int) {
+	heap.Push(&amp;m.lo, -x)
+	heap.Push(&amp;m.hi, -heap.Pop(&amp;m.lo).(int)) // move lo's largest across
+	if m.hi.Len() &gt; m.lo.Len() {
+		heap.Push(&amp;m.lo, -heap.Pop(&amp;m.hi).(int))
+	}
+}
+
+func (m *MedianFinder) Median() float64 {
+	if m.lo.Len() &gt; m.hi.Len() {
+		return float64(-m.lo[0])
+	}
+	return float64(-m.lo[0]+m.hi[0]) / 2
+}</code></pre>
+	<p>The trick in <code>Add</code>: pushing into <code>lo</code> and immediately moving <code>lo</code>'s largest to <code>hi</code> guarantees the ordering invariant without any comparisons of your own. The second step fixes the sizes. Adding 5, 2, 8, 1, 9 prints medians 5, 3.5, 5, 3.5, 5.</p>
+
+	<h3>When to reach for a heap</h3>
+	<ul>
+		<li><strong>“k largest / k smallest / k closest / k most frequent”</strong> → a heap of size k.</li>
+		<li><strong>“repeatedly take the smallest (or largest), then put something back”</strong> → a heap: stone smashing, Huffman-style merging, scheduling by deadline or end time.</li>
+		<li><strong>“merge k sorted things”</strong> → a heap of the k heads.</li>
+		<li><strong>“median of a stream” or “balance two halves”</strong> → two heaps.</li>
+		<li><strong>Dijkstra's shortest paths</strong> (<a href="22-shortest-paths.html">lesson 22</a>) is BFS with a heap instead of a queue.</li>
+	</ul>
+	<p>If you need to delete arbitrary items or find the k-th smallest at any time, a heap is the wrong tool: it can only see its root. Use a sorted structure, or the <strong>lazy deletion</strong> trick: mark items as dead in a map and skip them when they surface at the top.</p>
+
+	<h2><span class="section-no">§ 6</span>Complexity</h2>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Operation</th><th>Time</th><th>Space</th></tr></thead>
+		<tbody>
+			<tr><td>Peek at the min</td><td><code>O(1)</code></td><td><code>O(1)</code></td></tr>
+			<tr><td>Push / pop</td><td><code>O(log n)</code></td><td><code>O(1)</code> extra</td></tr>
+			<tr><td>Build from <code>n</code> items (<code>heap.Init</code>)</td><td><code>O(n)</code></td><td>in place</td></tr>
+			<tr><td>Top-k of <code>n</code> items</td><td><code>O(n log k)</code></td><td><code>O(k)</code></td></tr>
+			<tr><td>Merge k lists, <code>N</code> items in total</td><td><code>O(N log k)</code></td><td><code>O(k)</code> + output</td></tr>
+			<tr><td>Heapsort (build, then pop n times)</td><td><code>O(n log n)</code></td><td>in place</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 7</span>Check yourself</h2>
+	<p>Answer out loud before you open each one.</p>
+	<details class="recall"><summary>In a 0-based heap, where are the children of index 5, and where is its parent?</summary><div class="a">Children at 11 and 12; parent at (5−1)/2 = 2.</div></details>
+	<details class="recall"><summary>Why does pop move the <em>last</em> item to the root, rather than promoting a child?</summary><div class="a">Removing the last slot is the only removal that keeps the tree complete, so the slice stays gap-free. Promoting children would leave a hole somewhere in the bottom level. Then sift-down repairs the order, which only costs one path.</div></details>
+	<details class="recall"><summary>To find the 10 largest of a million numbers, do you keep a min-heap or a max-heap, and of what size?</summary><div class="a">A min-heap of size 10. Its root is the smallest of the current top 10, the one to evict when something bigger arrives. Cost about 10⁶ · log 10.</div></details>
+	<details class="recall"><summary>Building a heap by sifting down from <code>n/2−1</code> is <code>O(n)</code>. Why doesn't the same argument work for pushing items one by one?</summary><div class="a">Sift-up from a node costs its <em>depth</em>, and most nodes are deep: half of them are at the bottom, costing up to log n each. Sift-down costs height, and most nodes have small height. Same tree, opposite direction.</div></details>
+	<details class="recall"><summary>With <code>container/heap</code>, what goes wrong if you call <code>h.Pop()</code> instead of <code>heap.Pop(h)</code>?</summary><div class="a">You get your own method, which just removes the last slice element. No swap to the end happens first and no sift-down after, so you get an arbitrary item and the heap is not repaired.</div></details>
+
+	<div class="noai"><span class="label">Drill by hand · AI off</span>
+	<p>Do these with no assistant, no autocomplete, and no peeking at the code above. Paper is fine for the traces. Tick each one as you finish; your progress is saved on this device.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="drill-1" aria-label="Drill 1 done"><div><p><strong>Trace on paper.</strong> Start from an empty min-heap. Push 6, 4, 9, 2, 7, 1, writing the slice after each push. Then pop twice, writing the slice after each pop.</p>
+		<details class="recall"><summary>Check your trace</summary><div class="a">[6] → [4 6] → [4 6 9] → [2 4 9 6] → [2 4 9 6 7] → [1 4 2 6 7 9]. Pop 1: [9 4 2 6 7] then sift down → [2 4 9 6 7]. Pop 2: [7 4 9 6] → [4 7 9 6] → [4 6 9 7].</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-2" aria-label="Drill 2 done"><div><p><strong>Blank file, fifteen minutes.</strong> Write <code>MinHeap</code> with <code>Push</code>, <code>Pop</code>, <code>up</code> and <code>down</code> from memory. Test: push 10 random numbers, pop them all, and check the output is sorted. Then test a heap of one item and a heap with duplicates.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-3" aria-label="Drill 3 done"><div><p><strong>container/heap from memory.</strong> Write <code>IntHeap</code> and its five methods without looking. Then change it to a max-heap of <code>struct{ name string; score int }</code> ordered by score.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-4" aria-label="Drill 4 done"><div><p><strong>Heapify on paper.</strong> Run the <code>O(n)</code> build on <code>[9 4 7 1 8 2 6 3]</code>. Write the slice after each sift-down, starting at index 3.</p>
+		<details class="recall"><summary>Check your trace</summary><div class="a">i=3: [9 4 7 1 8 2 6 3] (1 &lt; 3, no swap). i=2: [9 4 2 1 8 7 6 3]. i=1: [9 1 2 4 8 7 6 3], then 4 vs its child 3 → [9 1 2 3 8 7 6 4]. i=0: [1 9 2 3 8 7 6 4] → [1 3 2 9 8 7 6 4] → [1 3 2 4 8 7 6 9].</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-5" aria-label="Drill 5 done"><div><p><strong>Heapsort.</strong> Using only your <code>down</code> function, sort a slice in place: build a <em>max</em>-heap, then repeatedly swap the root with the last unsorted slot and sift down over the shrinking prefix.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-6" aria-label="Drill 6 done"><div><p><strong>Explain it.</strong> In five sentences, explain why the two-heaps median always has the two middle values at the roots.</p></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 8</span>Problems</h2>
+	<p>Do them in order. Give each one 30–45 minutes of honest effort before reading any hint. If you read a solution, close it, wait a day, then solve it again from scratch.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th></th><th>Problem</th><th>Where</th><th>Level</th><th>Why it's here</th></tr></thead>
+		<tbody>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1046" aria-label="Done"></td><td><a href="https://leetcode.com/problems/last-stone-weight/">1046. Last Stone Weight</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Take two largest, put one back.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-703" aria-label="Done"></td><td><a href="https://leetcode.com/problems/kth-largest-element-in-a-stream/">703. Kth Largest Element in a Stream</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>The size-k heap, as a class.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-215" aria-label="Done"></td><td><a href="https://leetcode.com/problems/kth-largest-element-in-an-array/">215. Kth Largest Element in an Array</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Top-k, then compare with quickselect.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-973" aria-label="Done"></td><td><a href="https://leetcode.com/problems/k-closest-points-to-origin/">973. K Closest Points to Origin</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>A heap of structs, max-heap of size k.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-347" aria-label="Done"></td><td><a href="https://leetcode.com/problems/top-k-frequent-elements/">347. Top K Frequent Elements</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Count with a map, rank with a heap.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc141_d" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc141/tasks/abc141_d">ABC141 D. Powerful Discount Tickets</a></td><td>AtCoder</td><td><span class="tag medium">400 pts</span></td><td>Always halve the current most expensive.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc234_d" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc234/tasks/abc234_d">ABC234 D. Prefix K-th Max</a></td><td>AtCoder</td><td><span class="tag medium">400 pts</span></td><td>Top-k on every prefix.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-621" aria-label="Done"></td><td><a href="https://leetcode.com/problems/task-scheduler/">621. Task Scheduler</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Greedy by frequency with a cooldown.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1164" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1164">Room Allocation</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>Heap of rooms keyed by when they free up.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc217_e" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc217/tasks/abc217_e">ABC217 E. Sorting Queries</a></td><td>AtCoder</td><td><span class="tag medium">500 pts</span></td><td>A heap in front of a queue.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-1526C2" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/1526/C2">1526C2. Potions (Hard Version)</a></td><td>Codeforces</td><td><span class="tag hard">1600</span></td><td>Take greedily, undo the worst choice with a heap.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-681C" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/681/C">681C. Heap Operations</a></td><td>Codeforces</td><td><span class="tag hard">1600</span></td><td>Simulate a heap and repair a broken log.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1161" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1161">Stick Divisions</a></td><td>CSES</td><td><span class="tag hard">Hard</span></td><td>Huffman in disguise: merge the two smallest.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-23" aria-label="Done"></td><td><a href="https://leetcode.com/problems/merge-k-sorted-lists/">23. Merge k Sorted Lists</a></td><td>LeetCode</td><td><span class="tag hard">Hard</span></td><td>§ 5, with linked lists.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-295" aria-label="Done"></td><td><a href="https://leetcode.com/problems/find-median-from-data-stream/">295. Find Median from Data Stream</a></td><td>LeetCode</td><td><span class="tag hard">Hard</span></td><td>Two heaps, exactly.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1076" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1076">Sliding Median</a></td><td>CSES</td><td><span class="tag hard">Hard</span></td><td>Two heaps plus lazy deletion.</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 9</span>Go deeper</h2>
+	<ul>
+		<li><a href="https://cses.fi/book/book.pdf"><em>Competitive Programmer's Handbook</em></a>, Antti Laaksonen — §4.5, “Other structures”, for priority queues in contest use.</li>
+		<li><a href="https://pkg.go.dev/container/heap"><code>container/heap</code> on pkg.go.dev</a>. Read the <code>IntHeap</code> and <code>PriorityQueue</code> examples; the second shows <code>heap.Fix</code> for changing a priority in place.</li>
+		<li><a href="https://visualgo.net/en/heap">VisuAlgo — Binary Heap</a>. Build, insert and extract on your own inputs, including the <code>O(n)</code> build.</li>
+	</ul>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've read this lesson and done the drills.</label>
+
+	<nav class="pager" aria-label="Lessons">
+		<a class="prev" href="17-bst.html"><small>Previous</small>17 · Binary search trees</a>
+		<a class="next" href="19-tries.html"><small>Next</small>19 · Tries</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+<script>
+(function () {
+	// line number of the first code line containing str (codes are trimmed the way viz.js trims them)
+	const lineIn = (code) => (str) => code.replace(/^\n+|\s+$/g, '').split('\n').findIndex((l) => l.includes(str)) + 1;
+	const nums = (s, max) => {
+		const a = (s || '').trim().split(/[\s,]+/).filter(Boolean).map(Number);
+		if (!a.length || a.length > max || a.some((x) => !Number.isInteger(x) || Math.abs(x) > 999))
+			throw new Error(`Use 1 to ${max} whole numbers between −999 and 999.`);
+		return a;
+	};
+
+	/* ---------- shared drawing: the tree and the slice, keyed by item identity ---------- */
+	const TW = 520, TOP = 30, GAP = 64, R = 19;
+	const AY = TOP + 3 * GAP + 46, CW = 40, CG = 5, AX = (TW - (10 * (CW + CG) - CG)) / 2;
+	const STY = {
+		cur: { fill: 'mark', stroke: 'ink', sw: 2 },
+		cmp: { fill: 'blueWash', stroke: 'blue', color: 'blue' },
+		ok: { fill: 'greenWash', stroke: 'green', color: 'green', weight: 600, sw: 2 },
+		heap: { fill: 'greenWash', stroke: 'green', color: 'green' },
+	};
+	function drawHeap(s, st) {
+		const a = st.a;
+		const pos = a.map((_, i) => s.heapPos(i, { width: TW, top: TOP, gap: GAP }));
+		const style = (i) => STY[st.hl[i]] || (st.settled && st.settled.includes(i) ? STY.heap : {});
+		for (let i = 1; i < a.length; i++) {
+			const p = pos[(i - 1) >> 1], c = pos[i];
+			s.edge('e:' + i, p.x, p.y, c.x, c.y, { r1: R, r2: R, color: 'ink', sw: 1.1 });
+		}
+		a.forEach((it, i) => {
+			const st2 = style(i);
+			s.node('n:' + it.id, pos[i].x, pos[i].y, it.v, { r: R, ...st2, sw: st2.sw || 1.2 });
+			s.text('ni:' + i, pos[i].x + R + 9, pos[i].y - R + 2, i, { size: 10, fill: 'muted' });
+		});
+		s.text('alabel', AX - 14, AY + CW / 2, 'a', { size: 12, fill: 'muted', italic: true });
+		s.array('a', a, { x: AX, y: AY, w: CW, h: CW, gap: CG, keys: (v) => v.id, style: (v, i) => style(i) });
+		if (st.out) {
+			const oy = AY + CW + 34;
+			if (st.out.length) s.text('olabel', AX - 22, oy + CW / 2, 'out', { size: 12, fill: 'muted', italic: true });
+			st.out.forEach((it, k) => s.cell('a:' + it.id, AX + k * (CW + CG), oy, it.v, { w: CW, h: CW, ...STY.ok, weight: 400, sw: 1 }));
+		}
+	}
+
+	/* ---------- viz 1: push with sift-up, pop with sift-down ---------- */
+	const codePP = `
+func (h *MinHeap) Push(x int) {
+	h.a = append(h.a, x)
+	i := len(h.a) - 1
+	for i > 0 {
+		p := (i - 1) / 2
+		if h.a[p] <= h.a[i] {
+			break
+		}
+		h.a[p], h.a[i] = h.a[i], h.a[p]
+		i = p
+	}
+}
+
+func (h *MinHeap) Pop() int {
+	top, last := h.a[0], len(h.a)-1
+	h.a[0] = h.a[last]
+	h.a = h.a[:last]
+	i := 0
+	for {
+		small, l, r := i, 2*i+1, 2*i+2
+		if l < len(h.a) && h.a[l] < h.a[small] {
+			small = l
+		}
+		if r < len(h.a) && h.a[r] < h.a[small] {
+			small = r
+		}
+		if small == i {
+			break
+		}
+		h.a[i], h.a[small] = h.a[small], h.a[i]
+		i = small
+	}
+	return top
+}`;
+	const L1 = lineIn(codePP);
+
+	function tracePushPop(input) {
+		const [p, q] = (input || '').split('|');
+		const vals = nums(p, 10);
+		const pops = q === undefined || !q.trim() ? 0 : Number(q.trim());
+		if (!Number.isInteger(pops) || pops < 0 || pops > vals.length) throw new Error(`After |, give how many to pop: 0 to ${vals.length}. e.g. 5 8 3 | 2`);
+		const a = [], out = [], S = [];
+		let id = 0;
+		const snap = (line, note, hl = {}, vars = {}) =>
+			S.push({ a: a.map((o) => ({ ...o })), out: out.map((o) => ({ ...o })), hl, line, note, vars: { n: a.length, ...vars } });
+		const plan = `We push ${vals.join(', ')}, then pop ${pops}. `;
+		for (const x of vals) {
+			a.push({ id: id++, v: x });
+			let i = a.length - 1;
+			snap(L1('append'), i === 0
+				? plan + `Push <b>${x}</b> into the empty heap. It is the root, and a one-node tree is always a heap.`
+				: `Push <b>${x}</b>: append it at index ${i}, the next free slot. The tree stays complete, but ${x} may be smaller than its parent.`, { [i]: 'cur' }, { x, i });
+			while (i > 0) {
+				const pi = (i - 1) >> 1;
+				if (a[pi].v <= a[i].v) {
+					snap(L1('if h.a[p] <= h.a[i]'), `Parent of ${i} is (${i}−1)/2 = ${pi}. <code>${a[pi].v} ≤ ${a[i].v}</code>: the parent is already smaller, and everything above it was already in order. Stop.`, { [i]: 'cur', [pi]: 'cmp' }, { x, i, p: pi });
+					break;
+				}
+				snap(L1('if h.a[p] <= h.a[i]'), `Parent of ${i} is (${i}−1)/2 = ${pi}. <code>${a[pi].v} &gt; ${a[i].v}</code>: a parent bigger than its child breaks the heap property.`, { [i]: 'cur', [pi]: 'cmp' }, { x, i, p: pi });
+				[a[pi], a[i]] = [a[i], a[pi]];
+				snap(L1('h.a[p], h.a[i] ='), `Swap them. ${a[pi].v} moves up to index ${pi}. The old parent ${a[i].v} is ≤ its new children (it was ≤ them before, as their grandparent), so the order below is safe.`, { [pi]: 'cur', [i]: 'cmp' }, { x, i: pi });
+				i = pi;
+			}
+			if (i === 0 && a.length > 1) snap(L1('for i > 0'), `<code>i = 0</code>: ${a[0].v} reached the root. It is the new minimum.`, { 0: 'cur' }, { x, i });
+		}
+		for (let k = 0; k < pops; k++) {
+			const top = a[0];
+			snap(L1('top, last :='), `Pop. The minimum is always at index 0: <b>${top.v}</b>.`, { 0: 'ok' }, { top: top.v });
+			const last = a.pop();
+			out.push(top);
+			if (!a.length) {
+				snap(L1('h.a = h.a[:last]'), `It was the only item. Take it out; the heap is empty.`, {}, { top: top.v });
+				break;
+			}
+			a[0] = last;
+			snap(L1('h.a[0] = h.a[last]'), `Take ${top.v} out. Move the last item, ${last.v}, into the hole at the root and shrink the slice by one. The shape is still complete; only the order may be broken.`, { 0: 'cur' }, { top: top.v, i: 0 });
+			let i = 0;
+			for (;;) {
+				const l = 2 * i + 1, r = 2 * i + 2;
+				if (l >= a.length) {
+					snap(L1('if small == i'), `Index ${i} has no children (${l} ≥ ${a.length}). ${a[i].v} is a leaf. Stop.`, { [i]: 'cur' }, { top: top.v, i });
+					break;
+				}
+				let small = i;
+				if (a[l].v < a[small].v) small = l;
+				if (r < a.length && a[r].v < a[small].v) small = r;
+				const hl = { [i]: 'cur', [l]: 'cmp' };
+				if (r < a.length) hl[r] = 'cmp';
+				const kids = r < a.length ? `${l} (${a[l].v}) and ${r} (${a[r].v})` : `only ${l} (${a[l].v}); ${r} is past the end`;
+				if (small === i) {
+					snap(L1('if small == i'), `Children of ${i}: ${kids}. None is smaller than ${a[i].v}, so the order is restored. Stop.`, hl, { top: top.v, i, small });
+					break;
+				}
+				snap(L1(small === l ? 'small = l' : 'small = r'), `Children of ${i}: ${kids}. The smaller child is <b>${a[small].v}</b>, and it is smaller than ${a[i].v}.`, hl, { top: top.v, i, small });
+				[a[i], a[small]] = [a[small], a[i]];
+				snap(L1('h.a[i], h.a[small] ='), `Swap with the <em>smaller</em> child. ${a[i].v} becomes the parent of the other child, so it must be the smaller of the two.`, { [small]: 'cur', [i]: 'cmp' }, { top: top.v, i: small });
+				i = small;
+			}
+		}
+		snap(0, `Done. ${out.length ? `Popped in order: <b>${out.map((o) => o.v).join(', ')}</b> — always the smallest left. ` : ''}The heap holds ${a.length} item${a.length === 1 ? '' : 's'}${a.length ? `, minimum ${a[0].v} at the root` : ''}.`, {}, {});
+		return S;
+	}
+
+	Viz.player('#viz-pushpop', {
+		width: TW, height: 420,
+		label: 'Min-heap push and pop, tree and slice together',
+		code: codePP,
+		input: { label: 'Values to push | how many to pop', value: '5 8 3 9 1 6 | 2' },
+		build: tracePushPop,
+		render: drawHeap,
+	});
+
+	/* ---------- viz 2: build a heap in O(n) ---------- */
+	const codeB = `
+func heapify(a []int) {
+	for i := len(a)/2 - 1; i >= 0; i-- {
+		down(a, i)
+	}
+}
+
+func down(a []int, i int) {
+	for {
+		small, l, r := i, 2*i+1, 2*i+2
+		if l < len(a) && a[l] < a[small] {
+			small = l
+		}
+		if r < len(a) && a[r] < a[small] {
+			small = r
+		}
+		if small == i {
+			return
+		}
+		a[i], a[small] = a[small], a[i]
+		i = small
+	}
+}`;
+	const L2 = lineIn(codeB);
+
+	function traceBuild(input) {
+		const a = nums(input, 10).map((v, id) => ({ id, v }));
+		const n = a.length, S = [];
+		const settled = [];
+		let swaps = 0;
+		const snap = (line, note, hl = {}, vars = {}) => S.push({ a: a.map((o) => ({ ...o })), settled: settled.slice(), hl, line, note, vars: { n, swaps, ...vars } });
+		snap(0, `Any slice already <em>is</em> a complete tree: we just read it level by level. It is not in heap order yet.`);
+		for (let i = n >> 1; i < n; i++) settled.push(i);
+		snap(L2('for i := len(a)/2 - 1'), n > 1
+			? `Indices ${n >> 1} to ${n - 1} have no children (their child 2i+1 would be ≥ ${n}). A single node is already a heap, so half the nodes cost nothing. Start at the last parent, <code>${n}/2 − 1 = ${(n >> 1) - 1}</code>.`
+			: `One item: it is already a heap. Nothing to do.`);
+		for (let s = (n >> 1) - 1; s >= 0; s--) {
+			let i = s;
+			snap(L2('down(a, i)'), `Sift down from <b>${s}</b>. Both of its subtrees are already heaps, so only ${a[s].v} can be out of place.`, { [s]: 'cur' }, { i: s });
+			for (;;) {
+				const l = 2 * i + 1, r = 2 * i + 2;
+				if (l >= n) {
+					snap(L2('return'), `${a[i].v} reached a leaf. Stop.`, { [i]: 'cur' }, { i });
+					break;
+				}
+				let small = i;
+				if (a[l].v < a[small].v) small = l;
+				if (r < n && a[r].v < a[small].v) small = r;
+				const hl = { [i]: 'cur', [l]: 'cmp' };
+				if (r < n) hl[r] = 'cmp';
+				if (small === i) {
+					snap(L2('return'), `Children: ${a[l].v}${r < n ? ` and ${a[r].v}` : ''}. ${a[i].v} is no bigger than either. Stop.`, hl, { i });
+					break;
+				}
+				snap(L2(small === l ? 'small = l' : 'small = r'), `Children: ${a[l].v}${r < n ? ` and ${a[r].v}` : ''}. The smaller, ${a[small].v}, beats ${a[i].v}.`, hl, { i });
+				[a[i], a[small]] = [a[small], a[i]];
+				swaps++;
+				snap(L2('a[i], a[small] ='), `Swap. ${a[i].v} moves up; ${a[small].v} keeps sinking.`, { [small]: 'cur', [i]: 'cmp' }, { i: small });
+				i = small;
+			}
+			settled.push(s);
+			snap(L2('i--'), `The whole subtree under index ${s} is now a heap.`, {}, { i: s });
+		}
+		const lg = Math.floor(Math.log2(n));
+		snap(0, `Done: a valid min-heap, minimum ${a[0].v} at the root, after <b>${swaps}</b> swap${swaps === 1 ? '' : 's'}. This build never needs n or more swaps (here n = ${n}); pushing the items one at a time could need up to n·⌊log₂ n⌋ = ${n * lg}.`);
+		return S;
+	}
+
+	Viz.player('#viz-build', {
+		width: TW, height: 330,
+		label: 'Building a heap bottom-up in linear time',
+		code: codeB,
+		input: { label: 'Values to heapify', value: '9 4 7 1 8 2 6 3 5 0' },
+		build: traceBuild,
+		render: drawHeap,
+	});
+})();
+</script>
+</body>
+</html>

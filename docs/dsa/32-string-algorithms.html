@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>KMP, Z-function &amp; hashing — Bibliotheca</title>
+<meta name="description" content="Finding a pattern in a text in linear time: the naive worst case, the KMP prefix function, the Z-function, polynomial rolling hashes, collisions and Rabin–Karp. In Go, with step-through animations.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="dsa/32-string-algorithms">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Data structures &amp; algorithms</a> / Part VIII / Lesson 32</p>
+
+	<header class="hero">
+		<p class="kicker">Lesson 32 · Contest toolkit</p>
+		<h1>KMP, Z-function &amp; hashing</h1>
+		<p class="dek">Find a pattern in a text without ever reading the same letter twice, or compare any two substrings with one number each.</p>
+		<div class="meta"><span>Reading ≈ 35 min</span><span>Practice ≈ 6 h</span><span>Needs: <a href="03-strings.html">Strings</a>, <a href="30-number-theory.html">Number theory</a></span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>The idea</h2>
+	<p>You are looking for the word <code>ababc</code> in a long text. The obvious way: put the word under the text at position 0 and compare letter by letter; on a mismatch, move it one place right and start again from its first letter. This is <strong>naive matching</strong>.</p>
+	<p>Usually it is fine. But take a text of a million <code>a</code>s and the pattern <code>aaa…ab</code> (999 <code>a</code>s, then <code>b</code>). At every one of the million positions it matches 999 letters before failing at the <code>b</code>. That is about 10⁹ comparisons, <code>O(n·m)</code>, for a text you could read in a millisecond.</p>
+	<p>The waste is in forgetting. Say we matched <code>abab</code> and then failed. We now <em>know</em> the last four letters of the text were <code>abab</code>, because they matched the pattern. So whether the pattern could start one or two places later is a question about the pattern alone, and it can be answered in advance.</p>
+
+	<figure>
+		<svg class="illus draw" viewBox="60 6 480 172" aria-labelledby="fig1">
+			<title id="fig1">The pattern ababc fails at its fifth letter against the text abababc. Instead of moving by one, it slides by two, so its prefix ab sits under the ab it already matched.</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round">
+				<rect x="80" y="20" width="30" height="30" rx="3"/><rect x="114" y="20" width="30" height="30" rx="3"/><rect x="148" y="20" width="30" height="30" rx="3"/>
+				<rect x="182" y="20" width="30" height="30" rx="3"/><rect x="216" y="20" width="30" height="30" rx="3"/><rect x="250" y="20" width="30" height="30" rx="3"/><rect x="284" y="20" width="30" height="30" rx="3"/>
+				<rect x="80" y="76" width="30" height="30" rx="3"/><rect x="114" y="76" width="30" height="30" rx="3"/><rect x="148" y="76" width="30" height="30" rx="3"/><rect x="182" y="76" width="30" height="30" rx="3"/>
+				<rect x="216" y="140" width="30" height="30" rx="3"/><rect x="250" y="140" width="30" height="30" rx="3"/><rect x="284" y="140" width="30" height="30" rx="3"/>
+				<path d="M95 110 C 95 128, 150 124, 160 136"/><polyline points="152,134 160,137 160,128"/>
+			</g>
+			<g fill="none" stroke="#c8102e" stroke-width="1.6"><rect x="216" y="76" width="30" height="30" rx="3"/><line x1="231" y1="54" x2="231" y2="72"/></g>
+			<g fill="none" stroke="#0000ee" stroke-width="1.6"><rect x="148" y="140" width="30" height="30" rx="3"/><rect x="182" y="140" width="30" height="30" rx="3"/></g>
+			<g font-size="13" fill="#3d3d3d" font-family="Timeless Sans, sans-serif" text-anchor="middle">
+				<text x="95" y="40">a</text><text x="129" y="40">b</text><text x="163" y="40">a</text><text x="197" y="40">b</text><text x="231" y="40">a</text><text x="265" y="40">b</text><text x="299" y="40">c</text>
+				<text x="95" y="96">a</text><text x="129" y="96">b</text><text x="163" y="96">a</text><text x="197" y="96">b</text><text x="231" y="96" fill="#c8102e">c</text>
+				<text x="163" y="160" fill="#0000ee">a</text><text x="197" y="160" fill="#0000ee">b</text><text x="231" y="160">a</text><text x="265" y="160">b</text><text x="299" y="160">c</text>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif">
+				<text x="326" y="39">text</text>
+				<text x="262" y="95">abab matched, then a ≠ c</text>
+				<text x="326" y="152">slide by 2: ab is</text><text x="326" y="166">already known to match</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — After a mismatch, KMP slides the pattern so that a prefix of it lines up with text it has already matched, and carries on from the same text letter.</figcaption>
+	</figure>
+
+	<p>The matched part <code>abab</code> ends with <code>ab</code>, which is also how the pattern starts. A string that is both a proper prefix and a suffix of another is called a <strong>border</strong>. Slide the pattern so its longest border sits where the matched suffix was, and carry on comparing from the same text letter. The text pointer never moves backwards. That is the <strong>Knuth–Morris–Pratt</strong> algorithm (KMP).</p>
+
+	<h2><span class="section-no">§ 2</span>Watch it</h2>
+	<p><strong>Step 1: the prefix function.</strong> For each position <code>i</code> of the pattern, <code>π[i]</code> is the length of the longest border of <code>p[0..i]</code>. It is built left to right. If the border we had so far, of length <code>k</code>, can be extended by one letter, extend it. If not, fall back to the next-shorter border, which is <code>π[k−1]</code>, and try again. The blue cells are the border currently being extended; it appears twice, as a prefix and as a suffix.</p>
+	<div id="viz-pi"></div>
+	<p><strong>Step 2: the search.</strong> Run along the text with <code>i</code>, keeping <code>j</code> = how many pattern letters currently match. On a mismatch, don't move <code>i</code> back. Set <code>j = π[j−1]</code>, which slides the pattern right so its longest border lines up with what we just matched.</p>
+	<div id="viz-kmp"></div>
+	<p>Count the work. <code>i</code> moves right <code>n</code> times. <code>j</code> goes up by at most one per step of <code>i</code>, and every slide makes it smaller, so there are at most <code>n</code> slides in total. The search is <code>O(n)</code>, and building <code>π</code> is <code>O(m)</code> for the same reason.</p>
+
+	<h2><span class="section-no">§ 3</span>The code</h2>
+<pre><code class="language-go">// prefixFunction: pi[i] is the length of the longest proper prefix of
+// p[:i+1] that is also a suffix of it.
+func prefixFunction(p string) []int {
+	pi := make([]int, len(p))
+	k := 0 // length of the current border
+	for i := 1; i &lt; len(p); i++ {
+		for k &gt; 0 &amp;&amp; p[i] != p[k] {
+			k = pi[k-1] // fall back to the next shorter border
+		}
+		if p[i] == p[k] {
+			k++
+		}
+		pi[i] = k
+	}
+	return pi
+}
+
+// kmp returns every index where p starts in s.
+func kmp(s, p string) []int {
+	pi := prefixFunction(p)
+	var out []int
+	j := 0 // how many characters of p are matched
+	for i := 0; i &lt; len(s); i++ {
+		for j &gt; 0 &amp;&amp; s[i] != p[j] {
+			j = pi[j-1] // slide p: keep the longest border that still matches
+		}
+		if s[i] == p[j] {
+			j++
+		}
+		if j == len(p) {
+			out = append(out, i-len(p)+1)
+			j = pi[j-1]
+		}
+	}
+	return out
+}</code></pre>
+	<p>The details that carry the correctness:</p>
+	<ol>
+		<li><strong>The two functions are the same loop.</strong> <code>prefixFunction</code> is KMP searching for the pattern inside itself, starting at <code>i = 1</code> so it never matches itself whole. Learn one, and you have both.</li>
+		<li><strong><code>for</code>, not <code>if</code>, around the fallback.</strong> One slide may not be enough; keep falling back until the next letter fits or <code>j</code> is 0.</li>
+		<li><strong>After a full match, <code>j = pi[j-1]</code>.</strong> That allows overlapping matches: <code>aa</code> occurs in <code>aaaa</code> at 0, 1 and 2.</li>
+		<li><strong>Bytes, not runes.</strong> Indexing a Go string gives bytes. That is right for contest input (ASCII). For Unicode text, convert to <code>[]rune</code> first.</li>
+	</ol>
+	<p>A trick worth knowing: compute <code>prefixFunction(p + "#" + s)</code>, with a separator that occurs in neither. Every position where <code>π</code> equals <code>len(p)</code> is the end of a match. That is one function instead of two.</p>
+
+	<h2><span class="section-no">§ 4</span>The Z-function, briefly</h2>
+	<p>A close cousin. <code>z[i]</code> is the length of the longest common prefix of <code>s</code> and <code>s[i:]</code>: how far the string, started again at <code>i</code>, agrees with its own beginning. For <code>aabxaab</code>, <code>z = [0 1 0 0 3 1 0]</code>: at index 4, <code>aab</code> repeats the start.</p>
+<pre><code class="language-go">// zFunction: z[i] is the length of the longest common prefix of s and s[i:].
+func zFunction(s string) []int {
+	n := len(s)
+	z := make([]int, n)
+	l, r := 0, 0 // s[l:r] is the rightmost match with a prefix found so far
+	for i := 1; i &lt; n; i++ {
+		if i &lt; r {
+			z[i] = min(r-i, z[i-l]) // reuse what we know inside the box
+		}
+		for i+z[i] &lt; n &amp;&amp; s[z[i]] == s[i+z[i]] {
+			z[i]++
+		}
+		if i+z[i] &gt; r {
+			l, r = i, i+z[i]
+		}
+	}
+	return z
+}</code></pre>
+	<p>The idea matches KMP's: never re-read text already known to match. <code>s[l:r]</code> is a copy of <code>s[0:r−l]</code>, so inside it, position <code>i</code> looks like position <code>i − l</code>, whose answer we already have. Only letters beyond <code>r</code> are ever compared fresh, so it runs in <code>O(n)</code>. For matching, compute <code>zFunction(p + "#" + s)</code> and look for values equal to <code>len(p)</code>. Choose whichever of π and z feels more natural; most problems yield to either.</p>
+
+	<h2><span class="section-no">§ 5</span>Hashing: a string as a number</h2>
+	<p>A different idea entirely. Turn each string into a number, a <strong>hash</strong>, so that equal strings get equal numbers and different strings almost always get different ones. Then comparing two substrings is one integer comparison instead of a letter-by-letter loop.</p>
+	<p>The standard choice is the <strong>polynomial hash</strong>: read the string as a number written in base <code>B</code>, and keep it modulo a large prime <code>M</code>.</p>
+	<p style="text-align:center"><code>h(s) = s[0]·B<sup>k−1</sup> + s[1]·B<sup>k−2</sup> + … + s[k−1]·B<sup>0</sup>  mod M</code></p>
+	<p>Its superpower is <strong>rolling</strong>. To slide a window one letter right, you don't recompute. Subtract the leaving letter's term <code>s[i]·B<sup>k−1</sup></code>, multiply by <code>B</code> to shift every other letter up one place, and add the new letter. Each step is <code>O(1)</code>, exactly like sliding a <a href="06-sliding-window.html">window sum</a>. The animation uses a tiny base and modulus (<code>B = 31, M = 101</code>, with <code>a = 1 … z = 26</code>) so you can check the numbers by hand, and so that a collision actually happens.</p>
+	<div id="viz-hash"></div>
+	<p>That is <strong>Rabin–Karp</strong>: compare the window's hash with the pattern's, and only when they are equal, compare the letters to be sure.</p>
+<pre><code class="language-go">const (
+	B = 131
+	M = 1_000_000_007
+)
+
+// rabinKarp returns every index where p starts in s, using a rolling hash.
+func rabinKarp(s, p string) []int {
+	n, k := len(s), len(p)
+	if k &gt; n {
+		return nil
+	}
+	hp, hs, pow := 0, 0, 1 // pow = B^(k-1) mod M
+	for i := range k {
+		hp = (hp*B + int(p[i])) % M
+		hs = (hs*B + int(s[i])) % M
+		if i &gt; 0 {
+			pow = pow * B % M
+		}
+	}
+	var out []int
+	for i := 0; ; i++ {
+		if hs == hp &amp;&amp; s[i:i+k] == p { // equal hashes may still collide: confirm
+			out = append(out, i)
+		}
+		if i+k == n {
+			return out
+		}
+		hs = (hs - int(s[i])*pow%M + M) % M // drop s[i]
+		hs = (hs*B + int(s[i+k])) % M       // shift, add s[i+k]
+	}
+}</code></pre>
+	<p><strong>Collisions.</strong> Different strings can share a hash; the animation's <code>edg</code> and <code>cab</code> both hash to 88. With <code>M ≈ 10<sup>9</sup></code>, one comparison of two different strings collides with probability about 1 in 10<sup>9</sup>. But a problem that compares 10<sup>5</sup> hashes <em>with each other</em> makes about 5·10<sup>9</sup> pairs, and a collision becomes likely. This is the birthday paradox. Two defences:</p>
+	<ul>
+		<li><strong>Double hashing.</strong> Keep two hashes with different moduli (say 10⁹+7 and 10⁹+9) and treat strings as equal only if both agree. The chance of a false match drops to about 1 in 10<sup>18</sup>.</li>
+		<li><strong>A random base.</strong> On Codeforces, other contestants can read your code and craft an input that breaks a fixed <code>B</code>. Pick <code>B</code> at random when the program starts (e.g. <code>rand.IntN(M-300) + 256</code>), and they can't.</li>
+	</ul>
+	<p>Hashing is less exact than KMP, but far more flexible. Store prefix hashes <code>H[i] = h(s[0:i])</code> and powers of <code>B</code>, and the hash of <em>any</em> substring is <code>H[r] − H[l]·B<sup>r−l</sup></code> in <code>O(1)</code>, just like <a href="07-prefix-sums.html">prefix sums</a>. That answers “are these two substrings equal?”, “longest repeated substring” (with <a href="08-binary-search.html">binary search</a> on the length), and palindrome checks (hash the reversed string too).</p>
+
+	<h2><span class="section-no">§ 6</span>Recognising it, and common bugs</h2>
+	<ul>
+		<li><strong>Find all occurrences of a pattern</strong>, with large inputs: KMP or Z. In everyday Go, <code>strings.Index</code> is the right tool; contests and interviews ask you to build it.</li>
+		<li><strong>“longest prefix that is also a suffix”, “smallest period”, “is the string a repetition”:</strong> the prefix function. The period of <code>s</code> is <code>n − π[n−1]</code>.</li>
+		<li><strong>“for every position, how much of the start does it match”:</strong> the Z-function.</li>
+		<li><strong>Compare many substrings, count distinct substrings, longest repeat, palindromes:</strong> hashing.</li>
+	</ul>
+	<p>The bugs: <code>if</code> instead of <code>for</code> around the fallback; forgetting <code>j = pi[j-1]</code> after a match (then <code>p[j]</code> is out of range); a negative value after the subtraction in the rolling hash (add <code>M</code> back); letter values starting at 0 (then <code>a</code>, <code>aa</code> and <code>aaa</code> all hash to 0, so use the byte value or <code>c − 'a' + 1</code>); and trusting one small modulus on a problem that compares many pairs.</p>
+
+	<h2><span class="section-no">§ 7</span>Complexity</h2>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Method</th><th>Time</th><th>Space</th><th>Exact?</th></tr></thead>
+		<tbody>
+			<tr><td>Naive matching</td><td><code>O(n·m)</code> worst</td><td><code>O(1)</code></td><td>yes</td></tr>
+			<tr><td>KMP (π, then search)</td><td><code>O(n + m)</code></td><td><code>O(m)</code></td><td>yes</td></tr>
+			<tr><td>Z-function on <code>p#s</code></td><td><code>O(n + m)</code></td><td><code>O(n + m)</code></td><td>yes</td></tr>
+			<tr><td>Rabin–Karp</td><td><code>O(n + m)</code> expected</td><td><code>O(1)</code></td><td>with a check, yes</td></tr>
+			<tr><td>Prefix hashes, then substring compare</td><td><code>O(n)</code>, then <code>O(1)</code></td><td><code>O(n)</code></td><td>probably</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 8</span>Check yourself</h2>
+	<p>Answer out loud before you open each one.</p>
+	<details class="recall"><summary><span>What is a border, and what is <code>π</code> for <code>abcabd</code>?</span></summary><div class="a">A proper prefix that is also a suffix. <code>π = [0 0 0 1 2 0]</code>: <code>abca</code> has border <code>a</code>, <code>abcab</code> has <code>ab</code>, and nothing ending in <code>d</code> can match a prefix starting with <code>a</code>.</div></details>
+	<details class="recall"><summary><span>Why is KMP <code>O(n + m)</code> even though it has a loop inside a loop?</span></summary><div class="a"><code>j</code> rises by at most one per text letter, so at most <code>n</code> in total, and every inner-loop step lowers it. It cannot fall more often than it rose.</div></details>
+	<details class="recall"><summary><span>Why must equal hashes still be checked letter by letter?</span></summary><div class="a">There are far more strings than values mod <code>M</code>, so different strings can share a hash (a collision). Equal hashes mean “probably equal”; different hashes mean “certainly different”.</div></details>
+	<details class="recall"><summary><span>Write the rolling update for window <code>s[i..i+k)</code> → <code>s[i+1..i+k]</code>.</span></summary><div class="a"><code>h = ((h − s[i]·B<sup>k−1</sup>) · B + s[i+k]) mod M</code>, with <code>+M</code> after the subtraction so it stays non-negative.</div></details>
+	<details class="recall"><summary><span>What is the smallest period of <code>abcabcab</code>, using <code>π</code>?</span></summary><div class="a"><code>π[7] = 5</code> (border <code>abcab</code>), so the period is <code>8 − 5 = 3</code>: the string is <code>abc</code> repeated and cut off.</div></details>
+
+	<div class="noai"><span class="label">Drill by hand · AI off</span>
+	<p>Do these with no assistant, no autocomplete, and no peeking at the code above. Paper is fine for the traces. Tick each one as you finish; your progress is saved on this device.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="drill-1" aria-label="Drill 1 done"><div><p><strong>Trace on paper.</strong> Compute <code>π</code> for <code>aabaaab</code>, writing <code>k</code> before and after each <code>i</code>. Mark every fallback.</p>
+		<details class="recall"><summary><span>Check your trace</span></summary><div class="a"><code>π = [0 1 0 1 2 2 3]</code>. Fallbacks: at <code>i = 2</code> (<code>k</code> 1 → 0), at <code>i = 5</code> (<code>k</code> 2 → 1, then <code>a = a</code> gives 2), and at <code>i = 6</code> none (<code>b = b</code> extends 2 to 3).</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-2" aria-label="Drill 2 done"><div><p><strong>Trace on paper.</strong> Compute the Z-array of <code>aaabaab</code>.</p>
+		<details class="recall"><summary><span>Check your answer</span></summary><div class="a"><code>[0 2 1 0 2 1 0]</code>. (By convention <code>z[0]</code> is 0 here, as in the code; some sources set it to <code>n</code>.)</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-3" aria-label="Drill 3 done"><div><p><strong>Blank file, fifteen minutes.</strong> Write <code>prefixFunction</code> and <code>kmp</code> from memory. Test against a naive search on 1,000 random strings over the alphabet <code>{a, b}</code>: a two-letter alphabet makes borders, and bugs, common.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-4" aria-label="Drill 4 done"><div><p><strong>Blank file, timed.</strong> Write <code>rabinKarp</code> from memory. Then make it collide on purpose: set <code>M = 101</code>, find a collision with a short loop, and check your letter-by-letter confirmation catches it.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-5" aria-label="Drill 5 done"><div><p><strong>Explain it.</strong> In five sentences, explain why <code>k = π[k−1]</code> is the next border to try after border <code>k</code> fails to extend. (Hint: a border of a border is a border.)</p></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 9</span>Problems</h2>
+	<p>Do them in order. Give each one 30–45 minutes of honest effort before reading any hint. If you read a solution, close it, wait a day, then solve it again from scratch.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th></th><th>Problem</th><th>Where</th><th>Level</th><th>Why it's here</th></tr></thead>
+		<tbody>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-28" aria-label="Done"></td><td><a href="https://leetcode.com/problems/find-the-index-of-the-first-occurrence-in-a-string/">28. Find the Index of the First Occurrence in a String</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>KMP on the judge, then Rabin–Karp.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-459" aria-label="Done"></td><td><a href="https://leetcode.com/problems/repeated-substring-pattern/">459. Repeated Substring Pattern</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>The period from <code>π[n−1]</code>.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1753" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1753">String Matching</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>Count occurrences, 10⁶ letters: naive fails.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1733" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1733">Finding Borders</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>All borders: follow <code>π</code> back from the end.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-187" aria-label="Done"></td><td><a href="https://leetcode.com/problems/repeated-dna-sequences/">187. Repeated DNA Sequences</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>A rolling hash in a map.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-686" aria-label="Done"></td><td><a href="https://leetcode.com/problems/repeated-string-match/">686. Repeated String Match</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>How many copies can it take? Then search.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1732" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1732">Finding Periods</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>The Z-function, directly.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1392" aria-label="Done"></td><td><a href="https://leetcode.com/problems/longest-happy-prefix/">1392. Longest Happy Prefix</a></td><td>LeetCode</td><td><span class="tag hard">Hard</span></td><td>It is <code>π[n−1]</code>. Hard only by label.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc141_e" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc141/tasks/abc141_e">ABC141 E. Who Says a Pun?</a></td><td>AtCoder</td><td><span class="tag hard">500 pts</span></td><td>Longest repeat without overlap: Z or hashing.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-126B" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/126/B">126B. Password</a></td><td>Codeforces</td><td><span class="tag hard">1700</span></td><td>A border that also occurs in the middle.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc284_f" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc284/tasks/abc284_f">ABC284 F. ABCBAC</a></td><td>AtCoder</td><td><span class="tag hard">500 pts</span></td><td>Substring equality by hashes, for every split.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-214" aria-label="Done"></td><td><a href="https://leetcode.com/problems/shortest-palindrome/">214. Shortest Palindrome</a></td><td>LeetCode</td><td><span class="tag hard">Hard</span></td><td><code>π</code> of <code>s + "#" + reverse(s)</code>.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1044" aria-label="Done"></td><td><a href="https://leetcode.com/problems/longest-duplicate-substring/">1044. Longest Duplicate Substring</a></td><td>LeetCode</td><td><span class="tag hard">Hard</span></td><td>Binary search on length plus rolling hash.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-1200E" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/1200/E">1200E. Compress Words</a></td><td>Codeforces</td><td><span class="tag hard">2000</span></td><td>Overlap of a suffix and a prefix, many times. Come back later.</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 10</span>Go deeper</h2>
+	<ul>
+		<li><a href="https://cses.fi/book/book.pdf"><em>Competitive Programmer's Handbook</em></a>, Antti Laaksonen — chapter 26, “String algorithms” (§26.3 string hashing, §26.4 the Z-algorithm).</li>
+		<li>cp-algorithms: <a href="https://cp-algorithms.com/string/prefix-function.html">Prefix function and KMP</a>, <a href="https://cp-algorithms.com/string/z-function.html">Z-function</a>, <a href="https://cp-algorithms.com/string/string-hashing.html">String hashing</a>, <a href="https://cp-algorithms.com/string/rabin-karp.html">Rabin–Karp</a>. The proofs, and many applications each.</li>
+		<li><a href="https://usaco.guide/gold/string-hashing">USACO Guide — String Hashing</a>, with problems by difficulty.</li>
+	</ul>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've read this lesson and done the drills.</label>
+
+	<nav class="pager" aria-label="Lessons">
+		<a class="prev" href="31-segment-trees.html"><small>Previous</small>31 · Fenwick &amp; segment trees</a>
+		<a class="next" href="index.html"><small>Next</small>All lessons</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+<script>
+(function () {
+	const W = 40, G = 5;
+	const cellX = (n, i) => (700 - (n * (W + G) - G)) / 2 + i * (W + G);
+	const word = (s, max, what) => {
+		const w = (s || '').trim();
+		if (!/^[a-z]+$/.test(w) || w.length > max) throw new Error(`${what}: 1 to ${max} lowercase letters`);
+		return w;
+	};
+	const MATCH = { fill: 'greenWash', stroke: 'green', color: 'green' };
+	const FAIL = { fill: 'redWash', stroke: 'red', color: 'red', sw: 2 };
+	const CUR = { fill: 'mark', sw: 2 };
+
+	/* ---------- viz 1: building the prefix function ---------- */
+	function tracePi(input) {
+		const p = word(input, 12, 'Pattern');
+		const m = p.length;
+		const pi = Array(m).fill(null);
+		pi[0] = 0;
+		const S = [];
+		let k = 0;
+		const snap = (o) => S.push({ p, pi: pi.slice(), i: null, k: null, cmp: null, set: null, ...o });
+		snap({ line: [2, 3], note: `<code>π[0] = 0</code>: a single letter has no proper prefix that is also a suffix. Start with <code>k = 0</code>, the length of the border we are trying to extend.`, vars: { k: 0 } });
+		for (let i = 1; i < m; i++) {
+			for (;;) {
+				const ok = p[i] === p[k];
+				const border = k ? `The border <code>${p.slice(0, k)}</code> ends just before <code>i</code> (blue). ` : '';
+				snap({ i, k, cmp: ok ? 'ok' : 'bad', line: ok ? 8 : k > 0 ? 5 : 8, note: `${border}Can it grow? Compare <code>p[${i}] = ${p[i]}</code> with <code>p[${k}] = ${p[k]}</code>: ${ok ? '<b>equal</b>.' : '<b>different</b>.'}`, vars: { i, k } });
+				if (ok || k === 0) break;
+				const nk = pi[k - 1];
+				snap({ i, k: nk, fall: k, line: 6, note: `Border <code>${p.slice(0, k)}</code> can't be extended. The next-longest border is the longest border <em>of that border</em>: <code>k = π[${k - 1}] = ${nk}</code>${nk ? ` (<code>${p.slice(0, nk)}</code>)` : ''}. Try again with it.`, vars: { i, k: nk } });
+				k = nk;
+			}
+			if (p[i] === p[k]) k++;
+			pi[i] = k;
+			snap({ i, k, set: i, line: 11, note: k ? `So <code>π[${i}] = ${k}</code>: <code>${p.slice(0, i + 1)}</code> starts and ends with <code>${p.slice(0, k)}</code>.` : `<code>k</code> is 0 and the letters differ, so <code>π[${i}] = 0</code>: no prefix of <code>${p.slice(0, i + 1)}</code> is also a suffix.`, vars: { i, k } });
+		}
+		snap({ done: true, line: 13, note: `<code>π = [${pi.join(' ')}]</code>. The pattern is ready: KMP will use this table to decide every slide.`, vars: { π: pi } });
+		return S;
+	}
+
+	function renderPi(s, st) {
+		const n = st.p.length, y = 60, yp = 140;
+		s.text('lp', cellX(n, 0) - 30, y + W / 2, 'p', { size: 14, fill: 'muted' });
+		s.text('lpi', cellX(n, 0) - 30, yp + W / 2, 'π', { size: 14, fill: 'muted' });
+		st.p.split('').forEach((c, j) => {
+			let o = { w: W, h: W, size: 16 };
+			if (st.k !== null && st.i !== null && st.set === null && ((j < st.k) || (j >= st.i - st.k && j < st.i))) o = { ...o, fill: 'blueWash', stroke: 'blue' };
+			if (st.cmp && (j === st.i || j === st.k)) o = { ...o, ...(st.cmp === 'ok' ? MATCH : st.k === 0 ? CUR : FAIL) };
+			if (st.set !== null && j <= st.i && (j < st.k || j > st.i - st.k)) o = { ...o, fill: 'blueWash', stroke: 'blue' };
+			s.cell(`p:${j}`, cellX(n, j), y, c, o);
+			s.text(`ix:${j}`, cellX(n, j) + W / 2, y + W + 13, j, { size: 10, fill: 'muted' });
+			const v = st.pi[j];
+			let q = { w: W, h: W, size: 15 };
+			if (v === null) q = { ...q, color: 'muted', fill: 'wash', stroke: 'rule' };
+			if (j === st.set || st.done) q = { ...q, ...MATCH, weight: 600 };
+			s.cell(`pi:${j}`, cellX(n, j), yp, v === null ? '?' : v, q);
+		});
+		if (st.i !== null) s.pointer('i', cellX(n, st.i) + W / 2, y, 'i', { color: 'red', from: 'above', len: 22 });
+		if (st.k !== null && st.set === null) s.pointer('k', cellX(n, st.k) + W / 2, y, 'k', { color: 'blue', from: 'above', len: 22 });
+	}
+
+	Viz.player('#viz-pi', {
+		width: 700, height: 220,
+		label: 'Building the prefix function',
+		code: `
+func prefixFunction(p string) []int {
+	pi := make([]int, len(p))
+	k := 0
+	for i := 1; i < len(p); i++ {
+		for k > 0 && p[i] != p[k] {
+			k = pi[k-1]
+		}
+		if p[i] == p[k] {
+			k++
+		}
+		pi[i] = k
+	}
+	return pi
+}`,
+		input: { label: 'Pattern', value: 'aabaaab' },
+		build: tracePi,
+		render: renderPi,
+	});
+
+	/* ---------- viz 2: KMP search, the pattern sliding by π ---------- */
+	const piOf = (p) => {
+		const pi = Array(p.length).fill(0);
+		for (let i = 1, k = 0; i < p.length; i++) {
+			while (k > 0 && p[i] !== p[k]) k = pi[k - 1];
+			if (p[i] === p[k]) k++;
+			pi[i] = k;
+		}
+		return pi;
+	};
+
+	function traceKmp(input) {
+		const [sp, pp] = input.split('|');
+		const s = word(sp, 14, 'Text'), p = word(pp, 6, 'Pattern');
+		if (p.length > s.length) throw new Error('The pattern must not be longer than the text.');
+		const pi = piOf(p), n = s.length, m = p.length;
+		const S = [];
+		const found = [];
+		let j = 0, cmps = 0;
+		const snap = (o) => S.push({ s, p, pi, found: found.slice(), i: null, j, cmp: null, ...o, vars: { i: o.i ?? '–', j: o.j ?? j, comparisons: cmps } });
+		snap({ shift: 0, line: 2, note: `<code>π</code> of <code>${p}</code> is <code>[${pi.join(' ')}]</code> (shown under the pattern). <code>i</code> walks the text once and never moves back.` });
+		for (let i = 0; i < n; i++) {
+			for (;;) {
+				cmps++;
+				const ok = s[i] === p[j];
+				snap({ i, j, shift: i - j, cmp: ok ? 'ok' : 'bad', line: ok ? 9 : j > 0 ? 6 : 9, note: `Compare <code>s[${i}] = ${s[i]}</code> with <code>p[${j}] = ${p[j]}</code>: ${ok ? `<b>match</b>, so <code>j = ${j + 1}</code>.` : j > 0 ? `<b>mismatch</b>, after ${j} matched letter${j > 1 ? 's' : ''}.` : `<b>mismatch</b> with nothing matched. Move on to the next text letter.`}` });
+				if (ok || j === 0) break;
+				const nj = pi[j - 1];
+				snap({ i, j: nj, shift: i - nj, line: 7, note: `Don't move <code>i</code> back. The matched <code>${p.slice(0, j)}</code> has longest border <code>π[${j - 1}] = ${nj}</code>${nj ? ` (<code>${p.slice(0, nj)}</code>)` : ''}, so slide the pattern ${j - nj} place${j - nj > 1 ? 's' : ''} right: <code>j = ${nj}</code>. ${nj ? `Those ${nj} letters are known to match without re-reading them.` : 'No border, so the pattern restarts at i.'}` });
+				j = nj;
+			}
+			if (s[i] === p[j]) j++;
+			if (j === m) {
+				found.push(i - m + 1);
+				snap({ i, j, shift: i - j + 1, hit: true, line: [12, 13], note: `<code>j == ${m}</code>: the whole pattern matches at <b>${i - m + 1}</b>.` });
+				const nj = pi[j - 1];
+				snap({ i, j: nj, shift: i - nj + 1, line: 14, note: `Keep going for overlapping matches: <code>j = π[${m - 1}] = ${nj}</code> slides the pattern ${m - nj} place${m - nj > 1 ? 's' : ''}.` });
+				j = nj;
+			}
+		}
+		snap({ i: null, shift: n - j, done: true, line: 17, note: `Done: ${found.length ? `found at <b>${found.join(', ')}</b>` : 'no match'}, with <b>${cmps}</b> comparisons for a text of ${n}. Naive matching could need up to ${(n - m + 1) * m}.` });
+		return S;
+	}
+
+	function renderKmp(s, st) {
+		const n = st.s.length, yt = 40, yp = 120;
+		const lastI = st.i ?? n;
+		const shift = Math.min(st.shift, n - st.p.length); // past the end there is nothing left to compare: keep it in view
+		st.s.split('').forEach((c, i) => {
+			let o = { w: W, h: W, size: 16 };
+			if (i < shift && i < lastI) o = { ...o, fill: 'wash', stroke: 'rule', color: 'muted' };
+			if (i >= shift && i < shift + st.j && i < lastI + (st.hit ? 1 : 0)) o = { ...o, ...MATCH };
+			if (i === st.i && st.cmp) o = { ...o, ...(st.cmp === 'ok' ? MATCH : FAIL) };
+			if (i === st.i && !st.cmp && !st.hit) o = { ...o, ...CUR };
+			s.cell(`t:${i}`, cellX(n, i), yt, c, o);
+			s.text(`ti:${i}`, cellX(n, i) + W / 2, yt + W + 12, i, { size: 10, fill: 'muted' });
+		});
+		st.found.forEach((f, k) => {
+			const x1 = cellX(n, f) + 2, x2 = cellX(n, f + st.p.length - 1) + W - 2;
+			s.rect(`occ:${k}`, { x: x1, y: yt - 10 - 6 * (k % 2), w: x2 - x1, h: 4, fill: 'green', stroke: 'green', rx: 2 });
+		});
+		st.p.split('').forEach((c, j) => {
+			const x = cellX(n, shift + j);
+			let o = { w: W, h: W, size: 16 };
+			if (j < st.j) o = { ...o, ...MATCH };
+			if (j === st.j && st.cmp) o = { ...o, ...(st.cmp === 'ok' ? MATCH : FAIL) };
+			if (st.hit) o = { ...o, ...MATCH, weight: 600 };
+			s.cell(`p:${j}`, x, yp, c, o);
+			s.text(`pi:${j}`, x + W / 2, yp + W + 13, `π ${st.pi[j]}`, { size: 10, fill: 'muted' });
+		});
+		if (st.i !== null) s.pointer('i', cellX(n, st.i) + W / 2, yt, 'i', { color: 'red', from: 'above', len: 18 });
+	}
+
+	Viz.player('#viz-kmp', {
+		width: 700, height: 200,
+		label: 'KMP search: the pattern slides by its prefix function',
+		code: `
+func kmp(s, p string) []int {
+	pi := prefixFunction(p)
+	var out []int
+	j := 0
+	for i := 0; i < len(s); i++ {
+		for j > 0 && s[i] != p[j] {
+			j = pi[j-1]
+		}
+		if s[i] == p[j] {
+			j++
+		}
+		if j == len(p) {
+			out = append(out, i-len(p)+1)
+			j = pi[j-1]
+		}
+	}
+	return out
+}`,
+		input: { label: 'Text | pattern', value: 'abababcababc | ababc' },
+		build: traceKmp,
+		render: renderKmp,
+	});
+
+	/* ---------- viz 3: a rolling hash and Rabin–Karp ---------- */
+	const B = 31, M = 101;
+	const val = (c) => c.charCodeAt(0) - 96;
+
+	function traceHash(input) {
+		const [sp, pp] = input.split('|');
+		const s = word(sp, 14, 'Text'), p = word(pp, 5, 'Pattern');
+		if (p.length > s.length) throw new Error('The pattern must not be longer than the text.');
+		const n = s.length, k = p.length;
+		let pow = 1;
+		for (let t = 1; t < k; t++) pow = (pow * B) % M;
+		const hashOf = (w) => w.split('').reduce((h, c) => (h * B + val(c)) % M, 0);
+		const expand = (w) => w.split('').map((c, t) => `${val(c)}·${B}${k - 1 - t > 1 ? `<sup>${k - 1 - t}</sup>` : k - 1 - t === 1 ? '' : '<sup>0</sup>'}`).join(' + ');
+		const hp = hashOf(p);
+		const res = [];
+		const S = [];
+		const snap = (o) => S.push({ s, k, hp, res: res.slice(), i: null, h: null, ...o });
+		const verdict = (i, h) => {
+			const w = s.slice(i, i + k);
+			if (h !== hp) return ['skip', `${h} ≠ ${hp}: certainly not the pattern. No letters compared.`];
+			if (w === p) return ['match', `${h} = ${hp}, so compare the letters: <code>${w}</code> = <code>${p}</code>. <b>Match at ${i}.</b>`];
+			return ['collision', `${h} = ${hp}, but the letters say <code>${w}</code> ≠ <code>${p}</code>. A <b>collision</b>: different strings, same hash. The letter check catches it.`];
+		};
+		snap({ line: 1, note: `With <code>a = 1 … z = 26</code>, <code>B = ${B}</code>, <code>M = ${M}</code>: <code>h(${p}) = ${expand(p)} mod ${M} = <b>${hp}</b></code>.`, vars: { 'h(p)': hp, B, M } });
+		let h = hashOf(s.slice(0, k));
+		let [r, why] = verdict(0, h);
+		res.push(r);
+		snap({ i: 0, h, line: [2, 3], note: `The first window <code>${s.slice(0, k)}</code>, computed in full once: ${expand(s.slice(0, k))} mod ${M} = <b>${h}</b>. ${why}`, vars: { 'h(p)': hp, 'h(window)': h } });
+		for (let i = 1; i + k <= n; i++) {
+			const out = s[i - 1], inn = s[i + k - 1];
+			const dropped = (h - ((val(out) * pow) % M) + M) % M;
+			h = (dropped * B + val(inn)) % M;
+			[r, why] = verdict(i, h);
+			res.push(r);
+			snap({ i, h, out: i - 1, inn: i + k - 1, line: [8, 9, 2], note: `Roll: drop <code>${out}</code> (subtract ${val(out)}·${B}${k > 2 ? `<sup>${k - 1}</sup>` : k === 2 ? '' : '<sup>0</sup>'} → ${dropped}), shift (× ${B}), add <code>${inn}</code> (+ ${val(inn)}): <b>${h}</b>. ${why}`, vars: { 'h(p)': hp, 'h(window)': h } });
+		}
+		const hits = res.map((x, i) => (x === 'match' ? i : -1)).filter((x) => x >= 0);
+		const cols = res.filter((x) => x === 'collision').length;
+		snap({ done: true, line: 6, note: `${n - k + 1} windows, each hashed in <code>O(1)</code>. ${hits.length ? `Matches at <b>${hits.join(', ')}</b>.` : 'No match.'} ${cols ? `${cols} collision${cols > 1 ? 's' : ''}, caught by the letter check. With <code>M ≈ 10⁹</code> they are rare, but never impossible.` : 'No collisions this time; with M = 101 they are common, so try other inputs.'}`, vars: { 'h(p)': hp } });
+		return S;
+	}
+
+	function renderHash(s, st) {
+		const n = st.s.length, w = 38, g = 5, y = 40;
+		const cx = (i) => (700 - (n * (w + g) - g)) / 2 + i * (w + g);
+		st.s.split('').forEach((c, i) => {
+			let o = { w, h: w, size: 16 };
+			if (i === st.out) o = { ...o, fill: 'redWash', stroke: 'red', color: 'red', opacity: 0.6 };
+			if (i === st.inn) o = { ...o, ...CUR };
+			s.cell(`t:${i}`, cx(i), y, c, o);
+			s.text(`v:${i}`, cx(i) + w / 2, y + w + 12, val(c), { size: 10, fill: 'muted' });
+		});
+		const MARK = { match: ['✓', 'green'], collision: ['✗', 'red'], skip: ['·', 'muted'] };
+		st.res.forEach((r, i) => s.text(`res:${i}`, cx(i) + w / 2, y - 16, MARK[r][0], { size: 15, fill: MARK[r][1], weight: 600 }));
+		if (st.i !== null) {
+			const r = st.res[st.i];
+			const col = r === 'match' ? 'green' : r === 'collision' ? 'red' : 'blue';
+			s.rect('win', { x: cx(st.i) - 4, y: y - 4, w: st.k * (w + g) - g + 8, h: w + 8, fill: 'none', stroke: col, sw: 2.2, rx: 5 });
+			s.text('hw', 350 - 110, 128, `window hash = ${st.h}`, { size: 15, fill: col === 'blue' ? 'ink' : col, weight: 600 });
+		}
+		s.text('hp', 350 + 110, 128, `pattern hash = ${st.hp}`, { size: 15, fill: 'blue', weight: 600 });
+	}
+
+	Viz.player('#viz-hash', {
+		width: 700, height: 150,
+		label: 'Rolling hash and Rabin–Karp',
+		code: `
+for i := 0; ; i++ {
+	if hs == hp && s[i:i+k] == p {
+		out = append(out, i)
+	}
+	if i+k == n {
+		return out
+	}
+	hs = (hs - int(s[i])*pow%M + M) % M
+	hs = (hs*B + int(s[i+k])) % M
+}`,
+		input: { label: 'Text | pattern', value: 'acabedgcab | cab' },
+		build: traceHash,
+		render: renderHash,
+	});
+})();
+</script>
+</body>
+</html>

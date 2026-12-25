@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shortest paths — Bibliotheca</title>
+<meta name="description" content="Shortest paths in weighted graphs: Dijkstra with a heap, Bellman–Ford and negative cycles, 0-1 BFS, Floyd–Warshall, and rebuilding the path. In Go, with step-through animations.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="dsa/22-shortest-paths">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Data structures &amp; algorithms</a> / Part VI / Lesson 22</p>
+
+	<header class="hero">
+		<p class="kicker">Lesson 22 · Graphs</p>
+		<h1>Shortest paths</h1>
+		<p class="dek">When roads have lengths, counting hops is not enough. Dijkstra, its one weakness, and the three tools that cover the rest.</p>
+		<div class="meta"><span>Reading ≈ 35 min</span><span>Practice ≈ 6 h</span><span>Needs: <a href="20-graphs.html">Graphs, BFS &amp; DFS</a>, <a href="18-heaps.html">Heaps</a></span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>The idea</h2>
+	<p>You want to drive from <b>S</b> to <b>T</b>. There is a motorway straight there that takes 10 minutes, and a back road through a village, <b>M</b>, that takes 2 minutes then 3. In <a href="20-graphs.html">lesson 20</a>, BFS found shortest paths by counting edges. Here it would pick the motorway: one edge beats two. But you care about minutes, not edges.</p>
+
+	<figure>
+		<svg class="illus draw" viewBox="0 0 440 170" aria-labelledby="fig1">
+			<title id="fig1">Two routes from S to T: one edge of length 10, or two edges of lengths 2 and 3</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round">
+				<circle cx="40" cy="110" r="16"/><circle cx="220" cy="34" r="16"/><circle cx="400" cy="110" r="16"/>
+				<line x1="56" y1="110" x2="384" y2="110" stroke="#c8102e"/>
+				<line x1="55" y1="104" x2="205" y2="40" stroke="#0000ee"/>
+				<line x1="235" y1="40" x2="385" y2="104" stroke="#0000ee"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif" text-anchor="middle">
+				<text x="40" y="114">S</text><text x="220" y="38">M</text><text x="400" y="114">T</text>
+				<text x="122" y="64">2</text><text x="318" y="64">3</text><text x="220" y="104">10</text>
+				<text x="220" y="136" fill="#c8102e">1 edge, 10 minutes: what BFS finds</text>
+				<text x="220" y="156" fill="#0000ee">2 edges, 5 minutes: what you want</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — Fewest edges is not the same as least total weight.</figcaption>
+	</figure>
+
+	<p>A <strong>weighted graph</strong> puts a number, the <strong>weight</strong>, on every edge: a distance, a time, a cost. The <strong>length</strong> of a path is the sum of its weights, and a <strong>shortest path</strong> is one with the smallest length. The <strong>single-source</strong> problem asks for the shortest distance from one start node to every other node.</p>
+	<p>Every algorithm here is built from one move. Keep a best-known distance <code>dist[v]</code> for each node, starting at ∞. When you look at an edge <code>u → v</code> of weight <code>w</code>, ask: is going through <code>u</code> better than what I have for <code>v</code>? If <code>dist[u] + w &lt; dist[v]</code>, lower <code>dist[v]</code>. That check-and-lower is called <strong>relaxing</strong> the edge. The algorithms differ only in which edges they relax, and in what order.</p>
+	<p><strong>Dijkstra's algorithm</strong> picks the order cleverly. Picture water poured at the source, spreading along the edges at one metre per second. It reaches nodes in order of their true distance. Dijkstra simulates that: it always handles next the unfinished node with the smallest <code>dist</code>, using a min-heap (<a href="18-heaps.html">lesson 18</a>) to find it.</p>
+
+	<div class="note"><span class="label">The one requirement</span>
+	<p>Dijkstra needs every weight to be <b>≥ 0</b>. When it takes the closest unfinished node, it trusts that no other route can arrive later and be shorter, because walking further can only add length. One negative edge breaks that promise (§ 4).</p></div>
+
+	<h2><span class="section-no">§ 2</span>Watch it</h2>
+	<p>Numbers by the nodes are the current <code>dist</code>. Amber nodes have a distance but aren't final; green nodes are final. The blue edge is being relaxed; a red edge was checked and didn't help. Amber and green edges are the parent pointers: how each node's best distance was reached. The row at the bottom is the heap, drawn as a sorted list of <code>(distance, node)</code> entries.</p>
+	<div id="viz-dijkstra"></div>
+	<p>Two things to notice. First, a node can be in the queue more than once: when B improves from 4 to 3, the old entry <code>(4, B)</code> stays and is skipped when it comes out. Second, once a node turns green its number never changes again.</p>
+
+	<h2><span class="section-no">§ 3</span>The code</h2>
+	<p>Go's <a href="https://pkg.go.dev/container/heap"><code>container/heap</code></a> needs a type with five methods. It is boilerplate; write it once and it stays the same in every problem.</p>
+<pre><code class="language-go">type Edge struct{ to, w int }
+
+// item is one heap entry: "node v is reachable at distance d".
+type item struct{ d, v int }
+
+type minHeap []item
+
+func (h minHeap) Len() int           { return len(h) }
+func (h minHeap) Less(i, j int) bool { return h[i].d &lt; h[j].d }
+func (h minHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+func (h *minHeap) Push(x any)        { *h = append(*h, x.(item)) }
+func (h *minHeap) Pop() any {
+	old := *h
+	x := old[len(old)-1]
+	*h = old[:len(old)-1]
+	return x
+}
+
+const inf = math.MaxInt
+
+// dijkstra returns the shortest distance from src to every node (inf if
+// unreachable) and each node's parent on a shortest path (-1 for none).
+// All weights must be &gt;= 0.
+func dijkstra(adj [][]Edge, src int) (dist, parent []int) {
+	n := len(adj)
+	dist = make([]int, n)
+	parent = make([]int, n)
+	for i := range n {
+		dist[i], parent[i] = inf, -1
+	}
+	dist[src] = 0
+	h := &amp;minHeap{{0, src}}
+	for h.Len() &gt; 0 {
+		cur := heap.Pop(h).(item)
+		if cur.d &gt; dist[cur.v] {
+			continue // stale entry: v was already finalised with a smaller distance
+		}
+		for _, e := range adj[cur.v] {
+			if nd := cur.d + e.w; nd &lt; dist[e.to] {
+				dist[e.to] = nd
+				parent[e.to] = cur.v
+				heap.Push(h, item{nd, e.to})
+			}
+		}
+	}
+	return dist, parent
+}
+
+// path walks parent pointers back from t, then reverses.
+// Only call it if dist[t] != inf.
+func path(parent []int, t int) []int {
+	var p []int
+	for v := t; v != -1; v = parent[v] {
+		p = append(p, v)
+	}
+	slices.Reverse(p)
+	return p
+}</code></pre>
+	<p>Three details carry the correctness:</p>
+	<ol>
+		<li><strong>Lazy deletion.</strong> When <code>dist[v]</code> improves, we don't search the heap for v's old entry to update it (<code>container/heap</code> can't find it cheaply). We push a new entry and leave the old one. Because the new one is smaller, it comes out first; the old one comes out later with <code>cur.d &gt; dist[cur.v]</code> and is skipped. Each node is finalised once, so each edge is relaxed at most once in each direction: the heap never holds more than <code>2E + 1</code> entries, and <code>log(2E + 1)</code> is still <code>O(log V)</code>.</li>
+		<li><strong><code>heap.Pop(h)</code>, not <code>h.Pop()</code>.</strong> The package functions keep the heap in order and call your methods. Calling your <code>Pop</code> method directly just removes the last slice element, which is not the minimum. Same for <code>heap.Push</code>.</li>
+		<li><strong>No overflow.</strong> <code>cur.d</code> always comes from a real distance, never from <code>inf</code>, so <code>cur.d + e.w</code> is safe. If you ever add to <code>dist[u]</code> directly, check <code>dist[u] != inf</code> first, or use a large constant like <code>1 &lt;&lt; 60</code> instead of <code>math.MaxInt</code>.</li>
+	</ol>
+	<p><strong>Rebuilding the path.</strong> <code>dist</code> tells you how far; <code>parent</code> tells you how. Each time a relaxation wins, record where it came from. At the end, start at the target and follow parents back to the source (whose parent is <code>-1</code>), then reverse. That is the last step of the animation above.</p>
+
+	<h2><span class="section-no">§ 4</span>Why negative edges break it</h2>
+	<p>Dijkstra's whole argument is in the moment a node is popped: “everything else in the queue is at least this far, and edges only add, so nothing can beat this.” With a negative edge, a path that looks longer now can get shorter later. Watch the textbook version, which marks each node <code>done</code> when popped:</p>
+	<div id="viz-negative"></div>
+	<p>B's distance did drop to 1, but B had already passed its old distance on to D, and a done node is never processed again. D keeps the wrong 3. (The lazy-deletion version in § 3 would actually re-process B and fix D here, but it pays for that: with negative edges it can take exponential time. Don't rely on it.)</p>
+
+	<h2><span class="section-no">§ 5</span>Bellman–Ford: slow, simple, handles negatives</h2>
+	<p><strong>Bellman–Ford</strong> drops the clever order. It relaxes <em>every</em> edge, then does it again, <code>n − 1</code> times. Why is that enough? A shortest path never repeats a node (if no cycle is negative), so it has at most <code>n − 1</code> edges. After round 1, every shortest path of one edge is correct; after round <code>k</code>, every shortest path of <code>k</code> edges is correct, because its last edge was relaxed after the rest of it was right.</p>
+	<p>A <strong>negative cycle</strong> is a loop whose weights sum below zero. Going round it again and again makes paths as short as you like, so “shortest” no longer means anything. Bellman–Ford detects it: run one more round. If anything still improves, a negative cycle is reachable from the source.</p>
+	<div id="viz-bf"></div>
+	<p>Try <code>A&gt;B 1, B&gt;C -2, C&gt;B 1 | A</code> to see the detection fire. Note the edge order matters for speed, not correctness: in the default input, the first edge (<code>B&gt;D</code>) is useless in round 1 because B isn't reached yet.</p>
+<pre><code class="language-go">type WEdge struct{ u, v, w int }
+
+// bellmanFord handles negative weights. ok is false if a negative cycle
+// is reachable from src.
+func bellmanFord(n int, edges []WEdge, src int) (dist []int, ok bool) {
+	dist = make([]int, n)
+	for i := range dist {
+		dist[i] = inf
+	}
+	dist[src] = 0
+	for range n - 1 {
+		changed := false
+		for _, e := range edges {
+			if dist[e.u] != inf &amp;&amp; dist[e.u]+e.w &lt; dist[e.v] {
+				dist[e.v] = dist[e.u] + e.w
+				changed = true
+			}
+		}
+		if !changed {
+			break // a quiet round means every later round is quiet too
+		}
+	}
+	for _, e := range edges { // an n-th round that still improves means a cycle
+		if dist[e.u] != inf &amp;&amp; dist[e.u]+e.w &lt; dist[e.v] {
+			return dist, false
+		}
+	}
+	return dist, true
+}</code></pre>
+	<p>The <code>dist[e.u] != inf</code> check is not optional: with <code>inf = math.MaxInt</code>, adding a positive weight wraps around to a huge negative number. It also means only cycles <em>reachable from the source</em> are found. To find a negative cycle anywhere, start every <code>dist</code> at 0 instead of ∞.</p>
+
+	<h2><span class="section-no">§ 6</span>0-1 BFS: when every weight is 0 or 1</h2>
+	<p>Grid problems often say “moving is free, but breaking a wall costs 1”. You could run Dijkstra, but there is something simpler. BFS works because its queue holds nodes in order of distance. With 0-weight edges, a neighbour can be at the <em>same</em> distance as the current node, so it belongs at the <em>front</em>. Use a <strong>deque</strong> (double-ended queue): push 0-edges to the front, 1-edges to the back. The deque then always holds distance <code>d</code> at the front and <code>d + 1</code> at the back, which is all the order Dijkstra's heap was providing.</p>
+<pre><code class="language-go">// zeroOneBFS: every weight is 0 or 1.
+func zeroOneBFS(adj [][]Edge, src int) []int {
+	dist := make([]int, len(adj))
+	for i := range dist {
+		dist[i] = inf
+	}
+	dist[src] = 0
+	dq := list.New() // container/list: O(1) at both ends
+	dq.PushBack(src)
+	for dq.Len() &gt; 0 {
+		v := dq.Remove(dq.Front()).(int)
+		for _, e := range adj[v] {
+			if nd := dist[v] + e.w; nd &lt; dist[e.to] {
+				dist[e.to] = nd
+				if e.w == 0 {
+					dq.PushFront(e.to) // same distance as v: handle it next
+				} else {
+					dq.PushBack(e.to)
+				}
+			}
+		}
+	}
+	return dist
+}</code></pre>
+	<p>Cost <code>O(V + E)</code>, no log factor. Don't fake the deque with <code>append([]int{x}, dq...)</code>: that copies the whole slice and makes each push-front <code>O(n)</code>.</p>
+
+	<h2><span class="section-no">§ 7</span>Floyd–Warshall: every pair, small graphs</h2>
+	<p>Sometimes you need the distance between <em>every</em> pair of nodes, and <code>n</code> is small (up to about 400). <strong>Floyd–Warshall</strong> is three loops. Let <code>d[i][j]</code> start as the edge weight (∞ if there is no edge, 0 on the diagonal). Then, for each node <code>k</code> in turn, allow it as a stop in the middle: is <code>i → k → j</code> shorter than the best <code>i → j</code> so far?</p>
+<pre><code class="language-go">func floydWarshall(d [][]int) {
+	n := len(d)
+	for k := range n { // k must be the outer loop
+		for i := range n {
+			for j := range n {
+				if d[i][k] != inf &amp;&amp; d[k][j] != inf &amp;&amp; d[i][k]+d[k][j] &lt; d[i][j] {
+					d[i][j] = d[i][k] + d[k][j]
+				}
+			}
+		}
+	}
+}</code></pre>
+	<p>After the <code>k</code> loop has finished value <code>k</code>, <code>d[i][j]</code> is the shortest path that only uses nodes <code>0..k</code> in its middle. That is why <code>k</code> must be outermost: put it inside and you combine distances that aren't finished yet. It handles negative edges; a negative cycle shows up as some <code>d[i][i] &lt; 0</code>. Cost <code>O(n³)</code>: fine for 400, hopeless for 10⁵.</p>
+
+	<h2><span class="section-no">§ 8</span>Which one, and when</h2>
+	<div class="table-wrap"><table>
+		<thead><tr><th>The graph</th><th>Use</th><th>Time</th><th>Space</th></tr></thead>
+		<tbody>
+			<tr><td>No weights (all 1)</td><td>BFS</td><td><code>O(V + E)</code></td><td><code>O(V)</code></td></tr>
+			<tr><td>Weights 0 or 1</td><td>0-1 BFS</td><td><code>O(V + E)</code></td><td><code>O(V)</code></td></tr>
+			<tr><td>Weights ≥ 0</td><td>Dijkstra with a heap</td><td><code>O((V + E) log V)</code></td><td><code>O(V + E)</code></td></tr>
+			<tr><td>Some weights negative, or need cycle detection</td><td>Bellman–Ford</td><td><code>O(V · E)</code></td><td><code>O(V)</code></td></tr>
+			<tr><td>All pairs, <code>V ≤ ~400</code></td><td>Floyd–Warshall</td><td><code>O(V³)</code></td><td><code>O(V²)</code></td></tr>
+			<tr><td>A DAG (no cycles at all)</td><td>Relax in topological order (<a href="21-topo-sort.html">lesson 21</a>)</td><td><code>O(V + E)</code></td><td><code>O(V)</code></td></tr>
+		</tbody>
+	</table></div>
+	<p>Recognition cues:</p>
+	<ul>
+		<li><strong>“minimum cost / time / effort to get from … to …”</strong> with non-negative costs → Dijkstra.</li>
+		<li><strong>“at most k stops”</strong> → Bellman–Ford limited to <code>k + 1</code> rounds (copy <code>dist</code> each round so a round can't chain edges), or Dijkstra on the state <code>(node, stops)</code>.</li>
+		<li><strong>A grid where some moves are free and others cost 1</strong> → 0-1 BFS.</li>
+		<li><strong>“you may use one coupon / skip one wall”</strong> → Dijkstra on a bigger graph whose nodes are <code>(node, used?)</code>.</li>
+		<li><strong>“the path’s cost is its largest edge”</strong> (minimise the maximum) → Dijkstra still works with <code>max</code> in place of <code>+</code>.</li>
+		<li><strong>Many queries “distance from a to b”, small n</strong> → Floyd–Warshall once, then answer each in <code>O(1)</code>.</li>
+	</ul>
+	<p>Common bugs: forgetting the stale check (correct, but can be quadratic); storing distances in <code>int32</code> when they can reach 10¹⁴; running Dijkstra on a graph with negative edges; and in Floyd–Warshall, putting <code>k</code> inside.</p>
+
+	<h2><span class="section-no">§ 9</span>Check yourself</h2>
+	<p>Answer out loud before you open each one.</p>
+	<details class="recall"><summary>Why does BFS give wrong answers on a weighted graph?</summary><div class="a">BFS finishes nodes in order of the number of edges from the source. With weights, a path with more edges can be shorter (Fig. 1), so the first time BFS reaches a node is not necessarily the cheapest way to reach it.</div></details>
+	<details class="recall"><summary>When Dijkstra pops <code>(d, v)</code> and it isn't stale, why is <code>d</code> final?</summary><div class="a">Any other path to v must leave the finished region through some node still in the queue, whose distance is already ≥ d. Every edge after that adds ≥ 0. So no other path can come out below d.</div></details>
+	<details class="recall"><summary>What is a stale heap entry, and how does the code recognise one?</summary><div class="a">An entry pushed before a shorter distance for the same node was found. Its <code>d</code> is larger than the current <code>dist[v]</code>, so the check <code>cur.d &gt; dist[cur.v]</code> skips it.</div></details>
+	<details class="recall"><summary>Why does Bellman–Ford need exactly <code>n − 1</code> rounds, and what does a change in round <code>n</code> mean?</summary><div class="a">A shortest path without a negative cycle visits each node at most once, so it has at most <code>n − 1</code> edges, and round <code>k</code> fixes every path of <code>k</code> edges. If round <code>n</code> still improves something, some “shortest” path would need <code>n</code> or more edges, which only a negative cycle allows.</div></details>
+	<details class="recall"><summary>In 0-1 BFS, why does a 0-weight neighbour go to the front of the deque?</summary><div class="a">It has the same distance as the node being processed, which is the smallest distance in the deque. Putting it at the front keeps the deque sorted by distance, so nodes still come out in the order Dijkstra would take them.</div></details>
+
+	<div class="noai"><span class="label">Drill by hand · AI off</span>
+	<p>Do these with no assistant, no autocomplete, and no peeking at the code above. Paper is fine for the traces. Tick each one as you finish; your progress is saved on this device.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="drill-1" aria-label="Drill 1 done"><div><p><strong>Trace on paper.</strong> Undirected graph, source A: <code>A-B 7, A-C 9, A-F 14, B-C 10, B-D 15, C-D 11, C-F 2, D-E 6, E-F 9</code>. Write the heap contents after every pop, mark stale entries, and give the final <code>dist</code> and the path to E.</p>
+		<details class="recall"><summary>Check your trace</summary><div class="a">Pops: (0, A), (7, B), (9, C), (11, F), (14, F) stale, (20, D), (20, E), (22, D) stale. The two stale entries were left when C improved F from 14 to 11 and D from 22 to 20. Final: A 0, B 7, C 9, D 20, E 20, F 11. Path to E: A → C → F → E.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-2" aria-label="Drill 2 done"><div><p><strong>Blank file, twenty minutes.</strong> Write the heap type and <code>dijkstra</code> with <code>parent</code> from memory. Test on: a single node, a disconnected node (must stay ∞), two edges between the same pair with different weights, and the graph from drill 1. Print the path to every reachable node.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-3" aria-label="Drill 3 done"><div><p><strong>Break it on purpose.</strong> Remove the stale check from your Dijkstra. Is the answer still right? Build a graph where it does much more work than it should, and count the edge relaxations both ways.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-4" aria-label="Drill 4 done"><div><p><strong>Bellman–Ford with a cycle.</strong> Write <code>bellmanFord</code> from memory. Then extend it to <em>print</em> a negative cycle: remember a parent per relaxation; take any node relaxed in round <code>n</code>, step back <code>n</code> times through parents to land on the cycle, then walk parents until you return. (This is CSES 1197.)</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-5" aria-label="Drill 5 done"><div><p><strong>Explain it.</strong> In five sentences, explain to nobody why Floyd–Warshall's <code>k</code> loop must be the outer one.</p></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 10</span>Problems</h2>
+	<p>Do them in order. Give each one 30–45 minutes of honest effort before reading any hint. If you read a solution, close it, wait a day, then solve it again from scratch.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th></th><th>Problem</th><th>Where</th><th>Level</th><th>Why it's here</th></tr></thead>
+		<tbody>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1671" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1671">Shortest Routes I</a></td><td>CSES</td><td><span class="tag easy">Easy</span></td><td>Plain Dijkstra, big input. Your template's first test.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-743" aria-label="Done"></td><td><a href="https://leetcode.com/problems/network-delay-time/">743. Network Delay Time</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Dijkstra, then the largest distance.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1514" aria-label="Done"></td><td><a href="https://leetcode.com/problems/path-with-maximum-probability/">1514. Path with Maximum Probability</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Multiply instead of add; a max-heap.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1631" aria-label="Done"></td><td><a href="https://leetcode.com/problems/path-with-minimum-effort/">1631. Path With Minimum Effort</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>A grid as a graph; <code>max</code> instead of <code>+</code>.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-787" aria-label="Done"></td><td><a href="https://leetcode.com/problems/cheapest-flights-within-k-stops/">787. Cheapest Flights Within K Stops</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Bellman–Ford with a round limit.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1334" aria-label="Done"></td><td><a href="https://leetcode.com/problems/find-the-city-with-the-smallest-number-of-neighbors-at-a-threshold-distance/">1334. Find the City With the Smallest Number of Neighbors at a Threshold Distance</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Floyd–Warshall, then count.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1672" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1672">Shortest Routes II</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>All pairs, many queries.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc191_e" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc191/tasks/abc191_e">ABC191 E. Come Back Quickly</a></td><td>AtCoder</td><td><span class="tag medium">500 pts</span></td><td>Shortest cycle through each node.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc252_e" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc252/tasks/abc252_e">ABC252 E. Road Reduction</a></td><td>AtCoder</td><td><span class="tag medium">500 pts</span></td><td>The parent pointers are the answer.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc213_e" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc213/tasks/abc213_e">ABC213 E. Stronger Takahashi</a></td><td>AtCoder</td><td><span class="tag medium">500 pts</span></td><td>0-1 BFS on a grid.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-2290" aria-label="Done"></td><td><a href="https://leetcode.com/problems/minimum-obstacle-removal-to-reach-corner/">2290. Minimum Obstacle Removal to Reach Corner</a></td><td>LeetCode</td><td><span class="tag hard">Hard</span></td><td>0-1 BFS, the clean version.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1368" aria-label="Done"></td><td><a href="https://leetcode.com/problems/minimum-cost-to-make-at-least-one-valid-path-in-a-grid/">1368. Minimum Cost to Make at Least One Valid Path in a Grid</a></td><td>LeetCode</td><td><span class="tag hard">Hard</span></td><td>Spot the 0/1 weights yourself.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1195" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1195">Flight Discount</a></td><td>CSES</td><td><span class="tag hard">Hard</span></td><td>Dijkstra on <code>(city, coupon used?)</code>.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1673" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1673">High Score</a></td><td>CSES</td><td><span class="tag hard">Hard</span></td><td>Bellman–Ford; does the cycle matter for the target?</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1197" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1197">Cycle Finding</a></td><td>CSES</td><td><span class="tag hard">Hard</span></td><td>Drill 4, judged.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-20C" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/20/C">20C. Dijkstra?</a></td><td>Codeforces</td><td><span class="tag hard">1900</span></td><td>Dijkstra plus path output, with nasty tests.</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 11</span>Go deeper</h2>
+	<ul>
+		<li><a href="https://cses.fi/book/book.pdf"><em>Competitive Programmer's Handbook</em></a>, Antti Laaksonen — chapter 13, “Shortest paths” (§13.1 Bellman–Ford, §13.2 Dijkstra, §13.3 Floyd–Warshall).</li>
+		<li><a href="https://cp-algorithms.com/graph/dijkstra_sparse.html">cp-algorithms — Dijkstra on sparse graphs</a>, and <a href="https://cp-algorithms.com/graph/01_bfs.html">0-1 BFS</a>. Precise proofs and the variants.</li>
+		<li><a href="https://usaco.guide/gold/shortest-paths">USACO Guide — Shortest Paths with Non-Negative Edge Weights</a>. More problems, sorted by difficulty.</li>
+		<li><a href="https://pkg.go.dev/container/heap"><code>container/heap</code></a> on pkg.go.dev. Its example is a priority queue with an update method, if you ever want true decrease-key.</li>
+	</ul>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've read this lesson and done the drills.</label>
+
+	<nav class="pager" aria-label="Lessons">
+		<a class="prev" href="21-topo-sort.html"><small>Previous</small>21 · Topological sort</a>
+		<a class="next" href="23-union-find.html"><small>Next</small>23 · Union–find</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+<script>
+(function () {
+	const fmt = (d) => (d === Infinity ? '∞' : String(d).replace('-', '−'));
+
+	// "A-B 4, A-C 1 | A" (undirected) or "A>B 2, C>B -2 | A" (directed)
+	function parseGraph(input, letters, directed, { neg = false, maxEdges = 14 } = {}) {
+		const [ePart, sPart = ''] = input.split('|');
+		const toks = ePart.split(',').map((t) => t.trim()).filter(Boolean);
+		const re = new RegExp(`^([${letters}])\\s*${directed ? '>' : '-'}\\s*([${letters}])\\s+(-?\\d+)$`, 'i');
+		const eg = directed ? 'A>B 2' : 'A-B 4';
+		const edges = [], seen = new Set();
+		for (const t of toks) {
+			const m = t.match(re);
+			if (!m) throw new Error(`Can't read “${t}”. Write edges like ${eg}, separated by commas, using nodes ${letters[0]}–${letters.at(-1)}.`);
+			const u = m[1].toUpperCase(), v = m[2].toUpperCase(), w = +m[3];
+			if (u === v) throw new Error(`${t}: an edge needs two different nodes.`);
+			if (!neg && w < 0) throw new Error(`${t}: Dijkstra needs weights ≥ 0.`);
+			if (Math.abs(w) > 99) throw new Error(`${t}: keep weights between −99 and 99.`);
+			const key = directed ? u + '>' + v : [u, v].sort().join('-');
+			if (seen.has(key)) throw new Error(`${t}: that edge is listed twice.`);
+			seen.add(key);
+			edges.push({ u, v, w, key });
+		}
+		if (!edges.length) throw new Error(`Give at least one edge, like ${eg}.`);
+		if (edges.length > maxEdges) throw new Error(`Up to ${maxEdges} edges, please.`);
+		const src = (sPart.trim() || letters[0]).toUpperCase();
+		if (src.length !== 1 || !letters.includes(src)) throw new Error(`After |, give the source: one of ${letters[0]}–${letters.at(-1)}.`);
+		const nodes = [...letters].filter((x) => x === src || edges.some((e) => e.u === x || e.v === x));
+		return { nodes, edges, src, directed };
+	}
+
+	/* Dijkstra tracer. done: true models the textbook version with a done[] array. */
+	function traceDijkstra(g, { done: useDone = false, L }) {
+		const adj = {};
+		g.nodes.forEach((v) => (adj[v] = []));
+		for (const e of g.edges) {
+			adj[e.u].push({ to: e.v, w: e.w, key: e.key });
+			if (!g.directed) adj[e.v].push({ to: e.u, w: e.w, key: e.key });
+		}
+		const dist = {}, par = {}, parNode = {}, state = {};
+		g.nodes.forEach((v) => { dist[v] = Infinity; state[v] = ''; });
+		let q = [], seq = 0, popped = null;
+		const S = [];
+		const snap = (line, note, ex = {}) => S.push({
+			g, line, note, dist: { ...dist }, state: { ...state }, par: { ...par },
+			q: q.map((x) => ({ ...x })), popped: popped && { ...popped },
+			es: ex.es || {}, changed: ex.changed ?? null, look: ex.look ?? null, vars: ex.vars || {},
+		});
+		const push = (d, v) => { q.push({ d, v, seq: seq++ }); q.sort((a, b) => a.d - b.d || a.seq - b.seq); };
+		dist[g.src] = 0;
+		state[g.src] = 'queued';
+		push(0, g.src);
+		snap(L.init, `Every node starts at ∞: not reached yet. The source <b>${g.src}</b> is 0 from itself, so push <code>(0, ${g.src})</code>.`, { changed: g.src });
+		while (q.length) {
+			const cur = q.shift();
+			popped = { ...cur };
+			const vars = { 'cur.v': cur.v, 'cur.d': cur.d };
+			if (useDone ? state[cur.v] === 'final' : cur.d > dist[cur.v]) {
+				popped.stale = true;
+				snap(L.skip, useDone
+					? `Pop <code>(${cur.d}, ${cur.v})</code>. But ${cur.v} is already <code>done</code>, so skip it. Its better distance ${cur.d} never travels on to its neighbours.`
+					: `Pop <code>(${cur.d}, ${cur.v})</code>. But <code>dist[${cur.v}]</code> is already ${dist[cur.v]} &lt; ${cur.d}: a <b>stale</b> entry, left behind when a shorter way was found. Skip it.`, { vars, look: cur.v });
+				continue;
+			}
+			state[cur.v] = 'final';
+			snap(L.final, `Pop <code>(${cur.d}, ${cur.v})</code>, the smallest in the queue. Everything left is at least ${cur.d} away and edges only add, so nothing can beat ${cur.d}: <b>${cur.v} is final</b>.`, { vars });
+			for (const e of adj[cur.v]) {
+				const nd = cur.d + e.w;
+				const was = dist[e.to];
+				if (nd < was) {
+					const wasFinal = state[e.to] === 'final';
+					dist[e.to] = nd;
+					par[e.to] = e.key;
+					parNode[e.to] = cur.v;
+					if (!wasFinal) state[e.to] = 'queued';
+					push(nd, e.to);
+					snap(L.improve, `Relax ${cur.v}→${e.to}: ${cur.d} + ${fmt(e.w)} = ${nd}, better than ${fmt(was)}. Lower <code>dist[${e.to}]</code> to ${nd}, record parent ${cur.v}, push <code>(${nd}, ${e.to})</code>.` +
+						(wasFinal ? ` <b>But ${e.to} was already final</b>, and its edges have already been used. Dijkstra assumed this was impossible.` : was !== Infinity ? ` The old <code>(${was}, ${e.to})</code> stays in the heap; it will be skipped later.` : ''),
+						{ es: { [e.key]: 'hot' }, changed: e.to, look: e.to, vars: { ...vars, nd } });
+				} else if (state[e.to] !== 'final') {
+					snap(L.fail, `Relax ${cur.v}→${e.to}: ${cur.d} + ${fmt(e.w)} = ${nd}, not better than ${fmt(was)}. Leave it.`, { es: { [e.key]: 'fail' }, look: e.to, vars: { ...vars, nd } });
+				}
+				// edges back into final nodes are checked too, but cannot improve them; not drawn
+			}
+		}
+		popped = null;
+		const reached = g.nodes.filter((v) => dist[v] !== Infinity);
+		snap(L.end, `Queue empty. Final distances: ${g.nodes.map((v) => `${v} = ${fmt(dist[v])}`).join(', ')}.` + (reached.length < g.nodes.length ? ' ∞ means unreachable.' : ''));
+		if (!useDone) {
+			const t = reached.filter((v) => v !== g.src).sort((a, b) => dist[b] - dist[a])[0];
+			if (t) {
+				const p = [], es = {};
+				for (let v = t; v; v = parNode[v]) { p.push(v); if (par[v]) es[par[v]] = 'path'; }
+				snap(L.end, `Rebuild the path to ${t}: follow parents back, ${p.join(' ← ')}, then reverse: <b>${p.slice().reverse().join(' → ')}</b>, length ${dist[t]}.`, { es });
+			}
+		}
+		return S;
+	}
+
+	const W = 50;
+	function renderGraph(s, st, pos) {
+		const { g } = st;
+		for (const e of g.edges) {
+			let [x1, y1] = pos[e.u], [x2, y2] = pos[e.v];
+			if (g.directed && g.edges.some((f) => f.u === e.v && f.v === e.u)) {
+				const d = Math.hypot(x2 - x1, y2 - y1), ox = (-(y2 - y1) / d) * 7, oy = ((x2 - x1) / d) * 7;
+				x1 += ox; x2 += ox; y1 += oy; y2 += oy;
+			}
+			const hot = st.es[e.key];
+			const treeFor = Object.keys(st.par).find((v) => st.par[v] === e.key);
+			let color = 'muted', sw = 1.2;
+			if (treeFor) { color = st.state[treeFor] === 'final' ? 'green' : 'amber'; sw = 2.4; }
+			if (hot === 'hot') { color = 'blue'; sw = 3; }
+			else if (hot === 'fail') { color = 'red'; sw = 2.4; }
+			else if (hot === 'path') { color = 'blue'; sw = 3.6; }
+			if (g.directed) sw = Math.min(sw, 2); // arrowheads scale with stroke width
+			s.edge('e:' + e.key, x1, y1, x2, y2, { color, sw, r1: 19, r2: 19, arrow: g.directed, label: fmt(e.w), labelColor: hot ? 'ink' : 'muted' });
+		}
+		for (const v of g.nodes) {
+			const [x, y] = pos[v];
+			const sv = st.state[v];
+			let style = {};
+			if (st.look === v) style = { fill: 'mark', stroke: 'ink', sw: 2.2 };
+			else if (sv === 'final') style = { fill: 'greenWash', stroke: 'green', color: 'green', weight: 600, sw: 2 };
+			else if (sv === 'queued') style = { fill: 'amberWash', stroke: 'amber' };
+			else if (sv === 'bad') style = { fill: 'redWash', stroke: 'red', color: 'red' };
+			s.node('n:' + v, x, y, v, { r: 18, size: 15, ...style });
+			s.text('d:' + v, x, y < 150 ? y - 31 : y + 35, fmt(st.dist[v]), {
+				size: 14, weight: 600, fill: st.changed === v ? 'blue' : sv === 'final' ? 'green' : sv === 'bad' ? 'red' : 'ink',
+			});
+		}
+		if (!st.q) return;
+		// labels are centred: site.css forces text-anchor: middle on viz text
+		const y = 300, x0 = 76, K = 6;
+		s.text('q-lbl', x0 + 62, y - 12, 'heap, smallest first →', { size: 11, fill: 'muted' });
+		s.text('p-lbl', 2 + W / 2, y - 12, 'popped', { size: 11, fill: 'muted' });
+		if (st.popped) {
+			const p = st.popped;
+			s.cell('q:' + p.seq, 2, y, `(${p.d}, ${p.v})`, { w: W, h: 32, size: 13, ...(p.stale ? { fill: 'redWash', stroke: 'red', color: 'red' } : { fill: 'mark', sw: 2 }) });
+		}
+		const shown = st.q.slice(0, K);
+		shown.forEach((x, k) => s.cell('q:' + x.seq, x0 + k * (W + 4), y, `(${x.d}, ${x.v})`, { w: W, h: 32, size: 13 }));
+		if (st.q.length > K) s.text('q-more', x0 + K * (W + 4) + 10, y + 16, `+${st.q.length - K}`, { size: 12, fill: 'muted' });
+		if (!st.q.length) s.text('q-empty', x0 + 20, y + 16, 'empty', { size: 13, fill: 'muted', italic: true });
+	}
+
+	/* ---------- viz 1: Dijkstra ---------- */
+	const POS1 = { A: [30, 130], B: [120, 40], C: [120, 220], D: [260, 40], E: [260, 220], F: [350, 130] };
+	Viz.player('#viz-dijkstra', {
+		width: 420, height: 340,
+		label: 'Dijkstra on a weighted graph, step by step',
+		code: `
+func dijkstra(adj [][]Edge, src int) []int {
+	// dist[v] = inf for every v
+	dist[src] = 0
+	h := &minHeap{{0, src}}
+	for h.Len() > 0 {
+		cur := heap.Pop(h).(item)
+		if cur.d > dist[cur.v] {
+			continue // stale entry
+		}
+		// cur.v is final now
+		for _, e := range adj[cur.v] {
+			nd := cur.d + e.w
+			if nd < dist[e.to] {
+				dist[e.to] = nd
+				parent[e.to] = cur.v
+				heap.Push(h, item{nd, e.to})
+			}
+		}
+	}
+	return dist
+}`,
+		input: { label: 'Edges (A–F) | source', value: 'A-B 4, A-C 1, B-C 2, B-D 5, C-D 8, C-E 10, D-E 2, D-F 6, E-F 3 | A' },
+		build: (str) => traceDijkstra(parseGraph(str, 'ABCDEF', false), { L: { init: [3, 4], skip: [7, 8], final: [6, 10], improve: [14, 15, 16], fail: 13, end: 20 } }),
+		render: (s, st) => renderGraph(s, st, POS1),
+	});
+
+	/* ---------- viz 2: a negative edge fools the done[] version ---------- */
+	const POS2 = { A: [30, 130], B: [170, 40], C: [170, 220], D: [310, 40], E: [310, 220] };
+	const negSteps = traceDijkstra(parseGraph('A>B 2, A>C 3, C>B -2, B>D 1 | A', 'ABCD', true, { neg: true }), { done: true, L: { init: 1, skip: [3, 4], final: [2, 6], improve: [10, 11], fail: 9, end: 14 } });
+	negSteps.push({ ...negSteps.at(-1), line: 14, es: { 'A>C': 'path', 'C>B': 'path', 'B>D': 'path' }, state: { ...negSteps.at(-1).state, D: 'bad' },
+		note: 'Dijkstra reports D = 3. But <b>A → C → B → D</b> costs 3 − 2 + 1 = <b>2</b>. When B was declared final, the cheaper way into B (through the negative edge) had not been seen yet.' });
+	Viz.player('#viz-negative', {
+		width: 420, height: 340,
+		label: 'Dijkstra with a done array gives a wrong answer on a negative edge',
+		code: `
+for h.Len() > 0 {
+	cur := heap.Pop(h).(item)
+	if done[cur.v] {
+		continue
+	}
+	done[cur.v] = true // "final"
+	for _, e := range adj[cur.v] {
+		nd := cur.d + e.w
+		if nd < dist[e.to] {
+			dist[e.to] = nd
+			heap.Push(h, item{nd, e.to})
+		}
+	}
+}`,
+		steps: negSteps,
+		render: (s, st) => renderGraph(s, st, POS2),
+	});
+
+	/* ---------- viz 3: Bellman–Ford ---------- */
+	function traceBF(input) {
+		const g = parseGraph(input, 'ABCDE', true, { neg: true, maxEdges: 8 });
+		const n = g.nodes.length;
+		const dist = {}, par = {}, state = {};
+		g.nodes.forEach((v) => { dist[v] = Infinity; state[v] = ''; });
+		dist[g.src] = 0;
+		state[g.src] = 'queued';
+		const S = [];
+		let round = 0;
+		const snap = (line, note, ex = {}) => S.push({ g, line, note, dist: { ...dist }, state: { ...state }, par: { ...par },
+			es: ex.es || {}, changed: ex.changed ?? null, look: ex.look ?? null, vars: { round: round || '–', ...(ex.vars || {}) } });
+		snap(3, `<code>dist[${g.src}] = 0</code>, every other node ∞. ${n} nodes, so ${n - 1} round${n - 1 === 1 ? '' : 's'} of relaxing every edge, in the order given.`, { changed: g.src });
+		for (round = 1; round <= n - 1; round++) {
+			let changes = 0;
+			for (const e of g.edges) {
+				const vars = { edge: `${e.u}→${e.v}` };
+				if (dist[e.u] === Infinity) {
+					snap([6, 7], `Round ${round}, ${e.u}→${e.v}: ${e.u} is still ∞, so it has nothing to offer yet. Skip.`, { es: { [e.key]: 'fail' }, vars });
+					continue;
+				}
+				const nd = dist[e.u] + e.w;
+				if (nd < dist[e.v]) {
+					const was = dist[e.v];
+					dist[e.v] = nd; par[e.v] = e.key; state[e.v] = 'queued'; changes++;
+					snap([9, 10], `Round ${round}, ${e.u}→${e.v}: ${fmt(dist[e.u])} + ${fmt(e.w)} = ${fmt(nd)}, better than ${fmt(was)}. Lower it.`, { es: { [e.key]: 'hot' }, changed: e.v, look: e.v, vars });
+				} else {
+					snap(9, `Round ${round}, ${e.u}→${e.v}: ${fmt(dist[e.u])} + ${fmt(e.w)} = ${fmt(nd)}, not better than ${fmt(dist[e.v])}.`, { es: { [e.key]: 'fail' }, look: e.v, vars });
+				}
+			}
+			snap(4, `End of round ${round}: ${changes} improvement${changes === 1 ? '' : 's'}. Every shortest path with up to ${round} edge${round === 1 ? '' : 's'} is now correct.`);
+		}
+		round = n;
+		for (const e of g.edges) {
+			if (dist[e.u] !== Infinity && dist[e.u] + e.w < dist[e.v]) {
+				g.nodes.forEach((v) => { if (dist[v] !== Infinity) state[v] = 'bad'; });
+				snap([15, 16], `Check round: ${e.u}→${e.v} still improves (${fmt(dist[e.u])} + ${fmt(e.w)} = ${fmt(dist[e.u] + e.w)} &lt; ${fmt(dist[e.v])}) after ${n - 1} rounds. Only a <b>negative cycle</b> can do that: these distances can be pushed down forever.`, { es: { [e.key]: 'fail' }, vars: { edge: `${e.u}→${e.v}` } });
+				return S;
+			}
+		}
+		g.nodes.forEach((v) => { if (dist[v] !== Infinity) state[v] = 'final'; });
+		snap(19, `Check round: no edge improves anything, so there is no negative cycle reachable from ${g.src}. Final: ${g.nodes.map((v) => `${v} = ${fmt(dist[v])}`).join(', ')}.`);
+		return S;
+	}
+	Viz.player('#viz-bf', {
+		width: 420, height: 280,
+		label: 'Bellman–Ford, round by round',
+		code: `
+func bellmanFord(n int, edges []WEdge, src int) ([]int, bool) {
+	// dist[v] = inf for every v
+	dist[src] = 0
+	for range n - 1 {
+		for _, e := range edges {
+			if dist[e.u] == inf {
+				continue
+			}
+			if dist[e.u]+e.w < dist[e.v] {
+				dist[e.v] = dist[e.u] + e.w
+			}
+		}
+	}
+	for _, e := range edges {
+		if dist[e.u] != inf && dist[e.u]+e.w < dist[e.v] {
+			return dist, false // negative cycle
+		}
+	}
+	return dist, true
+}`,
+		input: { label: 'Directed edges (A–E) | source', value: 'B>D 1, C>B -2, A>B 2, A>C 3 | A' },
+		build: traceBF,
+		render: (s, st) => renderGraph(s, st, POS2),
+	});
+})();
+</script>
+</body>
+</html>

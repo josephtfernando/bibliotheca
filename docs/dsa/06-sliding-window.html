@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sliding window — Bibliotheca</title>
+<meta name="description" content="Sliding window from first principles: fixed-size windows, variable windows that grow and shrink, frequency maps, and the invariant that keeps them correct. In Go, with step-through animations.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="dsa/06-sliding-window">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Data structures &amp; algorithms</a> / Part II / Lesson 06</p>
+
+	<header class="hero">
+		<p class="kicker">Lesson 06 · Array patterns</p>
+		<h1>Sliding window</h1>
+		<p class="dek">Every “best contiguous stretch” problem, solved by a frame that only ever moves right, and never recounts what it already counted.</p>
+		<div class="meta"><span>Reading ≈ 25 min</span><span>Practice ≈ 4 h</span><span>Needs: <a href="05-two-pointers.html">Two pointers</a>, <a href="04-hashing.html">Hash maps</a></span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>The idea</h2>
+	<p>A train passes a level crossing, and you want to know which 3 neighbouring carriages carry the most passengers. You could add up carriages 1–3, then 2–4, then 3–5, each time from scratch. But look at what changes between 1–3 and 2–4: carriage 1 leaves your view and carriage 4 enters it. Carriages 2 and 3 are in both. So take the last total, subtract the one that left, add the one that arrived. Two operations per move, however wide the view.</p>
+
+	<figure>
+		<svg class="illus draw" viewBox="0 0 460 170" aria-labelledby="fig1">
+			<title id="fig1">A window over cells 1 to 3 slides right to cells 2 to 4: cell 1 leaves and is subtracted, cell 4 enters and is added</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+				<rect x="40" y="62" width="44" height="36" rx="3"/><rect x="90" y="62" width="44" height="36" rx="3"/><rect x="140" y="62" width="44" height="36" rx="3"/><rect x="190" y="62" width="44" height="36" rx="3"/>
+				<rect x="240" y="62" width="44" height="36" rx="3"/><rect x="290" y="62" width="44" height="36" rx="3"/><rect x="340" y="62" width="44" height="36" rx="3"/>
+				<rect x="82" y="54" width="160" height="52" rx="8" stroke-width="1"/>
+				<rect x="132" y="48" width="160" height="64" rx="9" stroke="#0000ee" stroke-width="1.6"/>
+				<path d="M112 58 L112 24" stroke="#c8102e"/><path d="M106 31 L112 24 L118 31" stroke="#c8102e"/>
+				<path d="M262 22 L262 56" stroke="#12784a"/><path d="M256 49 L262 56 L268 49" stroke="#12784a"/>
+				<path d="M82 128 L132 128" stroke="#0000ee"/><path d="M125 122 L132 128 L125 134" stroke="#0000ee"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif">
+				<text x="112" y="16" text-anchor="middle" fill="#c8102e">leaves: subtract</text>
+				<text x="262" y="16" text-anchor="middle" fill="#12784a">enters: add</text>
+				<text x="142" y="132" text-anchor="start">slide one place</text>
+				<text x="187" y="156" text-anchor="middle">cells 2 and 3 stay in: never touched</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — Sliding the window one place right costs one subtraction and one addition, however wide it is.</figcaption>
+	</figure>
+
+	<p>A <strong>window</strong> is a contiguous stretch of an array or string, <code>a[l..r]</code>. A <strong>sliding window</strong> keeps a summary of what is inside (a sum, a count, a frequency map) and updates it as the edges move, instead of recomputing it. Both edges only move right. That makes it the same-direction two pointers of <a href="05-two-pointers.html">lesson 05</a>, with a summary riding along.</p>
+	<p>The brute force looks at every window: about n²/2 of them, each costing up to n to summarise, so <code>O(n³)</code>, or <code>O(n²)</code> if you are careful. The sliding window looks at each element twice: once when it enters, once when it leaves. That is <code>O(n)</code>.</p>
+
+	<h2><span class="section-no">§ 2</span>Fixed size: watch it</h2>
+	<p>The largest sum of <code>k</code> neighbouring elements. Build the first window by hand, then slide. The yellow cell just entered; the red one just left.</p>
+	<div id="viz-fixed"></div>
+<pre><code class="language-go">// maxSumK returns the largest sum of k consecutive elements (1 &lt;= k &lt;= len(a)).
+func maxSumK(a []int, k int) int {
+	sum := 0
+	for i := range k {
+		sum += a[i]
+	}
+	best := sum
+	for r := k; r &lt; len(a); r++ {
+		sum += a[r] - a[r-k] // slide: one in on the right, one out on the left
+		best = max(best, sum)
+	}
+	return best
+}</code></pre>
+	<p>The leaving element is <code>a[r-k]</code>: the window after the slide is <code>a[r-k+1..r]</code>, which has exactly <code>k</code> cells. <code>best</code> starts at the first window's sum, not at 0, so an all-negative array still gets the right answer. (<code>for i := range k</code> counts 0 to k−1; it needs Go 1.22.)</p>
+
+	<h2><span class="section-no">§ 3</span>Variable size: grow, then shrink</h2>
+	<p>Most window problems don't tell you the size. They say “the <em>longest</em> stretch such that…” or “the <em>shortest</em> stretch such that…”. Now the window must grow and shrink. The key word is <strong>valid</strong>: a window is valid when it satisfies the condition. Here the condition is “no character repeats”.</p>
+	<p>The loop always has the same shape. Move <code>r</code> one step to let a new element in. If that broke the window, move <code>l</code> right, letting elements out, until it is valid again. Then the window <code>s[l..r]</code> is valid, and it is the longest valid window that ends at <code>r</code>. Record its length.</p>
+	<div class="note"><span class="label">The invariant</span>
+	<p>Every time we record an answer, the window is valid. The inner loop exists only to restore that. Nothing else matters for correctness.</p></div>
+	<p>Below, the frequency map (letter → count in the window) sits under the string. A count of 2 is the conflict, in red. Watch <code>l</code> chase it out.</p>
+	<div id="viz-longest"></div>
+<pre><code class="language-go">func lengthOfLongestSubstring(s string) int {
+	count := map[byte]int{}
+	best, l := 0, 0
+	for r := 0; r &lt; len(s); r++ {
+		count[s[r]]++
+		for count[s[r]] &gt; 1 { // invalid: s[r] appears twice; shrink until it doesn't
+			count[s[l]]--
+			l++
+		}
+		best = max(best, r-l+1)
+	}
+	return best
+}</code></pre>
+	<p>Why is it safe to move <code>l</code> forward and never back? Because shrinking a valid window keeps it valid (fewer letters cannot create a repeat), and every window starting left of <code>l</code> and ending at or after <code>r</code> contains the same repeat. Once a start is bad for this <code>r</code>, it is bad for every later <code>r</code> too. That one-way property is what the whole pattern needs.</p>
+	<p>Two Go notes. <code>s[r]</code> is a <code>byte</code>, which is right for ASCII; for arbitrary Unicode convert to <code>[]rune</code> first (<a href="03-strings.html">lesson 03</a>). And for lowercase letters a <code>[26]int</code> array indexed by <code>s[r]-'a'</code> is faster than a map and has no allocation.</p>
+
+	<h2><span class="section-no">§ 4</span>The other template: shortest valid window</h2>
+	<p>Flip the question: the <em>shortest</em> stretch whose sum is at least <code>target</code>, with all values positive. Now a valid window is one with <code>sum &gt;= target</code>, and the move is reversed: while the window is valid, record it and shrink to see if a shorter one still works.</p>
+	<div id="viz-min"></div>
+<pre><code class="language-go">// minSubArrayLen returns the length of the shortest subarray with sum &gt;= target,
+// or 0 if none. All values must be positive.
+func minSubArrayLen(target int, a []int) int {
+	best := math.MaxInt
+	sum, l := 0, 0
+	for r, x := range a {
+		sum += x
+		for sum &gt;= target { // valid: record it, then try to make it shorter
+			best = min(best, r-l+1)
+			sum -= a[l]
+			l++
+		}
+	}
+	if best == math.MaxInt {
+		return 0
+	}
+	return best
+}</code></pre>
+	<p>Side by side, the two templates differ only in where the record happens:</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Asked for</th><th>Inner loop runs while</th><th>Record</th></tr></thead>
+		<tbody>
+			<tr><td>longest valid window</td><td>the window is <em>invalid</em></td><td>after the inner loop</td></tr>
+			<tr><td>shortest valid window</td><td>the window is <em>valid</em></td><td>inside the inner loop, before shrinking</td></tr>
+			<tr><td>fixed size <code>k</code></td><td>no inner loop: one out per one in</td><td>after each slide</td></tr>
+		</tbody>
+	</table></div>
+	<p><strong>Positive values are not a detail.</strong> With a negative number, adding an element can <em>lower</em> the sum, so “shrinking a valid window” and “growing an invalid one” no longer behave predictably, and <code>l</code> might need to move back. Then the window is the wrong tool: use prefix sums with a hash map (<a href="07-prefix-sums.html">lesson 07</a>).</p>
+
+	<h2><span class="section-no">§ 5</span>Recognising it</h2>
+	<ul>
+		<li><strong>“Subarray” or “substring”</strong> (contiguous!) plus <strong>“longest”, “shortest”, “maximum sum of size k”, “at most k distinct”</strong> → sliding window.</li>
+		<li><strong>“Contains all characters of t”, “anagram of p”, “permutation of p”</strong> → window with a frequency map; for anagrams the size is fixed at <code>len(p)</code>.</li>
+		<li><strong>“At most k changes / zeros / distinct values”</strong> → longest window whose count of “bad” things is ≤ k.</li>
+		<li><strong>“Exactly k”</strong> → count windows with at most k, minus those with at most k−1.</li>
+		<li><strong>“Subsequence”</strong> (not contiguous) → <em>not</em> a window. Think two pointers or DP.</li>
+		<li><strong>Negative numbers in a sum condition</strong> → not a window. Prefix sums.</li>
+	</ul>
+
+	<h2><span class="section-no">§ 6</span>Common bugs</h2>
+	<ul>
+		<li><strong>Using <code>if</code> instead of <code>for</code> to shrink.</strong> One step left may not be enough to restore validity. In “abba”, the second <code>b</code> needs <code>l</code> to move twice.</li>
+		<li><strong>Off-by-one length.</strong> The window <code>[l, r]</code> with both ends included has <code>r - l + 1</code> elements.</li>
+		<li><strong>Updating the summary in the wrong order.</strong> Decrement <code>count[s[l]]</code> <em>before</em> <code>l++</code>; otherwise you remove the wrong letter.</li>
+		<li><strong>Forgetting the “no answer” case.</strong> <code>best</code> starting at <code>math.MaxInt</code> must turn into the 0 (or −1) the problem asks for.</li>
+	</ul>
+
+	<h2><span class="section-no">§ 7</span>Complexity</h2>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Operation</th><th>Time</th><th>Space</th></tr></thead>
+		<tbody>
+			<tr><td>Fixed window of size <code>k</code></td><td><code>O(n)</code></td><td><code>O(1)</code></td></tr>
+			<tr><td>Variable window, sum condition</td><td><code>O(n)</code></td><td><code>O(1)</code></td></tr>
+			<tr><td>Variable window with a frequency map</td><td><code>O(n)</code></td><td><code>O(σ)</code>, σ = alphabet size</td></tr>
+			<tr><td>Brute force over all windows</td><td><code>O(n²)</code> at best</td><td><code>O(1)</code></td></tr>
+		</tbody>
+	</table></div>
+	<p>Why <code>O(n)</code> even with a loop inside a loop: <code>l</code> only moves right and never passes <code>r + 1</code>, so across the <em>whole run</em> the inner loop runs at most <code>n</code> times. Add the <code>n</code> steps of <code>r</code>: at most <code>2n</code>. Counting total moves rather than “loops times loops” is called <strong>amortised</strong> analysis.</p>
+
+	<h2><span class="section-no">§ 8</span>Check yourself</h2>
+	<p>Answer out loud before you open each one.</p>
+	<details class="recall"><summary><span>Why is the nested loop in <code>lengthOfLongestSubstring</code> <code>O(n)</code> and not <code>O(n²)</code>?</span></summary><div class="a"><code>l</code> moves right at most <code>n</code> times over the entire run, never back. The inner loop body runs once per move of <code>l</code>, so all inner iterations together cost at most <code>n</code>.</div></details>
+	<details class="recall"><summary><span>In the longest template, when is the window guaranteed valid?</span></summary><div class="a">Right after the inner loop ends, which is exactly where we record <code>r - l + 1</code>.</div></details>
+	<details class="recall"><summary><span>Why does “shortest subarray with sum ≥ target” break with negative numbers?</span></summary><div class="a">Shrinking can then <em>raise</em> the sum and growing can lower it, so validity is no longer one-way. A start you discarded might become useful again, and <code>l</code> can't go back.</div></details>
+	<details class="recall"><summary><span>For a fixed window of size <code>k</code> ending at <code>r</code>, which index leaves when <code>r</code> enters?</span></summary><div class="a"><code>r - k</code>. The new window is <code>[r-k+1, r]</code>.</div></details>
+	<details class="recall"><summary><span>How do you count subarrays with <em>exactly</em> <code>k</code> distinct values?</span></summary><div class="a"><code>atMost(k) − atMost(k−1)</code>, where <code>atMost</code> counts windows with at most that many distinct values by adding <code>r − l + 1</code> at each <code>r</code>.</div></details>
+
+	<div class="noai"><span class="label">Drill by hand · AI off</span>
+	<p>Do these with no assistant, no autocomplete, and no peeking at the code above. Paper is fine for the traces. Tick each one as you finish; your progress is saved on this device.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="drill-1" aria-label="Drill 1 done"><div><p><strong>Trace on paper.</strong> <code>s = "abba"</code>. Write one row per value of <code>r</code>: <code>r</code>, the letter, the counts, <code>l</code> after shrinking, and <code>best</code>.</p>
+		<details class="recall"><summary><span>Check your trace</span></summary><div class="a">r=0 a: {a:1}, l=0, best 1. r=1 b: {a:1 b:1}, l=0, best 2. r=2 b: b hits 2; remove a (l=1), remove b (l=2) → {a:0 b:1}, best 2. r=3 a: {a:1 b:1}, l=2, window "ba", best 2. Answer 2.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-2" aria-label="Drill 2 done"><div><p><strong>Blank file, timed: fifteen minutes.</strong> Write <code>lengthOfLongestSubstring</code> and <code>minSubArrayLen</code> from memory in a new Go file. Test on <code>""</code>, <code>"a"</code>, <code>"aaaa"</code>, <code>"abcdef"</code>, and a target no window reaches.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-3" aria-label="Drill 3 done"><div><p><strong>Fixed window with counts.</strong> Write <code>hasAnagram(s, p string) bool</code>: does <code>s</code> contain a window that is a rearrangement of <code>p</code>? Use two <code>[26]int</code> arrays; Go compares arrays with <code>==</code>.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-4" aria-label="Drill 4 done"><div><p><strong>Trace the shortest template.</strong> <code>a = [1 4 4]</code>, <code>target = 4</code>. What does each step record?</p>
+		<details class="recall"><summary><span>Check your trace</span></summary><div class="a">r=0: sum 1, invalid. r=1: sum 5, record 2; drop 1 → sum 4, record 1; drop 4 → sum 0. r=2: sum 4, record 1; drop 4 → sum 0. Answer 1.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-5" aria-label="Drill 5 done"><div><p><strong>Explain it.</strong> In five sentences, explain to nobody why the window doesn't work for “shortest subarray with sum ≥ k” when values can be negative. Invent a three-element example that breaks it.</p></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 9</span>Problems</h2>
+	<p>Do them in order. Give each one 30–45 minutes of honest effort before reading any hint. If you read a solution, close it, wait a day, then solve it again from scratch.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th></th><th>Problem</th><th>Where</th><th>Level</th><th>Why it's here</th></tr></thead>
+		<tbody>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-643" aria-label="Done"></td><td><a href="https://leetcode.com/problems/maximum-average-subarray-i/">643. Maximum Average Subarray I</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>§ 2, exactly.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-121" aria-label="Done"></td><td><a href="https://leetcode.com/problems/best-time-to-buy-and-sell-stock/">121. Best Time to Buy and Sell Stock</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>The left edge jumps to the cheapest day so far.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1456" aria-label="Done"></td><td><a href="https://leetcode.com/problems/maximum-number-of-vowels-in-a-substring-of-given-length/">1456. Maximum Number of Vowels in a Substring of Given Length</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Fixed window, counting instead of summing.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-3" aria-label="Done"></td><td><a href="https://leetcode.com/problems/longest-substring-without-repeating-characters/">3. Longest Substring Without Repeating Characters</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>§ 3, now alone.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-209" aria-label="Done"></td><td><a href="https://leetcode.com/problems/minimum-size-subarray-sum/">209. Minimum Size Subarray Sum</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>§ 4, the shortest template.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1660" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1660">Subarray Sums I</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>Count windows with an exact sum; positives only.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-279B" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/279/B">279B. Books</a></td><td>Codeforces</td><td><span class="tag medium">1400</span></td><td>Longest window under a time budget.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1004" aria-label="Done"></td><td><a href="https://leetcode.com/problems/max-consecutive-ones-iii/">1004. Max Consecutive Ones III</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>“At most k bad things” in the window.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-904" aria-label="Done"></td><td><a href="https://leetcode.com/problems/fruit-into-baskets/">904. Fruit Into Baskets</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>At most two distinct values; a map that empties.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1141" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1141">Playlist</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>Longest run of distinct songs, big input.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-567" aria-label="Done"></td><td><a href="https://leetcode.com/problems/permutation-in-string/">567. Permutation in String</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Fixed window, two count arrays.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-438" aria-label="Done"></td><td><a href="https://leetcode.com/problems/find-all-anagrams-in-a-string/">438. Find All Anagrams in a String</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>The same, collecting every match.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-424" aria-label="Done"></td><td><a href="https://leetcode.com/problems/longest-repeating-character-replacement/">424. Longest Repeating Character Replacement</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Valid means “length − top count ≤ k”.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc130_d" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc130/tasks/abc130_d">ABC130 D. Enough Array</a></td><td>AtCoder</td><td><span class="tag medium">400 pts</span></td><td>Count windows instead of measuring one.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-676C" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/676/C">676C. Vasya and String</a></td><td>Codeforces</td><td><span class="tag hard">1500</span></td><td>At most k changes, tried for both letters.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-76" aria-label="Done"></td><td><a href="https://leetcode.com/problems/minimum-window-substring/">76. Minimum Window Substring</a></td><td>LeetCode</td><td><span class="tag hard">Hard</span></td><td>Shortest template with a frequency map and a “still missing” counter.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-239" aria-label="Done"></td><td><a href="https://leetcode.com/problems/sliding-window-maximum/">239. Sliding Window Maximum</a></td><td>LeetCode</td><td><span class="tag hard">Hard</span></td><td>Needs a deque. Come back after lesson 13.</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 10</span>Go deeper</h2>
+	<ul>
+		<li><a href="https://cses.fi/book/book.pdf"><em>Competitive Programmer's Handbook</em></a>, Antti Laaksonen — §8.1, “Two pointers method”, and §8.3, “Sliding window minimum”.</li>
+		<li><a href="https://usaco.guide/silver/two-pointers">USACO Guide — Two Pointers</a>. Its window problems, sorted by difficulty.</li>
+		<li><a href="https://cp-algorithms.com/data_structures/stack_queue_modification.html">cp-algorithms — Minimum stack / minimum queue</a>. How to keep a window's minimum in <code>O(1)</code>; read it after lesson 13.</li>
+	</ul>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've read this lesson and done the drills.</label>
+
+	<nav class="pager" aria-label="Lessons">
+		<a class="prev" href="05-two-pointers.html"><small>Previous</small>05 · Two pointers</a>
+		<a class="next" href="07-prefix-sums.html"><small>Next</small>07 · Prefix sums</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+<script>
+(function () {
+	const W = 40, G = 5, X0 = 20;
+	const cx = (i) => X0 + i * (W + G);
+	const DEAD = { fill: 'wash', stroke: 'rule', color: 'muted' };
+	const parseNumsTarget = (input, what, ex) => {
+		const [arrPart, tPart] = input.split('|');
+		const a = (arrPart || '').trim().split(/[\s,]+/).filter(Boolean).map(Number);
+		const t = Number((tPart || '').trim());
+		if (!a.length || a.length > 12 || a.some((x) => !Number.isInteger(x)) || !(tPart || '').trim() || !Number.isInteger(t)) throw new Error(`Use 1 to 12 whole numbers, then | and ${what}. e.g. ${ex}`);
+		return { a, t };
+	};
+	// blue frame around a[l..r]; hidden when the window is empty
+	const frame = (s, l, r, y, color = 'blue') => {
+		if (r >= l) s.rect('win', { x: cx(l) - 4, y: y - 4, w: (r - l + 1) * (W + G) - G + 8, h: W + 8, fill: 'none', stroke: color, sw: 2, rx: 7 });
+	};
+	const windowStyle = (st) => (v, i) => {
+		if (st.done && i >= st.bestL && i <= st.bestR) return { fill: 'greenWash', stroke: 'green', color: 'green', weight: 600 };
+		if (i === st.enter) return { fill: 'mark', sw: 2 };
+		if (i === st.leave) return { fill: 'redWash', stroke: 'red', color: 'red' };
+		if (i < st.l) return DEAD;
+		return {};
+	};
+
+	/* ---------- viz 1: fixed window ---------- */
+	function traceFixed(input) {
+		const { a, t: k } = parseNumsTarget(input, 'a window size k', '2 1 5 1 3 2 | 3');
+		if (k < 1 || k > a.length) throw new Error(`k must be between 1 and ${a.length}.`);
+		const S = [];
+		let sum = 0, best = -Infinity, bestL = 0;
+		const snap = (line, note, l, r, extra = {}) => S.push({ a, l, r, enter: null, leave: null, bestL, bestR: bestL + k - 1, line, note, vars: { k, sum, best: best === -Infinity ? '–' : best }, ...extra });
+		for (let i = 0; i < k; i++) {
+			sum += a[i];
+			snap(4, i === 0 ? `Build the first window by hand: add <code>a[0] = ${a[0]}</code>. sum = ${sum}.` : `Add <code>a[${i}] = ${a[i]}</code>. sum = ${sum}.`, 0, i, { enter: i });
+		}
+		best = sum;
+		snap(6, `The first window <code>a[0..${k - 1}]</code> is complete. Its sum, <b>${sum}</b>, is the best so far. From now on, no more adding up from scratch.`, 0, k - 1);
+		for (let r = k; r < a.length; r++) {
+			const out = a[r - k];
+			sum += a[r] - out;
+			const better = sum > best;
+			if (better) { best = sum; bestL = r - k + 1; }
+			snap(9, `Slide: <code>${a[r]}</code> enters, <code>${out}</code> leaves. <code>sum = ${sum - a[r] + out} + ${a[r]} − ${out} = ${sum}</code>. ${better ? '<b>New best.</b>' : `Not better than ${best}.`} The ${k - 1 > 0 ? k - 1 + ' cell' + (k - 1 > 1 ? 's' : '') + ' in the middle were' : 'window was'} never re-added.`, r - k + 1, r, { enter: r, leave: r - k });
+		}
+		snap(12, `<code>r</code> reached the end. The best window is <code>a[${bestL}..${bestL + k - 1}]</code> with sum <b>${best}</b>, ${a.length > k ? `found with ${a.length - k} slide${a.length - k > 1 ? 's' : ''}, two operations each.` : 'the only window there is.'}`, bestL, bestL + k - 1, { done: true });
+		return S;
+	}
+	function renderFixed(s, st) {
+		const y = 40;
+		frame(s, st.l, st.r, y, st.done ? 'green' : 'blue');
+		s.array('a', st.a, { x: X0, y, w: W, h: W, gap: G, style: windowStyle(st) });
+		s.text('sum', cx(st.l) + ((st.r - st.l + 1) * (W + G) - G) / 2, y - 14, `sum ${st.vars.sum}`, { size: 12, fill: st.done ? 'green' : 'blue', weight: 500 });
+	}
+	Viz.player('#viz-fixed', {
+		width: 560, height: 120,
+		label: 'Fixed-size sliding window, maximum sum of k',
+		code: `
+func maxSumK(a []int, k int) int {
+	sum := 0
+	for i := range k {
+		sum += a[i]
+	}
+	best := sum
+	for r := k; r < len(a); r++ {
+		// one in, one out
+		sum += a[r] - a[r-k]
+		best = max(best, sum)
+	}
+	return best
+}`,
+		input: { label: 'Numbers | k', value: '2 1 5 1 3 2 6 1 | 3' },
+		build: traceFixed,
+		render: renderFixed,
+	});
+
+	/* ---------- viz 2: longest substring without repeats, with the frequency map ---------- */
+	function traceLongest(input) {
+		const s = input.trim();
+		if (!s.length || s.length > 12 || /\s/.test(s)) throw new Error('Type 1 to 12 characters, no spaces. e.g. abcabcbb');
+		const a = [...s];
+		const S = [];
+		const count = new Map();
+		let l = 0, best = 0, bestL = 0, bestR = -1;
+		const snap = (line, note, r, extra = {}) => S.push({ a, l, r, count: [...count].sort((x, y) => (x[0] < y[0] ? -1 : 1)), bestL, bestR, enter: null, leave: null, conflict: null, line, note, vars: { l, r, best }, ...extra });
+		snap(3, `Empty window, empty map. <code>r</code> will let one letter in per step.`, -1);
+		for (let r = 0; r < a.length; r++) {
+			const c = a[r];
+			count.set(c, (count.get(c) || 0) + 1);
+			if (count.get(c) > 1) {
+				snap(6, `Let in <code>'${c}'</code>. Its count is now <b>${count.get(c)}</b>: the window repeats a letter, so it is <b>invalid</b>. Shrink from the left until <code>'${c}'</code> is single again.`, r, { enter: r, conflict: c });
+				while (count.get(c) > 1) {
+					const out = a[l];
+					count.set(out, count.get(out) - 1);
+					l++;
+					snap([7, 8], out === c
+						? `Let out <code>'${out}'</code> (count → ${count.get(out)}). <code>l = ${l}</code>. That was the earlier copy, so the window is valid again.`
+						: `Let out <code>'${out}'</code> (count → ${count.get(out)}). <code>l = ${l}</code>. Still two <code>'${c}'</code>s: any window starting at ${l - 1} would contain them both, so that start is useless for good.`,
+						r, { leave: l - 1, conflict: count.get(c) > 1 ? c : null });
+				}
+			}
+			const len = r - l + 1;
+			const better = len > best;
+			if (better) { best = len; bestL = l; bestR = r; }
+			snap(10, `${count.get(c) === 1 && S.at(-1).r !== r ? `Let in <code>'${c}'</code>, count 1. No repeats, so the window is valid. ` : 'Valid. '}<code>&quot;${a.slice(l, r + 1).join('')}&quot;</code> is the longest valid window ending at ${r}: length ${len}. ${better ? '<b>New best.</b>' : `Best stays ${best}.`}`, r, { enter: S.at(-1).r !== r ? r : null });
+		}
+		snap(12, `Done. The longest substring without a repeat is <code>&quot;${a.slice(bestL, bestR + 1).join('')}&quot;</code>, length <b>${best}</b>. <code>l</code> and <code>r</code> each moved at most ${a.length} time${a.length > 1 ? 's' : ''}.`, bestR, { done: true, l: bestL });
+		return S;
+	}
+	function renderLongest(s, st) {
+		const y = 40;
+		frame(s, st.l, st.r, y, st.done ? 'green' : st.conflict ? 'red' : 'blue');
+		s.array('s', st.a, {
+			x: X0, y, w: W, h: W, gap: G,
+			style: (v, i) => {
+				const base = windowStyle(st)(v, i);
+				if (!st.done && st.conflict === v && i >= st.l && i <= st.r) return { fill: 'redWash', stroke: 'red', color: 'red', weight: 600, sw: i === st.enter ? 2 : 1 };
+				if (i > st.r && !st.done) return { color: 'ink2' };
+				return base;
+			},
+		});
+		if (st.r >= 0 && !st.done) s.pointer('r', cx(st.r) + W / 2, y, 'r', { color: 'red', from: 'above', len: 12 });
+		s.pointer('l', cx(Math.min(st.l, st.a.length - 1)) + W / 2 + (st.l >= st.a.length ? W + G : 0), y + W + 22, 'l', { color: 'blue' });
+		// frequency map, keyed by letter so new entries slide in
+		const my = y + 156;
+		s.text('map-t', X0 + 70, my - 28, 'counts inside the window', { size: 11, fill: 'muted' });
+		st.count.forEach(([ch, n], k) => {
+			const x = X0 + k * 46;
+			const sty = n > 1 ? { fill: 'redWash', stroke: 'red', color: 'red', weight: 600, sw: 2 } : n === 0 ? DEAD : { fill: 'blueWash', stroke: 'blue', color: 'blue' };
+			s.text(`mk:${ch}`, x + 20, my - 8, ch, { size: 12, fill: n === 0 ? 'muted' : 'ink', mono: true });
+			s.cell(`m:${ch}`, x, my, n, { w: 40, h: 34, size: 14, ...sty });
+		});
+	}
+	Viz.player('#viz-longest', {
+		width: 560, height: 220,
+		label: 'Longest substring without repeating characters, with the frequency map',
+		code: `
+func lengthOfLongestSubstring(s string) int {
+	count := map[byte]int{}
+	best, l := 0, 0
+	for r := 0; r < len(s); r++ {
+		count[s[r]]++
+		for count[s[r]] > 1 {
+			count[s[l]]--
+			l++
+		}
+		best = max(best, r-l+1)
+	}
+	return best
+}`,
+		input: { label: 'String', value: 'abcabcbb' },
+		build: traceLongest,
+		render: renderLongest,
+	});
+
+	/* ---------- viz 3: shortest window with sum >= target ---------- */
+	function traceMin(input) {
+		const { a, t: target } = parseNumsTarget(input, 'a target', '2 3 1 2 4 3 | 7');
+		if (a.some((x) => x <= 0)) throw new Error('This template needs positive numbers only (see the note below).');
+		const S = [];
+		let l = 0, sum = 0, best = Infinity, bestL = 0, bestR = -1;
+		const snap = (line, note, r, extra = {}) => S.push({ a, l, r, sum, bestL, bestR, enter: null, leave: null, valid: sum >= target, line, note, vars: { target, sum, best: best === Infinity ? '∞' : best }, ...extra });
+		snap(3, `Empty window, sum 0. We want the shortest window with sum ≥ ${target}.`, -1);
+		for (let r = 0; r < a.length; r++) {
+			sum += a[r];
+			if (sum < target) {
+				snap(5, `Let in <code>${a[r]}</code>: sum = ${sum} &lt; ${target}. Not valid yet, so keep growing.`, r, { enter: r });
+				continue;
+			}
+			snap(5, `Let in <code>${a[r]}</code>: sum = ${sum} ≥ ${target}. <b>Valid.</b> Now squeeze it from the left while it stays valid.`, r, { enter: r });
+			while (sum >= target) {
+				const len = r - l + 1;
+				const better = len < best;
+				if (better) { best = len; bestL = l; bestR = r; }
+				snap(7, `Window <code>a[${l}..${r}]</code>, length ${len}, sum ${sum}. ${better ? '<b>Shortest so far.</b>' : `Not shorter than ${best}.`}`, r);
+				sum -= a[l];
+				l++;
+				snap([8, 9], sum >= target
+					? `Drop <code>${a[l - 1]}</code>: sum = ${sum}, still ≥ ${target}. Still valid, so record again.`
+					: `Drop <code>${a[l - 1]}</code>: sum = ${sum} &lt; ${target}. Invalid now. Any window ending at ${r} that starts later is even smaller, so stop shrinking and grow <code>r</code>.`, r, { leave: l - 1 });
+			}
+		}
+		snap(best === Infinity ? 13 : 15, best === Infinity ? `No window reaches ${target}. Return <b>0</b>.` : `Done. The shortest window with sum ≥ ${target} is <code>a[${bestL}..${bestR}]</code>, length <b>${best}</b>.`, best === Infinity ? a.length - 1 : bestR, { done: best !== Infinity, l: best === Infinity ? l : bestL });
+		return S;
+	}
+	function renderMin(s, st) {
+		const y = 40;
+		frame(s, st.l, st.r, y, st.done ? 'green' : st.valid ? 'green' : 'blue');
+		s.array('a', st.a, {
+			x: X0, y, w: W, h: W, gap: G,
+			style: (v, i) => (i > st.r && !st.done ? { color: 'ink2' } : windowStyle(st)(v, i)),
+		});
+		if (st.r >= st.l) s.text('sum', cx(st.l) + ((st.r - st.l + 1) * (W + G) - G) / 2, y - 14, `sum ${st.sum}${st.valid ? ' ✓' : ''}`, { size: 12, fill: st.valid || st.done ? 'green' : 'blue', weight: 500 });
+		s.pointer('l', cx(Math.min(st.l, st.a.length - 1)) + W / 2 + (st.l >= st.a.length ? W + G : 0), y + W + 22, 'l', { color: 'blue' });
+		if (st.r >= 0 && !st.done) s.pointer('r', cx(st.r) + W / 2, y + W + 22, st.l === st.r ? '' : 'r', { color: 'red' });
+	}
+	Viz.player('#viz-min', {
+		width: 560, height: 130,
+		label: 'Shortest subarray with sum at least target',
+		code: `
+func minSubArrayLen(target int, a []int) int {
+	best := math.MaxInt
+	sum, l := 0, 0
+	for r, x := range a {
+		sum += x
+		for sum >= target {
+			best = min(best, r-l+1)
+			sum -= a[l]
+			l++
+		}
+	}
+	if best == math.MaxInt {
+		return 0
+	}
+	return best
+}`,
+		input: { label: 'Positive numbers | target', value: '2 3 1 2 4 3 | 7' },
+		build: traceMin,
+		render: renderMin,
+	});
+})();
+</script>
+</body>
+</html>

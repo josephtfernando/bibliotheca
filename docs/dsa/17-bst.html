@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Binary search trees — Bibliotheca</title>
+<meta name="description" content="Binary search trees from first principles: the BST property, search, insert and all three cases of delete, sorted in-order output, validating with bounds, and why balanced trees rotate. In Go, with step-through animations.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="dsa/17-bst">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Data structures &amp; algorithms</a> / Part V / Lesson 17</p>
+
+	<header class="hero">
+		<p class="kicker">Lesson 17 · Trees</p>
+		<h1>Binary search trees</h1>
+		<p class="dek">Binary search that survives inserts and deletes: a tree that keeps itself sorted, the one rule that makes it work, and what goes wrong when it leans.</p>
+		<div class="meta"><span>Reading ≈ 30 min</span><span>Practice ≈ 4 h</span><span>Needs: <a href="16-trees.html">Binary trees</a>, <a href="08-binary-search.html">Binary search</a></span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>The idea</h2>
+	<p>Binary search (<a href="08-binary-search.html">lesson 8</a>) finds anything in a sorted slice in about log₂ n looks. But inserting into a sorted slice means shifting everything after the insertion point: <code>O(n)</code>. A thousand inserts into a million-element slice move about half a billion numbers.</p>
+	<p>Now freeze binary search into a shape. Put the middle element at the top. Hang the middle of the left half below it on the left, the middle of the right half on the right, and so on. Searching walks down from the top, going left or right at each node, exactly like binary search choosing a half. And adding a key no longer moves anything: you walk down to an empty spot and hang it there.</p>
+
+	<figure>
+		<svg class="illus draw" viewBox="0 0 640 220" aria-labelledby="fig1">
+			<title id="fig1">A binary search tree above a number line; each node drops straight down onto its place in sorted order</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round">
+				<line x1="312" y1="36" x2="184" y2="86"/><line x1="328" y1="36" x2="456" y2="86"/>
+				<line x1="168" y1="104" x2="112" y2="138"/><line x1="184" y1="104" x2="240" y2="138"/>
+				<line x1="456" y1="104" x2="400" y2="138"/><line x1="472" y1="104" x2="528" y2="138"/>
+				<circle cx="320" cy="28" r="12"/><circle cx="176" cy="95" r="12"/><circle cx="464" cy="95" r="12"/>
+				<circle cx="104" cy="147" r="12"/><circle cx="248" cy="147" r="12"/><circle cx="392" cy="147" r="12"/><circle cx="536" cy="147" r="12"/>
+				<line x1="60" y1="200" x2="580" y2="200"/>
+				<g stroke="#e7e5df">
+					<line x1="104" y1="160" x2="104" y2="194"/><line x1="176" y1="108" x2="176" y2="194"/><line x1="248" y1="160" x2="248" y2="194"/>
+					<line x1="320" y1="41" x2="320" y2="194"/><line x1="392" y1="160" x2="392" y2="194"/><line x1="464" y1="108" x2="464" y2="194"/><line x1="536" y1="160" x2="536" y2="194"/>
+				</g>
+				<g stroke="#0000ee"><circle cx="104" cy="200" r="2.5"/><circle cx="176" cy="200" r="2.5"/><circle cx="248" cy="200" r="2.5"/><circle cx="320" cy="200" r="2.5"/><circle cx="392" cy="200" r="2.5"/><circle cx="464" cy="200" r="2.5"/><circle cx="536" cy="200" r="2.5"/></g>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif" text-anchor="middle">
+				<text x="320" y="32">40</text><text x="176" y="99">20</text><text x="464" y="99">60</text>
+				<text x="104" y="151">10</text><text x="248" y="151">30</text><text x="392" y="151">50</text><text x="536" y="151">70</text>
+				<text x="400" y="214" fill="#0000ee">sorted order, left to right</text>
+				<text x="232" y="56">smaller</text><text x="408" y="56">larger</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — Squash a binary search tree flat and the keys land in sorted order. Everything left of a node is smaller; everything right of it is larger.</figcaption>
+	</figure>
+
+	<p>A <strong>binary search tree</strong> (BST) is a binary tree with one rule, the <strong>BST property</strong>: for every node, <em>every</em> key in its left subtree is smaller than its key, and <em>every</em> key in its right subtree is larger. Not just its children: the whole subtree. That single rule makes every operation a walk down one path, costing <code>O(h)</code>, where <code>h</code> is the tree's height.</p>
+
+	<div class="note"><span class="label">Keys are unique here</span>
+	<p>This lesson keeps one copy of each key, as sets and maps do. To store duplicates, keep a count in each node rather than inserting the key twice.</p></div>
+
+	<h2><span class="section-no">§ 2</span>Watch it: search, insert, delete</h2>
+	<p>Each node is drawn at its key's place in sorted order, so when the tree changes shape, nodes slide to their new homes. The row at the bottom is the in-order traversal (<a href="16-trees.html">lesson 16</a>): it is always sorted. The default script inserts 65, finds 35, then deletes one node of each kind: a leaf, a node with one child, and a node with two children.</p>
+	<div id="viz-bst"></div>
+	<p>The first two deletions are easy, because the node has at most one child to hand its place to. The third is the interesting one: 50 has two children, so neither can simply move up. Instead 50 is replaced by its <strong>in-order successor</strong>, the next key in sorted order: the smallest key in its right subtree. The successor never has a left child (it is the leftmost node there), so removing it from its old place is one of the easy cases.</p>
+
+	<h2><span class="section-no">§ 3</span>The code</h2>
+<pre><code class="language-go">type TreeNode struct {
+	Val         int
+	Left, Right *TreeNode
+}
+
+func search(n *TreeNode, key int) *TreeNode {
+	for n != nil &amp;&amp; n.Val != key {
+		if key &lt; n.Val {
+			n = n.Left
+		} else {
+			n = n.Right
+		}
+	}
+	return n // nil if key is absent
+}
+
+// insert returns the root of the tree with key added (duplicates are ignored).
+func insert(n *TreeNode, key int) *TreeNode {
+	if n == nil {
+		return &amp;TreeNode{Val: key} // the empty spot where key belongs
+	}
+	if key &lt; n.Val {
+		n.Left = insert(n.Left, key)
+	} else if key &gt; n.Val {
+		n.Right = insert(n.Right, key)
+	}
+	return n
+}
+
+// remove returns the root of the tree with key deleted.
+func remove(n *TreeNode, key int) *TreeNode {
+	if n == nil {
+		return nil // key not found: nothing changes
+	}
+	switch {
+	case key &lt; n.Val:
+		n.Left = remove(n.Left, key)
+	case key &gt; n.Val:
+		n.Right = remove(n.Right, key)
+	case n.Left == nil: // cases 1 and 2: no left child, so the right one (maybe nil) takes n's place
+		return n.Right
+	case n.Right == nil:
+		return n.Left
+	default: // case 3: two children
+		succ := n.Right
+		for succ.Left != nil { // the smallest key in the right subtree
+			succ = succ.Left
+		}
+		n.Val = succ.Val                    // the successor's key moves up...
+		n.Right = remove(n.Right, succ.Val) // ...and its old node is deleted (case 1 or 2)
+	}
+	return n
+}</code></pre>
+	<p>Three details carry the correctness:</p>
+	<ol>
+		<li><strong><code>insert</code> and <code>remove</code> return the new root of the subtree</strong>, and every caller stores it: <code>n.Left = insert(n.Left, key)</code>. That is how a <code>nil</code> spot becomes a node, and how a deleted node's child gets linked to its grandparent. Always call them as <code>root = insert(root, k)</code>: inserting into an empty tree changes the root.</li>
+		<li><strong>A leaf is the case with no left child and no right child.</strong> <code>case n.Left == nil</code> returns <code>n.Right</code>, which is <code>nil</code> for a leaf. So cases 1 and 2 share one line.</li>
+		<li><strong>The successor works because of where it sits.</strong> It is larger than everything in the left subtree (it came from the right) and smaller than everything else in the right subtree (it was the smallest there). Putting it in the deleted node's place keeps the BST property everywhere. The in-order predecessor (the largest key on the left) works equally well.</li>
+	</ol>
+	<p><code>search</code> is written as a loop because it never needs to come back up; <code>insert</code> and <code>remove</code> use recursion because they relink on the way back.</p>
+
+	<h2><span class="section-no">§ 4</span>In-order is sorted</h2>
+	<p>In-order visits the left subtree, then the node, then the right subtree. In a BST that means everything smaller, then the node, then everything larger: sorted order, for every subtree, all the way down. So a BST hands you its keys sorted in <code>O(n)</code>, with no sorting step.</p>
+<pre><code class="language-go">func inorder(n *TreeNode, out []int) []int {
+	if n == nil {
+		return out
+	}
+	out = inorder(n.Left, out)
+	out = append(out, n.Val)
+	return inorder(n.Right, out)
+}</code></pre>
+	<p>Many BST problems are this fact in disguise: the <code>k</code>-th smallest key is the <code>k</code>-th node of an in-order walk (stop early with the iterative version from lesson 16); the minimum difference between any two keys is the minimum difference between <em>neighbours</em> in in-order; the minimum of the whole tree is its leftmost node.</p>
+
+	<h2><span class="section-no">§ 5</span>Validating a BST: the bounds trap</h2>
+	<p>Is a given binary tree a valid BST? The tempting answer checks each node against its two children. It is wrong. Take root 5, with left child 4, and right child 6, whose own children are 3 and 7. Every node is in order with its children: 4 &lt; 5 &lt; 6, and 3 &lt; 6 &lt; 7. But 3 sits in 5's <em>right</em> subtree and is smaller than 5. The property is about whole subtrees.</p>
+	<p>The fix: pass down the range each node must fall in. The root may be anything. Going left from a node with key <code>v</code>, the upper bound becomes <code>v</code>; going right, the lower bound becomes <code>v</code>. Each node checks itself against the bounds inherited from <em>all</em> its ancestors (the pass-down pattern from lesson 16).</p>
+<pre><code class="language-go">func isValidBST(root *TreeNode) bool {
+	var ok func(n *TreeNode, lo, hi int) bool
+	ok = func(n *TreeNode, lo, hi int) bool {
+		if n == nil {
+			return true
+		}
+		if n.Val &lt;= lo || n.Val &gt;= hi {
+			return false
+		}
+		return ok(n.Left, lo, n.Val) &amp;&amp; ok(n.Right, n.Val, hi)
+	}
+	return ok(root, math.MinInt, math.MaxInt)
+}</code></pre>
+	<p>On the tree above, 3 is checked against the range (5, 6) and fails. The strict <code>&lt;=</code> and <code>&gt;=</code> reject duplicates. The starting bounds <code>math.MinInt</code> and <code>math.MaxInt</code> work for LeetCode, whose values fit in 32 bits; if a key could itself be <code>math.MinInt</code>, pass <code>*TreeNode</code> bounds with <code>nil</code> for “no bound”. An equally good check: do an in-order walk and confirm every key is larger than the previous one.</p>
+
+	<h2><span class="section-no">§ 6</span>When a BST becomes a list</h2>
+	<p>Insert 1, 2, 3, 4, 5 in that order. Each key is larger than everything so far, so each goes to the right of the last one. The “tree” is a chain of height 4, and searching it is a linear scan. Insert 1,000 sorted keys and the height is 999. Every <code>O(h)</code> operation has become <code>O(n)</code>, and the recursion goes 1,000 frames deep.</p>
+	<p>Sorted or nearly sorted input is common in real data (timestamps, IDs), so this is not a theoretical worry. The shape of a plain BST depends entirely on the order of insertion. Random order gives an expected height of about 2.99 · log₂ n, but no guarantee.</p>
+
+	<h2><span class="section-no">§ 7</span>Balanced trees: rotations</h2>
+	<p>A <strong>balanced</strong> BST repairs its shape as it goes, keeping the height <code>O(log n)</code> whatever the insertion order. The tool is the <strong>rotation</strong>: a local relinking of three pointers that lifts one node above its parent. The in-order sequence is unchanged, so the BST property survives; only the heights change.</p>
+<pre><code class="language-go">type Node struct {
+	Key         int
+	Height      int // edges on the longest path down; a leaf is 0
+	Left, Right *Node
+}
+
+// rotateRight lifts y's left child x above y. In-order is unchanged.
+func rotateRight(y *Node) *Node {
+	x := y.Left
+	y.Left = x.Right // keys between x and y move across
+	x.Right = y
+	update(y)
+	update(x)
+	return x // the new root of this subtree
+}</code></pre>
+	<p>Here <code>update(n)</code> recomputes <code>n.Height</code> from its children; <code>y</code> goes first because it is now below <code>x</code>. <code>rotateLeft</code> is the mirror image. Why does <code>x.Right</code> move to <code>y.Left</code>? Its keys are larger than <code>x</code> and smaller than <code>y</code>; after the rotation, the left of <code>y</code> is exactly the place for keys in that range.</p>
+	<p>An <strong>AVL tree</strong> keeps, at every node, the heights of the two subtrees within 1 of each other. After an insert, walk back up; the first node that breaks the rule gets one rotation (if the new key went to the outside: left of left, or right of right) or two (if it went to the inside: left then right, or right then left). Watch it on sorted input, the case that ruins a plain BST:</p>
+	<div id="viz-avl"></div>
+	<p>That is all the intuition you need for now. The famous alternative, the <strong>red-black tree</strong>, colours each node red or black and rebalances with rotations and recolourings under looser rules (height at most about 2 log₂ n, but fewer rotations per update). It is what C++'s <code>std::map</code> and Java's <code>TreeMap</code> are usually built on.</p>
+	<p>Go's standard library has no balanced search tree. When you need an ordered set in Go, the usual choices are: a sorted slice with <code>slices.BinarySearch</code> and <code>slices.Insert</code> (fine when inserts are rare or <code>n</code> is small), a heap when you only need the minimum (<a href="18-heaps.html">next lesson</a>), or a short balanced tree of your own, such as a treap. In contests, problems that need an ordered set are often solved offline with sorting and a Fenwick tree instead (<a href="31-segment-trees.html">lesson 31</a>).</p>
+
+	<h2><span class="section-no">§ 8</span>Recognising it, and the usual bugs</h2>
+	<ul>
+		<li><strong>“Sorted”, “k-th smallest”, “closest value”, “range of keys”</strong> on a BST: an in-order walk, or a walk down one path using the property.</li>
+		<li><strong>“Next larger / previous smaller” while elements are added and removed</strong>: an ordered set. In Go, think about whether a sorted slice, a heap or an offline approach will do.</li>
+		<li><strong>Bug: forgetting to store the result.</strong> <code>insert(root, k)</code> on its own line loses the new node when <code>root</code> was <code>nil</code>. Write <code>root = insert(root, k)</code>.</li>
+		<li><strong>Bug: checking only the children</strong> when validating. Pass the bounds down.</li>
+		<li><strong>Bug: deleting with two children by promoting one child.</strong> Moving the right child up leaves the left subtree with nowhere to go. Use the successor.</li>
+		<li><strong>Bug: assuming <code>O(log n)</code>.</strong> A plain BST is <code>O(h)</code>. Ask what order the keys arrive in.</li>
+	</ul>
+
+	<h2><span class="section-no">§ 9</span>Complexity</h2>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Operation</th><th>Plain BST</th><th>Balanced (AVL, red-black)</th></tr></thead>
+		<tbody>
+			<tr><td>Search, insert, delete</td><td><code>O(h)</code>: <code>O(log n)</code> if bushy, <code>O(n)</code> if a chain</td><td><code>O(log n)</code> guaranteed</td></tr>
+			<tr><td>Minimum, maximum, successor</td><td><code>O(h)</code></td><td><code>O(log n)</code></td></tr>
+			<tr><td>All keys in sorted order</td><td><code>O(n)</code></td><td><code>O(n)</code></td></tr>
+			<tr><td>Validate</td><td><code>O(n)</code> time, <code>O(h)</code> stack</td><td>—</td></tr>
+		</tbody>
+	</table></div>
+	<p>Compare with a sorted slice: search <code>O(log n)</code> but insert and delete <code>O(n)</code>. A balanced BST is the structure that makes all three logarithmic.</p>
+
+	<h2><span class="section-no">§ 10</span>Check yourself</h2>
+	<p>Answer out loud before you open each one.</p>
+	<details class="recall"><summary><span>State the BST property exactly.</span></summary><div class="a">For every node, all keys in its left subtree are smaller than its key and all keys in its right subtree are larger. The whole subtrees, not just the children.</div></details>
+	<details class="recall"><summary><span>What are the three cases of delete, and what replaces the node in each?</span></summary><div class="a">A leaf: nothing (<code>nil</code>). One child: that child, with its whole subtree. Two children: the in-order successor (smallest key of the right subtree), whose old node is then removed with case 1 or 2.</div></details>
+	<details class="recall"><summary><span>Why can the in-order successor of a node with two children never have a left child?</span></summary><div class="a">It is found by going right once, then left as far as possible. If it had a left child, we would have kept going left.</div></details>
+	<details class="recall"><summary><span>Root 5, left 4, right 6, and 6 has children 3 and 7. Valid BST? Why does the children-only check say yes?</span></summary><div class="a">Not valid: 3 is in 5's right subtree but smaller than 5. Each node is in order with its own children, which is all the children-only check looks at. Bounds catch it: 3 must lie in (5, 6).</div></details>
+	<details class="recall"><summary><span>What does a rotation change, and what does it leave alone?</span></summary><div class="a">It changes the shape (which node is the parent, and the heights). It leaves the in-order sequence unchanged, so the BST property still holds.</div></details>
+
+	<div class="noai"><span class="label">Drill by hand · AI off</span>
+	<p>Do these with no assistant, no autocomplete, and no peeking at the code above. Paper is fine for the traces. Tick each one as you finish; your progress is saved on this device.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="drill-1" aria-label="Drill 1 done"><div><p><strong>Trace on paper.</strong> Insert <code>8 3 10 1 6 14 4 7 13</code> into an empty BST and draw it. Then delete 3, then 8, redrawing after each. Write the in-order sequence at the end.</p>
+		<details class="recall"><summary><span>Check your trace</span></summary><div class="a">8 has children 3 and 10; 3 has 1 and 6; 6 has 4 and 7; 10 has right child 14, whose left is 13. Delete 3 (two children): successor 4 takes its place; 6's left becomes empty. Delete 8: successor 10 takes the root; 10's old spot is taken by its right child 14. In-order: <code>1 4 6 7 10 13 14</code>.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-2" aria-label="Drill 2 done"><div><p><strong>Blank file, twenty-five minutes.</strong> Write <code>insert</code>, <code>search</code>, <code>remove</code> and <code>inorder</code> from memory. Test: delete from an empty tree, delete the only node, delete the root with two children, delete a key that isn't there. Check the in-order output after every step.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-3" aria-label="Drill 3 done"><div><p><strong>Validate.</strong> Write <code>isValidBST</code> with bounds, then again with an in-order walk. Build the 5 / 4 / 6 / 3 / 7 tree by hand and confirm both say <code>false</code>.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-4" aria-label="Drill 4 done"><div><p><strong>Watch it degrade.</strong> Insert 0 to 9,999 in order into your BST and print the height. Then insert them in a shuffled order (<code>rand.Perm</code>) and print it again. Explain the two numbers.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-5" aria-label="Drill 5 done"><div><p><strong>Rotate on paper.</strong> Draw <code>y</code> with left child <code>x</code>; give <code>x</code> subtrees A and B, and <code>y</code> right subtree C. Rotate right. Write the in-order sequence before and after and check it didn't change.</p>
+		<details class="recall"><summary><span>Check your drawing</span></summary><div class="a">After: <code>x</code> on top, A on its left, <code>y</code> on its right; <code>y</code> has B on its left and C on its right. In-order before and after: A, x, B, y, C.</div></details></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 11</span>Problems</h2>
+	<p>Do them in order. Give each one 30–45 minutes of honest effort before reading any hint. For each, say first which fact you are using: the property, or in-order is sorted.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th></th><th>Problem</th><th>Where</th><th>Level</th><th>Why it's here</th></tr></thead>
+		<tbody>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-700" aria-label="Done"></td><td><a href="https://leetcode.com/problems/search-in-a-binary-search-tree/">700. Search in a Binary Search Tree</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>The walk down one path.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-108" aria-label="Done"></td><td><a href="https://leetcode.com/problems/convert-sorted-array-to-binary-search-tree/">108. Convert Sorted Array to Binary Search Tree</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Fig. 1, built by recursion on the middle.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-530" aria-label="Done"></td><td><a href="https://leetcode.com/problems/minimum-absolute-difference-in-bst/">530. Minimum Absolute Difference in BST</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>In-order neighbours.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-701" aria-label="Done"></td><td><a href="https://leetcode.com/problems/insert-into-a-binary-search-tree/">701. Insert into a Binary Search Tree</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Return the new subtree root.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-450" aria-label="Done"></td><td><a href="https://leetcode.com/problems/delete-node-in-a-bst/">450. Delete Node in a BST</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>All three cases.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-98" aria-label="Done"></td><td><a href="https://leetcode.com/problems/validate-binary-search-tree/">98. Validate Binary Search Tree</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>The bounds trap.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-230" aria-label="Done"></td><td><a href="https://leetcode.com/problems/kth-smallest-element-in-a-bst/">230. Kth Smallest Element in a BST</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Stop an in-order walk early.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-235" aria-label="Done"></td><td><a href="https://leetcode.com/problems/lowest-common-ancestor-of-a-binary-search-tree/">235. Lowest Common Ancestor of a BST</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Where the two searches split.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-173" aria-label="Done"></td><td><a href="https://leetcode.com/problems/binary-search-tree-iterator/">173. Binary Search Tree Iterator</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>The iterative in-order, paused.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1382" aria-label="Done"></td><td><a href="https://leetcode.com/problems/balance-a-binary-search-tree/">1382. Balance a Binary Search Tree</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>In-order out, then problem 108 back in.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-96" aria-label="Done"></td><td><a href="https://leetcode.com/problems/unique-binary-search-trees/">96. Unique Binary Search Trees</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Count shapes by choosing the root. Preview of DP.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-99" aria-label="Done"></td><td><a href="https://leetcode.com/problems/recover-binary-search-tree/">99. Recover Binary Search Tree</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Find the two out-of-order in-order neighbours.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc217_d" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc217/tasks/abc217_d">ABC217 D. Cutting Woods</a></td><td>AtCoder</td><td><span class="tag medium">400 pts</span></td><td>Needs an ordered set: try it offline in Go.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1091" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1091">Concert Tickets</a></td><td>CSES</td><td><span class="tag hard">Hard</span></td><td>“Largest key ≤ x, then delete it”, 2·10⁵ times.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1163" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1163">Traffic Lights</a></td><td>CSES</td><td><span class="tag hard">Hard</span></td><td>Neighbours of a new key in a sorted set.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-675D" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/675/D">675D. Tree Construction</a></td><td>Codeforces</td><td><span class="tag hard">1800</span></td><td>Find each insert's parent without building the tree.</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 12</span>Go deeper</h2>
+	<ul>
+		<li><a href="https://visualgo.net/en/bst">VisuAlgo — Binary Search Tree and AVL Tree</a>. Insert and delete your own keys, and switch to AVL to watch the rotations.</li>
+		<li><a href="https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/">MIT 6.006 (Spring 2020)</a> — the lectures “Binary Trees, Part 1” and “Binary Trees, Part 2: AVL”. Rotations and the height proof, done properly.</li>
+		<li><a href="https://cp-algorithms.com/data_structures/treap.html">cp-algorithms — Treap</a>. A balanced BST short enough to write in a contest; the Go answer to “I need an ordered set”.</li>
+	</ul>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've read this lesson and done the drills.</label>
+
+	<nav class="pager" aria-label="Lessons">
+		<a class="prev" href="16-trees.html"><small>Previous</small>16 · Binary trees &amp; traversals</a>
+		<a class="next" href="18-heaps.html"><small>Next</small>18 · Heaps &amp; priority queues</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+<script>
+(function () {
+	// nodes are keyed by their key: keys are unique, so a node keeps its key across reshapes
+	const clone = (n) => n && { id: n.id, v: n.v, h: n.h, left: clone(n.left), right: clone(n.right) };
+	const mk = (v) => ({ id: 'k' + v, v, h: 0, left: null, right: null });
+	const size = (n) => (n ? 1 + size(n.left) + size(n.right) : 0);
+	const keysIn = (n, out = []) => (n ? (keysIn(n.left, out), out.push(n.v), keysIn(n.right, out), out) : out);
+	const plainInsert = (n, v) => {
+		if (!n) return mk(v);
+		if (v < n.v) n.left = plainInsert(n.left, v);
+		else if (v > n.v) n.right = plainInsert(n.right, v);
+		return n;
+	};
+	const num = (t) => {
+		const v = Number(t);
+		if (!Number.isInteger(v) || Math.abs(v) > 99) throw new Error(`“${t}” is not a whole number from −99 to 99.`);
+		return v;
+	};
+	// draw a tree; look(node) gives each node's style. Returns layout facts.
+	function drawTree(s, root, look, { label } = {}) {
+		const n = Math.max(size(root), 3);
+		const pos = s.treeLayout(root, { width: n * 46, top: 24, gap: 62 });
+		let deepest = 24;
+		const walk = (x) => {
+			if (!x) return;
+			const p = pos.get(x.id);
+			deepest = Math.max(deepest, p.y);
+			for (const ch of [x.left, x.right]) if (ch) {
+				const q = pos.get(ch.id);
+				s.edge(`e:${ch.id}`, p.x, p.y, q.x, q.y, { r1: 18, r2: 18, color: 'rule', sw: 1.4 });
+			}
+			s.node(x.id, p.x, p.y, x.v, { r: 18, ...look(x) });
+			if (label) s.text(`${x.id}:h`, p.x + 22, p.y - 18, label(x), { size: 10, fill: 'muted' });
+			walk(x.left);
+			walk(x.right);
+		};
+		walk(root);
+		return { width: n * 46, deepest };
+	}
+
+	/* ---------- viz 1: search, insert, delete ---------- */
+	function traceBST(input) {
+		const [keyPart, opPart = ''] = String(input).split('|');
+		const keys = keyPart.trim().split(/[\s,]+/).filter(Boolean).map(num);
+		const ops = opPart.split(',').map((o) => o.trim()).filter(Boolean).map((o) => {
+			const m = o.match(/^(ins|insert|add|find|search|del|delete|remove)\s+(-?\d+)$/i);
+			if (!m) throw new Error(`Can't read “${o}”. Use ins 5, find 5 or del 5, separated by commas.`);
+			return { op: m[1].slice(0, 3).toLowerCase().replace('ser', 'fin').replace('add', 'ins').replace('rem', 'del'), k: num(m[2]) };
+		});
+		if (!keys.length) throw new Error('Give some keys first, e.g. 50 30 70 | del 30');
+		let root = null;
+		keys.forEach((k) => (root = plainInsert(root, k)));
+		if (size(root) + ops.filter((o) => o.op === 'ins').length > 12) throw new Error('Keep it to 12 nodes or fewer so it fits on a phone.');
+		const S = [];
+		const snap = (line, note, marks = {}) => S.push({ root: clone(root), marks, line, note, vars: { nodes: size(root), ...(marks.vars || {}) } });
+		snap(null, `A BST built by inserting <code>${keys.join(' ')}</code> in that order. Each node sits above its place in sorted order; the bottom row is the in-order walk.`);
+		for (const { op, k } of ops) {
+			// walk down from the root, one comparison per step
+			const path = [];
+			let parent = null, n = root;
+			while (n && n.v !== k) {
+				const left = k < n.v;
+				snap(left ? [6, 7] : [8, 9], `${op === 'ins' ? 'Insert' : op === 'del' ? 'Delete' : 'Find'} ${k}: at ${n.v}. ${k} ${left ? '&lt;' : '&gt;'} ${n.v}, so ${k} can only be in the <b>${left ? 'left' : 'right'}</b> subtree. The other side is never looked at.`, { cur: n.id, path: path.slice(), vars: { key: k } });
+				path.push(n.id);
+				parent = n;
+				n = left ? n.left : n.right;
+			}
+			if (op === 'fin') {
+				if (n) snap(null, `Found ${k} after ${path.length + 1} comparison${path.length ? 's' : ''}: one per level, never more than the height.`, { found: n.id, path, vars: { key: k } });
+				else snap([2, 3], `Reached an empty spot: ${k} is not in the tree. ${path.length} comparisons, one path.`, { path, vars: { key: k } });
+				continue;
+			}
+			if (op === 'ins') {
+				if (n) { snap(null, `${k} is already in the tree; a set keeps one copy, so nothing changes.`, { found: n.id, path, vars: { key: k } }); continue; }
+				const node = mk(k);
+				if (!parent) root = node; else if (k < parent.v) parent.left = node; else parent.right = node;
+				snap(null, `Fell off the tree at an empty ${parent ? (k < parent.v ? 'left' : 'right') + ` child of ${parent.v}` : 'root'}. That is exactly where ${k} belongs: hang it there. No other node moved.`, { fresh: node.id, path, vars: { key: k } });
+				continue;
+			}
+			// delete
+			if (!n) { snap([2, 3], `Reached an empty spot: ${k} is not in the tree, so there is nothing to delete.`, { path, vars: { key: k } }); continue; }
+			const relink = (child) => { if (!parent) root = child; else if (parent.left === n) parent.left = child; else parent.right = child; };
+			if (!n.left && !n.right) {
+				snap([10, 11], `Found ${k}. <b>Case 1: a leaf.</b> Nothing hangs below it, so just remove it: its parent's pointer becomes <code>nil</code>.`, { doomed: n.id, path, vars: { key: k } });
+				relink(null);
+				snap(null, `${k} is gone. The in-order row lost one cell and is still sorted.`, { path, vars: { key: k } });
+			} else if (!n.left || !n.right) {
+				const child = n.left || n.right;
+				snap(n.left ? [12, 13] : [10, 11], `Found ${k}. <b>Case 2: one child</b> (${child.v}). Its whole subtree takes ${k}'s place. Everything in it was already on the correct side of ${parent ? parent.v : 'every ancestor'}, so the property still holds.`, { doomed: n.id, sub: child.id, path, vars: { key: k } });
+				relink(child);
+				snap(null, `${child.v}'s subtree moved up one level. No keys were compared or reordered; only one pointer changed.`, { sub: child.id, path, vars: { key: k } });
+			} else {
+				const sp = [];
+				let sc = n.right;
+				while (sc.left) { sp.push(sc.id); sc = sc.left; }
+				snap([15, 16, 17, 18], `Found ${k}. <b>Case 3: two children.</b> Neither can just move up. Find the in-order successor: go right once, then left until you can't. It is <b>${sc.v}</b>, the next key after ${k} in sorted order.`, { doomed: n.id, succ: sc.id, spath: sp, path, vars: { key: k, succ: sc.v } });
+				// remove the successor from the right subtree (it has no left child), then put it in n's place
+				const removeMin = (x) => (x.left ? ((x.left = removeMin(x.left)), x) : x.right);
+				const rest = removeMin(n.right);
+				const moved = { id: sc.id, v: sc.v, h: 0, left: n.left, right: rest };
+				relink(moved);
+				snap([19, 20], `${sc.v} takes ${k}'s place. It is bigger than everything on the left (it came from the right) and smaller than everything else on the right (it was the smallest there). Its old spot ${sc.right ? `goes to its right child ${sc.right.v}: case 2` : 'is simply emptied: case 1'}.`, { succ: sc.id, path, vars: { key: k, succ: sc.v } });
+			}
+		}
+		snap(null, `Done. However the tree changed, the in-order row stayed sorted: that is the BST property at work.`);
+		return S;
+	}
+	function renderBST(s, st) {
+		const m = st.marks;
+		const path = new Set(m.path || []), spath = new Set(m.spath || []);
+		const inSub = new Set();
+		const findSub = (x, on) => { if (!x) return; if (x.id === m.sub) on = true; if (on) inSub.add(x.id); findSub(x.left, on); findSub(x.right, on); };
+		findSub(st.root, false);
+		const t = drawTree(s, st.root, (x) =>
+			x.id === m.doomed ? { fill: 'redWash', stroke: 'red', color: 'red', sw: 2 } :
+			x.id === m.succ ? { fill: 'blueWash', stroke: 'blue', color: 'blue', sw: 2 } :
+			x.id === m.found || x.id === m.fresh ? { fill: 'greenWash', stroke: 'green', color: 'green', sw: 2 } :
+			x.id === m.cur ? { fill: 'mark', stroke: 'ink', sw: 2 } :
+			inSub.has(x.id) ? { fill: 'blueWash', stroke: 'blue' } :
+			path.has(x.id) || spath.has(x.id) ? { fill: 'amberWash', stroke: 'amber' } : {});
+		const keys = keysIn(st.root);
+		const cw = 30, gap = 4, x0 = t.width / 2 - (keys.length * (cw + gap) - gap) / 2;
+		const y = Math.max(24 + 4 * 62 + 10, t.deepest + 46);
+		s.text('io-l', x0 - 32, y + cw / 2, 'in-order', { size: 11, fill: 'muted' });
+		s.array('io', keys, { x: x0, y, w: cw, h: cw, gap, size: 12, index: false, keys: (v) => v,
+			style: (v) => ('k' + v === m.doomed ? { fill: 'redWash', stroke: 'red', color: 'red' } : 'k' + v === m.fresh ? { fill: 'greenWash', stroke: 'green', color: 'green' } : {}) });
+	}
+	Viz.player('#viz-bst', {
+		width: 560, height: 340,
+		label: 'Binary search tree: search, insert and the three cases of delete',
+		code: `
+func remove(n *TreeNode, key int) *TreeNode {
+	if n == nil {
+		return nil
+	}
+	switch {
+	case key < n.Val:
+		n.Left = remove(n.Left, key)
+	case key > n.Val:
+		n.Right = remove(n.Right, key)
+	case n.Left == nil:
+		return n.Right
+	case n.Right == nil:
+		return n.Left
+	default:
+		succ := n.Right
+		for succ.Left != nil {
+			succ = succ.Left
+		}
+		n.Val = succ.Val
+		n.Right = remove(n.Right, succ.Val)
+	}
+	return n
+}`,
+		input: { label: 'Keys | operations', value: '50 30 70 20 40 60 80 35 | ins 65, find 35, del 20, del 40, del 50' },
+		build: traceBST,
+		render: renderBST,
+	});
+
+	/* ---------- viz 2: AVL insertion with rotations ---------- */
+	function traceAVL(input) {
+		const keys = String(input).trim().split(/[\s,]+/).filter(Boolean).map(num);
+		if (!keys.length || keys.length > 10) throw new Error('Insert 1 to 10 keys, e.g. 1 2 3 4 5 6 7');
+		const H = (n) => (n ? n.h : -1);
+		const upd = (n) => (n.h = 1 + Math.max(H(n.left), H(n.right)));
+		const rotR = (y) => { const x = y.left; y.left = x.right; x.right = y; upd(y); upd(x); return x; };
+		const rotL = (x) => { const y = x.right; x.right = y.left; y.left = x; upd(x); upd(y); return y; };
+		let root = null, plain = null;
+		const S = [];
+		const plainH = () => (function h(n) { return n ? 1 + Math.max(h(n.left), h(n.right)) : -1; })(plain);
+		const snap = (line, note, marks = {}) => S.push({ root: clone(root), marks, line, note, vars: { height: H(root), 'plain BST height': plain ? plainH() : -1 } });
+		for (const k of keys) {
+			const path = [];
+			let n = root;
+			while (n && n.v !== k) { path.push(n); n = k < n.v ? n.left : n.right; }
+			if (n) { snap(null, `${k} is already in the tree. Nothing to do.`, { fresh: n.id }); continue; }
+			plain = plainInsert(plain, k);
+			const node = mk(k);
+			const par = path[path.length - 1];
+			if (!par) root = node; else if (k < par.v) par.left = node; else par.right = node;
+			for (let i = path.length - 1; i >= 0; i--) upd(path[i]); // heights first, to find the imbalance
+			const bad = [...path].reverse().find((z) => Math.abs(H(z.left) - H(z.right)) > 1);
+			snap(null, `Insert ${k} as in a plain BST: walk down and hang it at the empty spot.${bad ? '' : ' Walking back up, every node\'s two subtrees still differ in height by at most 1. No repair needed.'}`, { fresh: node.id, path: path.map((p) => p.id) });
+			if (!bad) continue;
+			const bf = H(bad.left) - H(bad.right);
+			const zi = path.indexOf(bad);
+			const attach = (sub) => { const p = path[zi - 1]; if (!p) root = sub; else if (p.left === bad) p.left = sub; else p.right = sub; };
+			const side = bf > 1 ? 'left' : 'right';
+			const outer = bf > 1 ? k < bad.left.v : k > bad.right.v;
+			snap(null, `Walking back up, <b>${bad.v}</b> is out of balance: its ${side} subtree is height ${Math.max(H(bad.left), H(bad.right))}, its other is ${Math.min(H(bad.left), H(bad.right))}. ${k} went to the <b>${outer ? 'outside' : 'inside'}</b> (${side} of ${side === 'left' ? 'left' : 'right'}${outer ? '' : ', then ' + (side === 'left' ? 'right' : 'left')}), so ${outer ? 'one rotation fixes it' : 'it takes two rotations'}.`, { doomed: bad.id, fresh: node.id });
+			if (bf > 1) {
+				if (!outer) {
+					const c = bad.left.right;
+					bad.left = rotL(bad.left);
+					snap(null, `First, rotate <b>left</b> at ${bad.left.left.v}: ${c.v} moves up. Now the heavy path is a straight line (left of left), the easy case.`, { doomed: bad.id, moved: c.id });
+				}
+				const x = bad.left;
+				attach(rotR(bad));
+				snap(null, `Rotate <b>right</b> at ${bad.v}: its left child ${x.v} moves up and ${bad.v} becomes ${x.v}'s right child. ${x.v}'s old right subtree crosses over to become ${bad.v}'s left. The in-order row didn't change; the height did.`, { moved: x.id });
+			} else {
+				if (!outer) {
+					const c = bad.right.left;
+					bad.right = rotR(bad.right);
+					snap(null, `First, rotate <b>right</b> at ${bad.right.right.v}: ${c.v} moves up. Now the heavy path is a straight line (right of right), the easy case.`, { doomed: bad.id, moved: c.id });
+				}
+				const y = bad.right;
+				attach(rotL(bad));
+				snap(null, `Rotate <b>left</b> at ${bad.v}: its right child ${y.v} moves up and ${bad.v} becomes ${y.v}'s left child. ${y.v}'s old left subtree crosses over to become ${bad.v}'s right. The in-order row didn't change; the height did.`, { moved: y.id });
+			}
+			for (let i = zi - 1; i >= 0; i--) upd(path[i]);
+		}
+		snap(null, `All ${size(root)} keys in, height <b>${H(root)}</b>. A plain BST given the same keys in the same order has height <b>${plainH()}</b>.`);
+		return S;
+	}
+	function renderAVL(s, st) {
+		const m = st.marks;
+		const path = new Set(m.path || []);
+		const t = drawTree(s, st.root, (x) =>
+			x.id === m.doomed ? { fill: 'redWash', stroke: 'red', color: 'red', sw: 2 } :
+			x.id === m.moved ? { fill: 'blueWash', stroke: 'blue', color: 'blue', sw: 2 } :
+			x.id === m.fresh ? { fill: 'mark', stroke: 'ink', sw: 2 } :
+			path.has(x.id) ? { fill: 'amberWash', stroke: 'amber' } : {}, { label: (x) => `h${x.h}` });
+		const keys = keysIn(st.root);
+		const cw = 30, gap = 4, x0 = t.width / 2 - (keys.length * (cw + gap) - gap) / 2;
+		const y = Math.max(24 + 4 * 62 + 10, t.deepest + 46);
+		s.text('io-l', x0 - 32, y + cw / 2, 'in-order', { size: 11, fill: 'muted' });
+		s.array('io', keys, { x: x0, y, w: cw, h: cw, gap, size: 12, index: false, keys: (v) => v });
+	}
+	Viz.player('#viz-avl', {
+		width: 520, height: 340,
+		label: 'AVL tree insertion with rotations',
+		code: `
+func rotateRight(y *Node) *Node {
+	x := y.Left
+	y.Left = x.Right
+	x.Right = y
+	update(y)
+	update(x)
+	return x
+}`,
+		input: { label: 'Keys to insert, in order', value: '10 20 30 40 50 25' },
+		build: traceAVL,
+		render: renderAVL,
+	});
+})();
+</script>
+</body>
+</html>

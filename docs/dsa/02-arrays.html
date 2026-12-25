@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Arrays, slices &amp; memory — Bibliotheca</title>
+<meta name="description" content="Arrays from the memory up: contiguous storage, indexing as address arithmetic, Go slice headers, append and capacity doubling, aliasing, 2D slices, in-place reversal and rotation. In Go, with step-through animations.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="dsa/02-arrays">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Data structures &amp; algorithms</a> / Part I / Lesson 02</p>
+
+	<header class="hero">
+		<p class="kicker">Lesson 02 · Foundations</p>
+		<h1>Arrays, slices &amp; memory</h1>
+		<p class="dek">Why <code>a[i]</code> costs the same for any <code>i</code>, what a Go slice really is, and the one sharing bug that will otherwise cost you an afternoon.</p>
+		<div class="meta"><span>Reading ≈ 30 min</span><span>Practice ≈ 4 h</span><span>Needs: <a href="01-complexity.html">Big-O</a></span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>The idea</h2>
+	<p>A street where every house is exactly 8 metres wide and the first one starts at the corner. To find house number 500 you don't walk past 499 houses: you measure 500 × 8 = 4,000 metres from the corner and you're there. One multiplication, however long the street.</p>
+	<p>Memory is that street. An <strong>array</strong> is a block of equal-sized slots, one after another with no gaps (<strong>contiguous</strong>). Each Go <code>int</code> takes 8 bytes. If the array starts at address <code>base</code>, element <code>i</code> lives at <code>base + i × 8</code>. The machine computes that in one step, so reading or writing <code>a[i]</code> is <code>O(1)</code> for every <code>i</code>. That one fact is why arrays are the fastest structure there is, and why almost every other structure is built on top of one.</p>
+
+	<figure>
+		<svg class="illus draw" viewBox="0 30 470 160" aria-labelledby="fig1">
+			<title id="fig1">Six 8-byte slots side by side at addresses 1000, 1008, up to 1040; the slot for index 3 is found at 1000 plus 3 times 8</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+				<path d="M40 70 L430 70 L430 120 L40 120 Z"/>
+				<path d="M105 70 L105 120"/><path d="M170 70 L170 120"/><path d="M235 70 L235 120"/><path d="M300 70 L300 120"/><path d="M365 70 L365 120"/>
+				<path d="M237 72 L298 72 L298 118 L237 118 Z" stroke="#0000ee" stroke-width="1.6"/>
+				<path d="M40 140 C80 158 200 160 262 126" stroke="#0000ee"/><path d="M252 128 L264 124 L259 136" stroke="#0000ee"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif" text-anchor="middle">
+				<text x="72" y="99" fill="#141414">a[0]</text><text x="137" y="99" fill="#141414">a[1]</text><text x="202" y="99" fill="#141414">a[2]</text>
+				<text x="267" y="99" fill="#0000ee">a[3]</text><text x="332" y="99" fill="#141414">a[4]</text><text x="397" y="99" fill="#141414">a[5]</text>
+				<text x="40" y="62">1000</text><text x="105" y="62">1008</text><text x="170" y="62">1016</text><text x="235" y="62">1024</text><text x="300" y="62">1032</text><text x="365" y="62">1040</text>
+				<text x="150" y="176" fill="#0000ee">base + 3 × 8 = 1000 + 24 = 1024</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — An array of six <code>int</code>s. The address of any element is one multiply and one add away.</figcaption>
+	</figure>
+
+	<p>The price of contiguity: the block can't grow in place, because the memory after it may already belong to something else. To add an element to a full array you must get a bigger block and copy everything over. Go's <strong>slices</strong> do that for you, and the rest of this lesson is about how.</p>
+
+	<h2><span class="section-no">§ 2</span>Watch it: <code>append</code> and capacity</h2>
+	<p>A Go slice is a small <strong>header</strong> of three words: a <strong>pointer</strong> to the first element in a backing array, a <strong>length</strong> (how many elements you can use) and a <strong>capacity</strong> (how many fit before the array is full). <code>append</code> writes into spare capacity when there is some, and otherwise allocates a bigger array and copies. Watch the <code>copies</code> counter.</p>
+	<div id="viz-append"></div>
+	<p>The expensive appends (full copies) happen when the length reaches 1, 2, 4, 8…; in between, appends are a single write. Over <code>n</code> appends the copying adds up to less than <code>2n</code>, which is why <code>append</code> is <strong>amortised <code>O(1)</code></strong>. The real runtime starts at a slightly different capacity depending on Go version and element size, and grows more slowly than doubling for large slices, but the shape is this one. If you know the final size, say so up front with <code>make([]int, 0, n)</code> and no copy ever happens.</p>
+
+	<h3>Two slices, one array</h3>
+	<p>Slicing <code>a[1:3]</code> does not copy anything. It makes a new header pointing into the <em>same</em> backing array. Writes through either slice are visible through both, until an <code>append</code> runs out of capacity and quietly moves one of them somewhere else.</p>
+	<div id="viz-alias"></div>
+	<p>Step 4 is the bug: appending to <code>b</code> overwrote <code>a[3]</code>, because <code>b</code> still had spare capacity and that capacity <em>was</em> <code>a</code>'s memory. Step 5 is the other half: the same kind of call now detaches <code>b</code>, so from then on writes no longer share. Whether two slices alias can depend on capacity, which is why this bug comes and goes.</p>
+
+	<h2><span class="section-no">§ 3</span>The code</h2>
+	<p>Two in-place tools you will use constantly: reversing, and rotating by reversing three times.</p>
+<pre><code class="language-go">// reverse reverses a in place: swap the ends, walk inwards.
+func reverse(a []int) {
+	for i, j := 0, len(a)-1; i &lt; j; i, j = i+1, j-1 {
+		a[i], a[j] = a[j], a[i]
+	}
+}
+
+// rotate moves every element k places to the right, wrapping around.
+func rotate(a []int, k int) {
+	n := len(a)
+	if n == 0 {
+		return
+	}
+	k %= n
+	reverse(a)
+	reverse(a[:k])
+	reverse(a[k:])
+}</code></pre>
+	<p>What carries the correctness:</p>
+	<ol>
+		<li><strong><code>i &lt; j</code>, not <code>i &lt;= j</code> or <code>i &lt; n</code>.</strong> Each swap fixes two elements. Walk all the way to <code>n</code> and you swap every pair twice, putting the slice back as it was.</li>
+		<li><strong><code>reverse(a[:k])</code> changes <code>a</code>.</strong> A sub-slice shares the backing array, so reversing a window of <code>a</code> in place is free: no copies, no index offsets. This is aliasing working for you.</li>
+		<li><strong><code>k %= n</code>.</strong> Rotating by <code>n</code> is doing nothing, so only <code>k mod n</code> matters. Without it, <code>a[:k]</code> panics when <code>k &gt; n</code>. The <code>n == 0</code> guard avoids dividing by zero.</li>
+	</ol>
+	<p>Why three reversals rotate: take <code>[1 2 3 4 5 6 7]</code> and <code>k = 3</code>. Reversing all of it puts the last three at the front, but backwards: <code>[7 6 5 | 4 3 2 1]</code>. Reversing each part fixes the order inside it: <code>[5 6 7 | 1 2 3 4]</code>. <code>O(n)</code> time, <code>O(1)</code> extra space.</p>
+
+	<h2><span class="section-no">§ 4</span>Slices, precisely</h2>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Expression</th><th>len</th><th>cap</th><th>Shares memory with</th></tr></thead>
+		<tbody>
+			<tr><td><code>make([]int, n)</code></td><td><code>n</code></td><td><code>n</code></td><td>nothing; all zeros</td></tr>
+			<tr><td><code>make([]int, 0, n)</code></td><td>0</td><td><code>n</code></td><td>nothing; append <code>n</code> times with no copy</td></tr>
+			<tr><td><code>a[i:j]</code></td><td><code>j − i</code></td><td><code>cap(a) − i</code></td><td><code>a</code></td></tr>
+			<tr><td><code>a[i:j:k]</code></td><td><code>j − i</code></td><td><code>k − i</code></td><td><code>a</code>, but append past <code>j</code> must copy</td></tr>
+			<tr><td><code>slices.Clone(a)</code>, or <code>append([]int(nil), a...)</code></td><td><code>len(a)</code></td><td>≥ <code>len(a)</code></td><td>nothing</td></tr>
+		</tbody>
+	</table></div>
+	<p>Three consequences that catch everyone once:</p>
+	<ul>
+		<li><strong><code>append</code> returns the slice; always assign it back.</strong> <code>append(a, x)</code> on its own line doesn't even compile. A function that appends to a slice parameter must return the new slice, because the caller's header still has the old length.</li>
+		<li><strong><code>for _, x := range a</code> gives you a copy of each element.</strong> <code>x *= 2</code> changes the copy. To change the slice, write <code>a[i] *= 2</code> using the index.</li>
+		<li><strong>A slice header is cheap to pass.</strong> Calling <code>f(a)</code> copies three words, not the elements; <code>f</code> can modify <code>a</code>'s elements but not its length. An <em>array</em> type like <code>[5]int</code> is copied in full when passed or assigned.</li>
+	</ul>
+
+	<h2><span class="section-no">§ 5</span>2D slices</h2>
+	<p>Go has no built-in matrix. A grid is a slice of rows, and every row is its own slice that you must make:</p>
+<pre><code class="language-go">grid := make([][]int, rows)
+for i := range grid {
+	grid[i] = make([]int, cols)
+}
+grid[1][2] = 5 // row 1, column 2</code></pre>
+	<p>Read <code>grid[r][c]</code> as “row <code>r</code>, then column <code>c</code>”: <code>r</code> moves down, <code>c</code> moves right. The four neighbours of <code>(r, c)</code> are <code>(r−1, c)</code>, <code>(r+1, c)</code>, <code>(r, c−1)</code>, <code>(r, c+1)</code>; check <code>0 ≤ r &lt; rows</code> and <code>0 ≤ c &lt; cols</code> before you touch one. Sometimes a grid is stored flat, in one slice of <code>rows × cols</code>: cell <code>(r, c)</code> is at index <code>r*cols + c</code>. That is § 1's address arithmetic again, one level up.</p>
+
+	<h2><span class="section-no">§ 6</span>Recognition cues and common bugs</h2>
+	<ul>
+		<li><strong>“In place”, “O(1) extra space”</strong>: two indices walking towards each other, or swapping into position. Reversal is the template.</li>
+		<li><strong>“Rotate”, “shift by k”, “cyclic”</strong>: reduce <code>k</code> mod <code>n</code> first; then three reversals, or index <code>(i + k) % n</code>.</li>
+		<li><strong>“Remove elements” in place</strong>: keep a write index <code>w</code>; copy each element you keep to <code>a[w]</code> and advance <code>w</code>. The answer is <code>a[:w]</code>.</li>
+		<li><strong>Bug: one row shared by all.</strong> <code>row := make([]int, cols)</code> outside the loop, then <code>grid[i] = row</code> for every <code>i</code>: every row is the same memory, and writing one writes them all.</li>
+		<li><strong>Bug: off by one at the end.</strong> <code>a[len(a)]</code> panics. The last element is <code>a[len(a)-1]</code>, and <code>a[i:j]</code> excludes <code>j</code>.</li>
+		<li><strong>Bug: keeping a sub-slice of a huge slice</strong> keeps the whole backing array alive in memory. Clone the small part if you keep it long.</li>
+	</ul>
+
+	<h2><span class="section-no">§ 7</span>Complexity</h2>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Operation</th><th>Time</th><th>Extra space</th></tr></thead>
+		<tbody>
+			<tr><td><code>a[i]</code> read or write, <code>len</code>, <code>cap</code></td><td><code>O(1)</code></td><td><code>O(1)</code></td></tr>
+			<tr><td><code>a[i:j]</code> (no copy)</td><td><code>O(1)</code></td><td><code>O(1)</code></td></tr>
+			<tr><td><code>append</code> one element</td><td><code>O(1)</code> amortised, <code>O(n)</code> worst</td><td><code>O(n)</code> when it grows</td></tr>
+			<tr><td>insert or delete in the middle</td><td><code>O(n)</code></td><td><code>O(1)</code></td></tr>
+			<tr><td>search an unsorted slice</td><td><code>O(n)</code></td><td><code>O(1)</code></td></tr>
+			<tr><td>reverse, rotate in place</td><td><code>O(n)</code></td><td><code>O(1)</code></td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 8</span>Check yourself</h2>
+	<p>Answer out loud before you open each one.</p>
+	<details class="recall"><summary><span>Why is <code>a[i]</code> <code>O(1)</code> even for <code>i</code> = one million?</span></summary><div class="a">Its address is <code>base + i × size</code>: one multiply and one add, whatever <code>i</code> is. Nothing is walked.</div></details>
+	<details class="recall"><summary><span><code>a := make([]int, 3, 10)</code>; <code>b := a[1:2]</code>. What are <code>len(b)</code> and <code>cap(b)</code>?</span></summary><div class="a"><code>len(b) = 2 − 1 = 1</code>, <code>cap(b) = 10 − 1 = 9</code>. Capacity runs to the end of the backing array, not to <code>len(a)</code>.</div></details>
+	<details class="recall"><summary><span>How do you take a sub-slice that can never overwrite the original when appended to?</span></summary><div class="a">Limit its capacity with a full slice expression, <code>a[i:j:j]</code>, so the first append must copy. Or clone it: <code>slices.Clone(a[i:j])</code>.</div></details>
+	<details class="recall"><summary><span>A function <code>func add(s []int) { s = append(s, 1) }</code> is called as <code>add(x)</code>. What happens to <code>x</code>?</span></summary><div class="a">Its length doesn't change: <code>add</code> modified its own copy of the header. If there was spare capacity, the 1 was written into the backing array beyond <code>len(x)</code>, invisible through <code>x</code>. Return the slice and assign it: <code>x = add(x)</code>.</div></details>
+
+	<div class="noai"><span class="label">Drill by hand · AI off</span>
+	<p>Do these with no assistant, no autocomplete, and no peeking at the code above. Paper is fine for the traces. Tick each one as you finish; your progress is saved on this device.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="drill-1" aria-label="Drill 1 done"><div><p><strong>Trace on paper.</strong> Draw the backing arrays and headers, then write what is printed:</p>
+<pre><code class="language-go">a := make([]int, 3, 4) // [0 0 0], cap 4
+b := append(a, 1)
+c := append(a, 2)
+b[0] = 7
+fmt.Println(a, b, c)</code></pre>
+		<details class="recall"><summary><span>Check your trace</span></summary><div class="a"><code>[7 0 0] [7 0 0 2] [7 0 0 2]</code>. <code>a</code> has room for one more, so both appends write slot 3 of the <em>same</em> array: <code>c</code>'s 2 overwrites <code>b</code>'s 1. <code>b[0] = 7</code> then changes the one array all three share.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-2" aria-label="Drill 2 done"><div><p><strong>Blank file, ten minutes.</strong> Write <code>reverse</code> and <code>rotate</code> from memory. Test: empty slice, one element, even and odd lengths, <code>k = 0</code>, <code>k = n</code>, <code>k = 3n + 1</code>.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-3" aria-label="Drill 3 done"><div><p><strong>See your runtime.</strong> Append 0 to 20 to a nil slice one at a time and print <code>len</code> and <code>cap</code> after each. Count the growths. Then do the same with <code>make([]int, 0, 20)</code>.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-4" aria-label="Drill 4 done"><div><p><strong>Grid.</strong> Build a 3 × 4 grid holding <code>0..11</code> row by row. Write a function that returns its transpose (4 × 3) as a new grid, and one that prints the four neighbours of a cell, skipping those outside the grid.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-5" aria-label="Drill 5 done"><div><p><strong>Explain it.</strong> In five sentences, to nobody, explain what a slice header holds and why <code>b := a[1:3]; b = append(b, 7)</code> can change <code>a</code>.</p></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 9</span>Problems</h2>
+	<p>Do them in order. Give each one 30–45 minutes of honest effort before reading any hint. If you read a solution, close it, wait two days, then solve it again from scratch.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th></th><th>Problem</th><th>Where</th><th>Level</th><th>Why it's here</th></tr></thead>
+		<tbody>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1929" aria-label="Done"></td><td><a href="https://leetcode.com/problems/concatenation-of-array/">1929. Concatenation of Array</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td><code>make</code> with the right length, then index.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1470" aria-label="Done"></td><td><a href="https://leetcode.com/problems/shuffle-the-array/">1470. Shuffle the Array</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Index arithmetic: <code>i</code> and <code>i + n</code>.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-344" aria-label="Done"></td><td><a href="https://leetcode.com/problems/reverse-string/">344. Reverse String</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>§ 3's <code>reverse</code>, on bytes.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-263A" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/263/A">263A. Beautiful Matrix</a></td><td>Codeforces</td><td><span class="tag easy">800</span></td><td>Read a grid; distance in rows and columns.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-69A" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/69/A">69A. Young Physicist</a></td><td>Codeforces</td><td><span class="tag easy">1000</span></td><td>Sum columns of an <code>n × 3</code> input.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc081_b" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc081/tasks/abc081_b">ABC081 B. Shift only</a></td><td>AtCoder</td><td><span class="tag easy">200 pts</span></td><td>Modify every element in place, repeatedly.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1572" aria-label="Done"></td><td><a href="https://leetcode.com/problems/matrix-diagonal-sum/">1572. Matrix Diagonal Sum</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>2D indices; the centre counted once.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-27" aria-label="Done"></td><td><a href="https://leetcode.com/problems/remove-element/">27. Remove Element</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>The write-index pattern.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-26" aria-label="Done"></td><td><a href="https://leetcode.com/problems/remove-duplicates-from-sorted-array/">26. Remove Duplicates from Sorted Array</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Write index again, with a condition.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-283" aria-label="Done"></td><td><a href="https://leetcode.com/problems/move-zeroes/">283. Move Zeroes</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>In place, order kept.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-88" aria-label="Done"></td><td><a href="https://leetcode.com/problems/merge-sorted-array/">88. Merge Sorted Array</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Fill from the back so nothing is overwritten.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-189" aria-label="Done"></td><td><a href="https://leetcode.com/problems/rotate-array/">189. Rotate Array</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>§ 3's three reversals.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-238" aria-label="Done"></td><td><a href="https://leetcode.com/problems/product-of-array-except-self/">238. Product of Array Except Self</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Two passes, no division.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-48" aria-label="Done"></td><td><a href="https://leetcode.com/problems/rotate-image/">48. Rotate Image</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Transpose, then reverse each row.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-54" aria-label="Done"></td><td><a href="https://leetcode.com/problems/spiral-matrix/">54. Spiral Matrix</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Four shrinking boundaries; careful indices.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-73" aria-label="Done"></td><td><a href="https://leetcode.com/problems/set-matrix-zeroes/">73. Set Matrix Zeroes</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Then do it in <code>O(1)</code> extra space.</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 10</span>Go deeper</h2>
+	<ul>
+		<li><a href="https://go.dev/blog/slices-intro">Go blog — Go Slices: usage and internals</a>. The header, slicing, and growing, with diagrams.</li>
+		<li><a href="https://go.dev/blog/slices">Go blog — Arrays, slices (and strings): The mechanics of <code>append</code></a>. Builds <code>append</code> from scratch; read it after this lesson.</li>
+		<li><a href="https://cses.fi/book/book.pdf"><em>Competitive Programmer's Handbook</em></a> — §4.1, “Dynamic arrays”.</li>
+	</ul>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've read this lesson and done the drills.</label>
+
+	<nav class="pager" aria-label="Lessons">
+		<a class="prev" href="01-complexity.html"><small>Previous</small>01 · Big-O, by feel</a>
+		<a class="next" href="03-strings.html"><small>Next</small>03 · Strings, bytes &amp; runes</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+<script>
+(function () {
+	const W = 40, G = 4;
+
+	// a slice header: three labelled cells. ptrTo is the {x, y} it points at, or null for nil.
+	function header(s, key, x, y, name, len, cap, ptrTo, color) {
+		s.text(`${key}:name`, x - 8, y + 22, name, { size: 16, weight: 600, fill: color, mono: true });
+		['ptr', 'len', 'cap'].forEach((f, k) => {
+			s.text(`${key}:f${k}`, x + k * (W + G) + W / 2, y - 9, f, { size: 11, fill: 'muted' });
+		});
+		s.cell(`${key}:ptr`, x, y, ptrTo ? '•' : 'nil', { w: W, h: W, size: ptrTo ? 20 : 12, color: ptrTo ? color : 'muted', stroke: color });
+		s.cell(`${key}:len`, x + W + G, y, len, { w: W, h: W, stroke: color });
+		s.cell(`${key}:cap`, x + 2 * (W + G), y, cap, { w: W, h: W, stroke: color });
+		if (ptrTo) s.edge(`${key}:arrow`, x + W / 2, y + W, ptrTo.x, ptrTo.y - 4, { color, arrow: true, sw: 1.4 });
+	}
+
+	/* ---------- viz 1: append grows the backing array ---------- */
+	const AX = 40, ROW1 = 120, ROW2 = 200;
+	function traceAppend(input) {
+		const vals = String(input).trim().split(/[\s,]+/).filter(Boolean).map(Number);
+		if (!vals.length || vals.length > 8 || vals.some((v) => !Number.isInteger(v) || Math.abs(v) > 999)) throw new Error('Enter 1 to 8 whole numbers (up to 3 digits), e.g. 3 1 4 1 5');
+		const S = [];
+		let arrays = []; // { g, cap, y }
+		let elems = []; // { k, v, g, slot, y }
+		let len = 0, cap = 0, g = 0, copies = 0, appends = 0;
+		const snap = (line, note, extra = {}) => S.push({ arrays: arrays.map((a) => ({ ...a })), elems: elems.map((e) => ({ ...e })), len, cap, ptrG: extra.ptrG !== undefined ? extra.ptrG : (arrays.length ? arrays[0].g : null), hot: extra.hot ?? null, line, note, vars: { len, cap, appends, copies } });
+		snap(1, `<code>var s []int</code> is a <b>nil slice</b>: pointer nil, length 0, capacity 0. No array exists yet.`);
+		vals.forEach((v) => {
+			if (len === cap) {
+				const nc = cap === 0 ? 1 : 2 * cap;
+				g++;
+				arrays.push({ g, cap: nc, y: ROW2 });
+				snap(3, cap === 0 ? `<code>append(s, ${v})</code>: no array at all, so allocate one with room for 1.` : `<code>append(s, ${v})</code>: <code>len == cap == ${cap}</code>, so there is no room. Go can't extend the block in place (the memory after it may be in use), so it allocates a new array with <b>double</b> the capacity: ${nc}.`, { ptrG: arrays[0].g === g ? null : arrays[0].g });
+				if (len > 0) {
+					elems.forEach((e) => { e.g = g; e.y = ROW2; });
+					copies += len;
+					snap(4, `Copy all <b>${len}</b> existing element${len > 1 ? 's' : ''} across. This is the <code>O(n)</code> part, and why some appends are slow. Copies so far: ${copies}.`, { ptrG: arrays[0].g });
+				}
+				arrays = arrays.filter((a) => a.g === g);
+				arrays[0].y = ROW1;
+				elems.forEach((e) => (e.y = ROW1));
+				cap = nc;
+				snap(5, len > 0 ? `The header now points at the new array, and the old one is garbage for the collector to reclaim. Capacity ${cap}: the next ${cap - len} append${cap - len > 1 ? 's' : ''} will be cheap.` : `The header points at the new array. Capacity 1.`);
+			}
+			elems.push({ k: appends, v, g, slot: len, y: ROW1 });
+			len++;
+			appends++;
+			snap([6, 7], `Room available, so <code>append</code> writes <code>${v}</code> into slot ${len - 1} and sets <code>len = ${len}</code>. One write: <code>O(1)</code>.`, { hot: appends - 1 });
+		});
+		snap(9, `<b>${appends}</b> append${appends > 1 ? 's' : ''}, <b>${copies}</b> element copies: ${appends > 1 ? `fewer than 2 per append. That's amortised <code>O(1)</code>.` : 'nothing to copy yet.'}`);
+		return S;
+	}
+
+	function renderAppend(s, st) {
+		const cur = st.arrays.find((a) => a.g === st.ptrG);
+		header(s, 'h', AX + 20, 30, 's', st.len, st.cap, cur ? { x: AX + W / 2, y: cur.y } : null, 'blue');
+		st.arrays.forEach((a) => {
+			for (let k = 0; k < a.cap; k++) {
+				s.rect(`slot:${a.g}:${k}`, { x: AX + k * (W + G), y: a.y, w: W, h: W, fill: k < st.len && a.g === st.ptrG ? 'paper' : 'wash', stroke: a.g === st.ptrG ? 'ink' : 'rule', dash: k >= st.len && a.g === st.ptrG ? '3 3' : undefined });
+				s.text(`slot:${a.g}:${k}:i`, AX + k * (W + G) + W / 2, a.y + W + 13, k, { size: 10, fill: 'muted' });
+			}
+			if (a.g !== st.ptrG && st.arrays.length > 1) s.text(`new:${a.g}`, AX + a.cap * (W + G) + 4, a.y + W / 2, a.y === ROW2 ? 'new' : 'old', { size: 12, fill: 'muted', italic: true });
+		});
+		st.elems.forEach((e) => {
+			const hot = st.hot === e.k;
+			s.text(`v:${e.k}`, AX + e.slot * (W + G) + W / 2, e.y + W / 2, e.v, { size: 15, weight: hot ? 600 : 400, fill: hot ? 'green' : 'ink' });
+			if (hot) s.rect('hot', { x: AX + e.slot * (W + G), y: e.y, w: W, h: W, fill: 'none', stroke: 'green', sw: 2 });
+		});
+	}
+
+	Viz.player('#viz-append', {
+		width: 420, height: 260,
+		label: 'append filling a slice and doubling its capacity',
+		code: `
+var s []int
+for _, v := range values {
+	// len == cap: allocate 2× capacity
+	// copy the old elements across
+	// point the header at the new array
+	// then write v at index len
+	s = append(s, v)
+}
+// total copies < 2 × appends`,
+		input: { label: 'Values to append', value: '3 1 4 1 5 9 2 6' },
+		build: traceAppend,
+		render: renderAppend,
+	});
+
+	/* ---------- viz 2: two slices sharing one backing array ---------- */
+	function traceAlias() {
+		const S = [];
+		const arrA = [1, 2, 3, 4, 5];
+		let arrB = null;
+		const a = { off: 0, len: 5, cap: 5, arr: 'A' };
+		let b = null;
+		const view = (h) => (h.arr === 'A' ? arrA : arrB).slice(h.off, h.off + h.len);
+		const snap = (line, note, hot = null) => S.push({ arrA: arrA.slice(), arrB: arrB && arrB.slice(), a: { ...a }, b: b && { ...b }, hot, line, note, vars: { a: view(a), ...(b ? { b: view(b), 'len(b)': b.len, 'cap(b)': b.cap } : {}) } });
+		snap(1, `<code>a</code> is a header pointing at a new array of 5 elements: length 5, capacity 5.`);
+		b = { off: 1, len: 2, cap: 4, arr: 'A' };
+		snap(2, `<code>b := a[1:3]</code> copies nothing. <code>b</code>'s pointer aims at <code>a[1]</code>; its length is 3 − 1 = 2; its capacity runs to the end of the array: 5 − 1 = <b>4</b>.`);
+		arrA[1] = 9;
+		snap(3, `<code>b[0] = 9</code> writes array slot 1. That slot is also <code>a[1]</code>, so <code>a</code> sees it: <code>a = [${arrA.join(' ')}]</code>.`, { arr: 'A', i: 1, kind: 'mark' });
+		arrA[3] = 7;
+		b.len = 3;
+		snap(4, `<code>append(b, 7)</code>: <code>b</code> has length 2 but capacity 4, so there is room, and append writes in place, into slot 3. Slot 3 is <code>a[3]</code>. <b><code>a</code> changed and nobody wrote to <code>a</code>.</b>`, { arr: 'A', i: 3, kind: 'red' });
+		arrB = [9, 3, 7, 8, 8, null, null, null];
+		b = { off: 0, len: 5, cap: 8, arr: 'B' };
+		snap(5, `<code>append(b, 8, 8)</code> needs length 5, more than capacity 4. So Go allocates a new array (capacity 8 here), copies <code>b</code>'s three elements, and adds the two 8s. <code>b</code> now points elsewhere.`);
+		arrB[0] = 0;
+		snap(6, `<code>b[0] = 0</code> writes the new array only. <code>a</code> is untouched: the two slices no longer share. To be safe from the start, write <code>a[1:3:3]</code> (capacity 2), so the first append must copy.`, { arr: 'B', i: 0, kind: 'mark' });
+		return S;
+	}
+
+	const BX = 80, YA = 150, YB = 250;
+	function renderAlias(s, st) {
+		const posA = (i) => BX + i * (W + G);
+		const posB = (i) => BX + i * (W + G);
+		const hotStyle = (arr, i) => (st.hot && st.hot.arr === arr && st.hot.i === i ? (st.hot.kind === 'red' ? { fill: 'redWash', stroke: 'red', sw: 2, color: 'red', weight: 600 } : { fill: 'mark', stroke: 'ink', sw: 2 }) : {});
+		st.arrA.forEach((v, i) => s.cell(`A:${i}`, posA(i), YA, v, { w: W, h: W, ...hotStyle('A', i) }));
+		s.text('A:lab', BX - 10, YA + W / 2, 'array', { size: 11, fill: 'muted', italic: true });
+		// a's view: a blue bracket under the array
+		const ax1 = posA(st.a.off), ax2 = posA(st.a.off + st.a.len - 1) + W;
+		s.edge('a:br', ax1, YA + W + 10, ax2, YA + W + 10, { color: 'blue', sw: 2 });
+		s.text('a:brl', ax2 + 6, YA + W + 10, 'a', { size: 13, fill: 'blue', weight: 600 });
+		header(s, 'ha', 60, 30, 'a', st.a.len, st.a.cap, { x: posA(0) + W / 2, y: YA }, 'blue');
+		if (st.b) {
+			const onA = st.b.arr === 'A';
+			const pos = onA ? posA : posB;
+			const y = onA ? YA : YB;
+			if (st.arrB) {
+				st.arrB.forEach((v, i) => s.cell(`B:${i}`, posB(i), YB, v ?? '', { w: W, h: W, ...(i >= st.b.len ? { fill: 'wash', stroke: 'rule' } : {}), ...hotStyle('B', i) }));
+				s.text('B:lab', BX - 10, YB + W / 2, 'new', { size: 11, fill: 'muted', italic: true });
+			}
+			const x1 = pos(st.b.off), x2 = pos(st.b.off + st.b.len - 1) + W, x3 = pos(st.b.off + st.b.cap - 1) + W;
+			s.edge('b:br', x1, y - 10, x2, y - 10, { color: 'red', sw: 2 });
+			if (x3 > x2) s.edge('b:cap', x2, y - 10, x3, y - 10, { color: 'red', sw: 1.2, dash: '3 3' });
+			s.text('b:brl', x3 + 6, y - 10, 'b', { size: 13, fill: 'red', weight: 600 });
+			header(s, 'hb', 270, 30, 'b', st.b.len, st.b.cap, { x: pos(st.b.off) + W / 2, y: y - 12 }, 'red');
+		}
+	}
+
+	Viz.player('#viz-alias', {
+		width: 460, height: 310,
+		label: 'Two slices sharing one backing array, until append moves one',
+		code: `
+a := []int{1, 2, 3, 4, 5}
+b := a[1:3] // len 2, cap 4
+b[0] = 9
+b = append(b, 7)
+b = append(b, 8, 8)
+b[0] = 0`,
+		steps: traceAlias(),
+		render: renderAlias,
+	});
+})();
+</script>
+</body>
+</html>

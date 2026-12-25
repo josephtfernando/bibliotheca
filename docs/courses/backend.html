@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Backend — Bibliotheca</title>
+<meta name="description" content="The backend course: HTTP, net/http, SQL and PostgreSQL, auth, testing and Docker, in Go. Four weeks, a real REST service written by hand.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="courses/backend">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="../dsa/index.html">DSA</a><a href="index.html" aria-current="page">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Courses</a> / Expert track / Backend</p>
+
+	<header class="hero">
+		<p class="kicker">Course · Expert track</p>
+		<h1>Backend</h1>
+		<p class="dek">HTTP, Postgres, auth and Docker, in Go: everything between a request arriving and a row being committed, written by hand.</p>
+		<div class="meta"><span>Weeks 9–12</span><span>≈ 10 h a week + Sunday build</span><span>≈ 52 h in all</span><span>Needs: <a href="go.html">Go</a></span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>Why this, and what “good” looks like</h2>
+	<p>Every backend and AI-infrastructure job is, at its core, this: accept a request, check who sent it, do some work, change a database safely, and answer, under load, without falling over. The main text is <strong><em>Let's Go</em> by Alex Edwards</strong>, read cover to cover, with the PostgreSQL docs for the database and <em>Let's Go Further</em> for the production chapters.</p>
+	<p>At the end of week 12, each of these should be true:</p>
+	<ol>
+		<li>You can write an HTTP server with routing, JSON in and out, timeouts and graceful shutdown from a blank file.</li>
+		<li>You can type a raw HTTP/1.1 request into <code>nc</code> and read the response line by line.</li>
+		<li>You write SQL with joins, aggregates and subqueries without looking anything up, and read an <code>EXPLAIN ANALYZE</code> plan.</li>
+		<li>You can design a schema with constraints and indexes, and change it with versioned migrations.</li>
+		<li>You can move money between two accounts in one transaction and explain what goes wrong at each isolation level.</li>
+		<li>You can store passwords correctly, run sessions or tokens, and say why each choice is safe.</li>
+		<li>Your handlers have tests that hit a real Postgres, and the whole service runs from one <code>docker compose up</code>.</li>
+	</ol>
+
+	<figure>
+		<svg class="illus draw" viewBox="0 0 420 300" aria-labelledby="fig1">
+			<title id="fig1">A request travels from the client through middleware, the handler, the service and the store to PostgreSQL, and the response comes back up.</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+				<rect x="120" y="10" width="150" height="32" rx="4"/>
+				<rect x="100" y="62" width="190" height="168" rx="4"/>
+				<rect x="120" y="80" width="150" height="32" rx="4"/>
+				<rect x="120" y="128" width="150" height="32" rx="4"/>
+				<rect x="120" y="176" width="150" height="32" rx="4"/>
+				<ellipse cx="195" cy="258" rx="60" ry="10"/><path d="M135 258 L 135 284"/><path d="M255 258 L 255 284"/><path d="M135 284 C 150 296, 240 296, 255 284"/>
+				<path d="M160 42 L 160 80" stroke="#0000ee"/><path d="M155 72 L 160 80 L 165 72" stroke="#0000ee"/>
+				<path d="M160 112 L 160 128" stroke="#0000ee"/><path d="M160 160 L 160 176" stroke="#0000ee"/>
+				<path d="M160 208 L 160 248" stroke="#0000ee"/><path d="M155 240 L 160 248 L 165 240" stroke="#0000ee"/>
+				<path d="M230 248 L 230 42"/><path d="M225 50 L 230 42 L 235 50"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif">
+				<text x="195" y="30" text-anchor="middle">client</text>
+				<text x="195" y="100" text-anchor="middle">handler</text>
+				<text x="195" y="148" text-anchor="middle">service</text>
+				<text x="195" y="196" text-anchor="middle">store</text>
+				<text x="195" y="280" text-anchor="middle">PostgreSQL</text>
+				<text x="296" y="74">middleware:</text><text x="296" y="88">log, recover,</text><text x="296" y="102">auth, limit</text>
+				<text x="296" y="144">rules, no HTTP,</text><text x="296" y="158">no SQL</text>
+				<text x="296" y="192">SQL, transactions</text>
+				<text x="94" y="148" text-anchor="end" fill="#0000ee">request</text>
+				<text x="94" y="162" text-anchor="end" fill="#0000ee">+ context</text>
+				<text x="238" y="244">response</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — The request lifecycle. Each layer knows only the one below it, and the request's <code>context</code> travels all the way down, so a client that hangs up cancels the query.</figcaption>
+	</figure>
+	<p>The <strong>handler</strong> speaks HTTP: it decodes the request and writes the response. The <strong>service</strong> holds the rules (“a transfer may not overdraw an account”) and knows nothing about HTTP or SQL. The <strong>store</strong> runs SQL. <strong>Middleware</strong> wraps the handler with work every request needs. Keep the layers honest and each one can be tested alone.</p>
+
+	<h2><span class="section-no">§ 2</span>The modules</h2>
+	<p>Thirteen modules over four weeks, about three a week. Type every listing in <em>Let's Go</em> yourself, never paste, then close the book and redo the module's exercise from a blank file.</p>
+
+	<h3>01 · HTTP from the wire up</h3>
+	<ul>
+		<li><strong>When.</strong> Week 9.</li>
+		<li><strong>Goal.</strong> Know a request and a response as text: method, path, headers, body, status codes, and what keep-alive means.</li>
+		<li><strong>Read.</strong> MDN, <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Overview">An overview of HTTP</a> and <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Messages">HTTP messages</a>. <em>Computer Networking: A Top-Down Approach</em> §2.2 (shared with the networking course).</li>
+		<li><strong>By hand.</strong> <code>nc example.com 80</code>, type a <code>GET</code> with a <code>Host</code> header, read the reply. Then run <code>curl -v</code> on a JSON API and label every line of the output.</li>
+	</ul>
+	<details class="recall"><summary><span>What is the difference between 401 and 403?</span></summary><div class="a">401 Unauthorized means “I don't know who you are”: authenticate and try again. 403 Forbidden means “I know who you are, and you may not do this.”</div></details>
+
+	<h3>02 · <code>net/http</code> foundations</h3>
+	<ul>
+		<li><strong>When.</strong> Week 9.</li>
+		<li><strong>Goal.</strong> Handlers, <code>ServeMux</code> with Go 1.22 method and wildcard patterns, and project layout.</li>
+		<li><strong>Read.</strong> <em>Let's Go</em>, Introduction and Foundations. <a href="https://pkg.go.dev/net/http">net/http</a> package docs: <code>Handler</code>, <code>ServeMux</code>, <code>Server</code>.</li>
+		<li><strong>By hand.</strong> Routes <code>GET /notes</code>, <code>GET /notes/{id}</code> and <code>POST /notes</code> backed by a map. Return 404, 405 and 400 where each belongs, and check them with <code>curl -i</code>.</li>
+	</ul>
+	<details class="recall"><summary><span>What is an <code>http.Handler</code>, and how does a plain function become one?</span></summary><div class="a">Any type with <code>ServeHTTP(http.ResponseWriter, *http.Request)</code>. <code>http.HandlerFunc</code> is a function type with that method, so <code>http.HandlerFunc(f)</code> turns a function of the right shape into a handler.</div></details>
+
+	<h3>03 · Configuration, logging and errors</h3>
+	<ul>
+		<li><strong>When.</strong> Week 9.</li>
+		<li><strong>Goal.</strong> Flags or environment for config, structured logs with <code>log/slog</code>, and one central place that turns errors into responses.</li>
+		<li><strong>Read.</strong> <em>Let's Go</em>, Configuration and error handling. Go blog, <a href="https://go.dev/blog/slog">Structured Logging with slog</a>.</li>
+		<li><strong>By hand.</strong> Add an <code>application</code> struct holding the logger and config, with <code>serverError</code> and <code>clientError</code> helpers. A panic in a handler must log a stack trace and return 500, not kill the process.</li>
+	</ul>
+	<details class="recall"><summary><span>Why log a server error in full but send the client only “internal server error”?</span></summary><div class="a">The detail is for you, and it can leak internals (SQL, paths, stack traces) to an attacker. The client needs only to know it was not their fault.</div></details>
+
+	<h3>04 · SQL, by hand</h3>
+	<ul>
+		<li><strong>When.</strong> Week 9.</li>
+		<li><strong>Goal.</strong> Fluent <code>SELECT</code>, joins, <code>GROUP BY</code>, <code>HAVING</code>, subqueries and the write statements.</li>
+		<li><strong>Read.</strong> <a href="https://sqlbolt.com/">SQLBolt</a>, all lessons. PostgreSQL docs, <a href="https://www.postgresql.org/docs/current/tutorial.html">Part I. Tutorial</a>, ch. 2 The SQL Language and ch. 3 Advanced Features.</li>
+		<li><strong>By hand.</strong> In <code>psql</code>, build a three-table schema (users, accounts, transfers). Write ten queries from English questions, such as “each user's total balance, richest first” and “users with no transfers this month”.</li>
+	</ul>
+	<details class="recall"><summary><span>What is the difference between <code>WHERE</code> and <code>HAVING</code>?</span></summary><div class="a"><code>WHERE</code> filters rows before grouping; <code>HAVING</code> filters groups after aggregation, so it can test things like <code>count(*) &gt; 5</code>.</div></details>
+
+	<h3>05 · Postgres from Go</h3>
+	<ul>
+		<li><strong>When.</strong> Week 10.</li>
+		<li><strong>Goal.</strong> Use <code>database/sql</code> (or <code>pgx</code>) with a connection pool, placeholders and a store type that hides SQL from handlers.</li>
+		<li><strong>Read.</strong> <em>Let's Go</em>, Database-driven responses. <em>Let's Go Further</em>, Database setup and configuration, and SQL migrations.</li>
+		<li><strong>By hand.</strong> A <code>NoteStore</code> with <code>Insert</code>, <code>Get</code> and <code>Latest</code>. Use <code>$1</code> placeholders only. Map <code>sql.ErrNoRows</code> to your own <code>ErrNotFound</code>. Write the schema as up and down migrations with <code>migrate</code>.</li>
+	</ul>
+	<details class="recall"><summary><span>Why is <code>sql.Open</code> called once at start-up and not per request?</span></summary><div class="a"><code>sql.DB</code> is a pool of connections, safe for concurrent use. Opening one per request throws away the pool and opens a new TCP connection and Postgres backend every time.</div></details>
+
+	<h3>06 · Schema design, indexes and query plans</h3>
+	<ul>
+		<li><strong>When.</strong> Week 10.</li>
+		<li><strong>Goal.</strong> Constraints that protect the data, indexes that match real queries, and reading a plan.</li>
+		<li><strong>Read.</strong> PostgreSQL docs, <a href="https://www.postgresql.org/docs/current/ddl-constraints.html">Constraints</a>, ch. 11 <a href="https://www.postgresql.org/docs/current/indexes.html">Indexes</a>, and <a href="https://www.postgresql.org/docs/current/using-explain.html">Using EXPLAIN</a>. <a href="https://use-the-index-luke.com/">Use The Index, Luke</a>, the chapter on the WHERE clause.</li>
+		<li><strong>By hand.</strong> Load a million rows with <code>generate_series</code>. Time a query, read its <code>EXPLAIN ANALYZE</code>, add a composite index, and explain why the plan changed. Then show a query the index cannot help.</li>
+	</ul>
+	<details class="recall"><summary><span>An index on <code>(user_id, created_at)</code>: does it help <code>WHERE created_at &gt; …</code> alone?</span></summary><div class="a">Usually not. A B-tree is ordered by <code>user_id</code> first, so rows are not grouped by <code>created_at</code> across users. It helps <code>WHERE user_id = ?</code> and <code>WHERE user_id = ? AND created_at &gt; ?</code>.</div></details>
+
+	<h3>07 · Transactions and isolation</h3>
+	<ul>
+		<li><strong>When.</strong> Week 10.</li>
+		<li><strong>Goal.</strong> Make several writes atomic, know what each isolation level allows, and handle concurrent updates.</li>
+		<li><strong>Read.</strong> PostgreSQL docs, <a href="https://www.postgresql.org/docs/current/transaction-iso.html">13.2 Transaction Isolation</a> and <a href="https://www.postgresql.org/docs/current/explicit-locking.html">13.3 Explicit Locking</a>. <em>Let's Go Further</em>, Advanced CRUD operations (optimistic concurrency control).</li>
+		<li><strong>By hand.</strong> Open two <code>psql</code> sessions and produce a lost update by hand. Fix it three ways: <code>SELECT … FOR UPDATE</code>, a version column, and <code>SERIALIZABLE</code> with a retry. Then write <code>Transfer(from, to, amount)</code> in Go.</li>
+	</ul>
+	<details class="recall"><summary><span>Two transfers lock accounts A and B in opposite orders. What happens, and how do you stop it?</span></summary><div class="a">Each holds one lock and waits for the other: a deadlock. Postgres detects it and aborts one. Prevent it by always locking rows in the same order, for example by ascending id.</div></details>
+
+	<h3>08 · Middleware and request context</h3>
+	<ul>
+		<li><strong>When.</strong> Week 10.</li>
+		<li><strong>Goal.</strong> Write middleware as <code>func(http.Handler) http.Handler</code>, chain it, and pass request-scoped values and cancellation through <code>context</code>.</li>
+		<li><strong>Read.</strong> <em>Let's Go</em>, Middleware, and Using request context.</li>
+		<li><strong>By hand.</strong> Middleware for request IDs, access logs with duration and status, panic recovery, and secure headers. Pass <code>r.Context()</code> into every query and show, with a <code>pg_sleep</code> query, that a client hanging up cancels it.</li>
+	</ul>
+	<details class="recall"><summary><span>How does logging middleware learn the status code a handler wrote?</span></summary><div class="a">It wraps the <code>ResponseWriter</code> in its own type whose <code>WriteHeader</code> records the code and then calls the real one.</div></details>
+
+	<h3>09 · Input: JSON, forms and validation</h3>
+	<ul>
+		<li><strong>When.</strong> Week 11.</li>
+		<li><strong>Goal.</strong> Decode untrusted input strictly, validate it, and return errors a client can act on.</li>
+		<li><strong>Read.</strong> <em>Let's Go</em>, Processing forms. <em>Let's Go Further</em>, Sending JSON responses, and Parsing JSON requests.</li>
+		<li><strong>By hand.</strong> A <code>readJSON</code> helper that limits body size, rejects unknown fields and trailing data, and turns every decode error into a clear 400. A <code>Validator</code> that collects field errors into a 422 response.</li>
+	</ul>
+	<details class="recall"><summary><span>Why cap the request body with <code>http.MaxBytesReader</code>?</span></summary><div class="a">Without a cap, one client can send gigabytes and exhaust memory. The server decides how much it is willing to read.</div></details>
+
+	<h3>10 · Sessions, passwords and authentication</h3>
+	<ul>
+		<li><strong>When.</strong> Week 11.</li>
+		<li><strong>Goal.</strong> Sign-up, log-in and log-out done properly: hashed passwords, sessions or tokens, and authorisation checks.</li>
+		<li><strong>Read.</strong> <em>Let's Go</em>, Stateful HTTP, the security improvements chapter (HTTPS and timeouts), and User authentication. <em>Let's Go Further</em>, Authentication, and Permission-based authorization. OWASP <a href="https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html">Password Storage Cheat Sheet</a>.</li>
+		<li><strong>By hand.</strong> Users table with a unique email and a bcrypt hash. Log-in that takes the same time whether or not the email exists. Stateful bearer tokens: random 32 bytes to the client, only a SHA-256 of it in the database.</li>
+	</ul>
+	<details class="recall"><summary><span>Why store only a hash of an API token, and why may that hash be fast (SHA-256) when passwords need bcrypt?</span></summary><div class="a">So a leaked database does not leak usable tokens. A 256-bit random token cannot be guessed, so a fast hash is enough. Passwords are low-entropy and guessable, so they need a deliberately slow, salted hash.</div></details>
+
+	<h3>11 · Testing a web service</h3>
+	<ul>
+		<li><strong>When.</strong> Week 11.</li>
+		<li><strong>Goal.</strong> Unit-test handlers with <code>httptest</code>, test the store against a real Postgres, and test end to end.</li>
+		<li><strong>Read.</strong> <em>Let's Go</em>, Testing. <a href="https://pkg.go.dev/net/http/httptest">net/http/httptest</a> docs.</li>
+		<li><strong>By hand.</strong> Table-driven handler tests with a fake store. Store tests that run each case in a transaction rolled back at the end, against Postgres in Docker. One end-to-end test: sign up, log in, create, read.</li>
+	</ul>
+	<details class="recall"><summary><span>Why test the store against real Postgres and not a mock?</span></summary><div class="a">The store's whole job is the SQL. A mock would only confirm that you called it, not that the query, constraints and transactions behave as you think.</div></details>
+
+	<h3>12 · Production concerns</h3>
+	<ul>
+		<li><strong>When.</strong> Week 12.</li>
+		<li><strong>Goal.</strong> Rate limiting, graceful shutdown, metrics and pagination: the things that separate a demo from a service.</li>
+		<li><strong>Read.</strong> <em>Let's Go Further</em>, Filtering, sorting, and pagination; Rate limiting; Graceful shutdown; Metrics.</li>
+		<li><strong>By hand.</strong> A per-IP token-bucket limiter (<code>golang.org/x/time/rate</code>) that returns 429. Shutdown that stops accepting, drains in-flight requests and waits for background goroutines. Cursor-based pagination.</li>
+	</ul>
+	<details class="recall"><summary><span>Why is cursor pagination better than <code>OFFSET</code> for a large, changing table?</span></summary><div class="a"><code>OFFSET n</code> still reads and discards <code>n</code> rows, so deep pages get slow, and inserts shift rows between pages. A cursor (<code>WHERE id &gt; last_seen ORDER BY id LIMIT k</code>) uses the index and is stable.</div></details>
+
+	<h3>13 · Docker and deployment</h3>
+	<ul>
+		<li><strong>When.</strong> Week 12.</li>
+		<li><strong>Goal.</strong> Ship the service as a small image and run it with its database from one command.</li>
+		<li><strong>Read.</strong> Docker docs, <a href="https://docs.docker.com/get-started/">Get started</a> and <a href="https://docs.docker.com/build/building/multi-stage/">Multi-stage builds</a>. <em>Let's Go Further</em>, Building, versioning, and quality control.</li>
+		<li><strong>By hand.</strong> A multi-stage <code>Dockerfile</code> that builds a static binary and copies it into a minimal image. A <code>compose.yaml</code> with Postgres, a health check, and migrations run before the app starts.</li>
+	</ul>
+	<details class="recall"><summary><span>What does a multi-stage build buy you?</span></summary><div class="a">The compiler, sources and build cache stay in the first stage. The final image holds only the binary (and certificates), so it is small, starts fast and has far less to attack.</div></details>
+
+	<h2><span class="section-no">§ 3</span>Projects, by hand</h2>
+
+	<h3>A · Ledger: a money-transfer API</h3>
+	<p class="crumbs">Weeks 9–12 · the plan's REST service</p>
+	<p><strong>Spec.</strong> A JSON API for accounts and transfers. Users sign up and get tokens; they open accounts and move money between them. Balances can never go negative, every transfer is double-entry (two ledger rows that sum to zero), and a client may retry a <code>POST /transfers</code> with the same <code>Idempotency-Key</code> header without moving money twice. Postgres, migrations, tests, Docker. A hiring manager reads this README and sees you understand transactions.</p>
+	<ol>
+		<li>Week 9: routes, config, logging, schema and migrations; accounts CRUD.</li>
+		<li>Week 10: transfers in a transaction with consistent lock order; a concurrency test that fires 100 parallel transfers and checks the total is unchanged.</li>
+		<li>Week 11: sign-up, tokens, authorisation (you may only move your own money); handler and store tests.</li>
+		<li>Week 12: idempotency keys, rate limiting, pagination, graceful shutdown, Docker compose, README with a design section.</li>
+	</ol>
+	<p><strong>Stretch.</strong> Prometheus metrics and a latency histogram; an OpenAPI spec; a load test with numbers in the README; outbox-pattern events for each transfer.</p>
+
+	<h3>B · A job queue on Postgres</h3>
+	<p class="crumbs">After week 12, or as a second Sunday project</p>
+	<p><strong>Spec.</strong> A Go library and worker binary: <code>Enqueue(ctx, kind, payload, runAt)</code> inserts a job; workers claim jobs with <code>SELECT … FOR UPDATE SKIP LOCKED</code>, run them with a timeout, retry with exponential back-off, and move them to a dead-letter state after N failures. A small HTTP endpoint shows queue depth and failures.</p>
+	<ol>
+		<li>Schema and <code>Enqueue</code>; one worker claiming one job at a time.</li>
+		<li>N concurrent workers; a test proving no job runs twice.</li>
+		<li>Retries, back-off, dead letters, and a visibility timeout for crashed workers.</li>
+		<li>Graceful shutdown that finishes or releases claimed jobs.</li>
+	</ol>
+	<p><strong>Stretch.</strong> <code>LISTEN/NOTIFY</code> to wake workers instead of polling; scheduled (cron) jobs; a benchmark of jobs per second against worker count.</p>
+
+	<div class="noai"><span class="label">Rules for this track · AI off</span>
+	<p>Type every <em>Let's Go</em> listing; never paste one. Write all SQL yourself, in <code>psql</code> first, then in Go. No ORM and no code generators in this course, so you see every query. No AI for code, SQL or Dockerfiles; the docs are allowed. When stuck on a design question, write the two options and their trade-offs in your journal before choosing. AI review only after a milestone works, and logged.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="m01" aria-label="Module 01 done"><div><p><strong>01 · HTTP on the wire.</strong> Raw request typed into <code>nc</code>; <code>curl -v</code> output labelled.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m02" aria-label="Module 02 done"><div><p><strong>02 · net/http.</strong> Three routes with correct status codes, from a blank file.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m03" aria-label="Module 03 done"><div><p><strong>03 · Config and errors.</strong> Central error helpers; panics recovered.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m04" aria-label="Module 04 done"><div><p><strong>04 · SQL.</strong> SQLBolt done; ten queries from English.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m05" aria-label="Module 05 done"><div><p><strong>05 · Postgres from Go.</strong> Store with migrations and <code>ErrNotFound</code>.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m06" aria-label="Module 06 done"><div><p><strong>06 · Indexes.</strong> Plan read before and after an index, explained.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m07" aria-label="Module 07 done"><div><p><strong>07 · Transactions.</strong> Lost update produced and fixed three ways.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m08" aria-label="Module 08 done"><div><p><strong>08 · Middleware.</strong> Four middlewares; cancellation shown with <code>pg_sleep</code>.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m09" aria-label="Module 09 done"><div><p><strong>09 · Input.</strong> Strict <code>readJSON</code> and validator.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m10" aria-label="Module 10 done"><div><p><strong>10 · Auth.</strong> Hashed passwords and hashed tokens; authorisation checks.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m11" aria-label="Module 11 done"><div><p><strong>11 · Testing.</strong> Handler, store and end-to-end tests green.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m12" aria-label="Module 12 done"><div><p><strong>12 · Production.</strong> Rate limit, drain-on-shutdown, cursor pagination.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m13" aria-label="Module 13 done"><div><p><strong>13 · Docker.</strong> One <code>docker compose up</code> runs everything.</p></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 4</span>Resources</h2>
+	<p>In the order you will first need them.</p>
+	<ol>
+		<li><a href="https://lets-go.alexedwards.net/"><strong><em>Let's Go</em>, Alex Edwards</strong></a>. The main text, cover to cover in weeks 9–11. One real web app built properly, with the reasons for every choice.</li>
+		<li><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP"><strong>MDN, HTTP</strong></a>. The reference for methods, headers, status codes and cookies.</li>
+		<li><a href="https://sqlbolt.com/"><strong>SQLBolt</strong></a>. Week 9, a few evenings: interactive SQL drills before you touch Postgres.</li>
+		<li><a href="https://www.postgresql.org/docs/current/"><strong>The PostgreSQL documentation</strong></a>. The tutorial, then the chapters on constraints, indexes, EXPLAIN and concurrency control. Better written than most books.</li>
+		<li><a href="https://use-the-index-luke.com/"><strong>Use The Index, Luke</strong></a>, Markus Winand. Week 10, for how B-tree indexes really serve queries.</li>
+		<li><a href="https://lets-go-further.alexedwards.net/"><strong><em>Let's Go Further</em>, Alex Edwards</strong></a>. Week 10 onward, by chapter: JSON APIs, Postgres, migrations, rate limiting, graceful shutdown, metrics.</li>
+		<li><a href="https://cheatsheetseries.owasp.org/"><strong>OWASP Cheat Sheet Series</strong></a>. For passwords, sessions and input validation; the security course goes deeper.</li>
+		<li><a href="https://docs.docker.com/"><strong>Docker docs</strong></a>. Week 12: get started, multi-stage builds, Compose.</li>
+		<li><strong><em>Designing Data-Intensive Applications</em> (2nd ed.), ch. 8 Transactions.</strong> Optional preview in week 10; it is read in full in the systems course.</li>
+	</ol>
+
+	<div class="note"><span class="label">Deep-dive tutorials (coming)</span>
+	<ul>
+		<li>A request's life, animated: from the socket through middleware, handler and pool to Postgres and back.</li>
+		<li>Isolation levels, side by side: two transactions interleaved step by step, and the anomaly each level allows.</li>
+		<li>How a B-tree index answers a query, page by page.</li>
+	</ul></div>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've finished this course: every module ticked and the Ledger shipped.</label>
+
+	<nav class="pager" aria-label="Courses">
+		<a class="prev" href="index.html"><small>Back</small>All courses</a>
+		<a class="next" href="systems.html"><small>Next</small>Distributed systems</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+</body>
+</html>

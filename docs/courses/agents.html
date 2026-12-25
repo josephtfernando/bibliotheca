@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Agents — Bibliotheca</title>
+<meta name="description" content="An expert-track course on LLM agents and their infrastructure: the agent loop over raw HTTP in Go, tools, retries, durable steps, MCP, evals and an LLM gateway.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="courses/agents">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="../dsa/index.html">DSA</a><a href="index.html" aria-current="page">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Courses</a> / Agents</p>
+
+	<header class="hero">
+		<p class="kicker">Course · Expert track</p>
+		<h1>Agents and their infrastructure</h1>
+		<p class="dek">An agent is a loop around a model. This course is about writing that loop in Go so that it is fast, safe, measurable and impossible to lose.</p>
+		<div class="meta"><span>Weeks 18–23, then the gateway in weeks 24–26</span><span>≈ 5 h a week (shared with LLMs), plus build Sundays</span><span>Needs: <a href="go.html">Go</a>, <a href="backend.html">Backend</a></span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>Why this, and what “good” looks like</h2>
+	<p>The model is the easy part to call: one HTTP request. Everything that makes an agent worth running is ordinary systems engineering around that request: timeouts, retries, state that survives a crash, limits on what tools may do, and numbers that say whether a change made it better. That is the job you are training for, and Go is a very good language for it.</p>
+	<p>The <strong>agent loop</strong>: send the conversation and a list of tools to the model. If it answers with a <strong>tool call</strong>, your code runs the tool and appends the <strong>result</strong> to the conversation, then asks again. When the model answers without a tool call, the loop ends. The model decides what to do; your code decides whether it is allowed, and makes sure it happens exactly once.</p>
+
+	<figure>
+		<svg class="illus draw" viewBox="0 0 640 245" aria-labelledby="fig1">
+			<title id="fig1">The agent loop: model, tool call, your code runs the tool, tool result, back to the model; it exits when the model stops asking for tools</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+				<rect x="260" y="30" width="120" height="40" rx="3"/>
+				<rect x="470" y="110" width="130" height="40" rx="3"/>
+				<rect x="260" y="190" width="120" height="40" rx="3"/>
+				<rect x="40" y="110" width="130" height="40" rx="3"/>
+				<path d="M380 50 Q 530 50 535 108"/><polyline points="538.3,99.7 535,108 530.3,100.3"/>
+				<path d="M535 152 Q 530 210 382 210"/><polyline points="390,206 382,210 390,214"/>
+				<path d="M258 210 Q 110 210 105 152"/><polyline points="109.7,159.7 105,152 101.7,160.3"/>
+				<path d="M105 108 Q 110 50 258 50"/><polyline points="250,46 258,50 250,54"/>
+				<line x1="320" y1="18" x2="320" y2="28"/><polyline points="317,23 320,28 323,23"/>
+			</g>
+			<g fill="none" stroke="#0000ee" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
+				<line x1="320" y1="72" x2="320" y2="138"/><polyline points="316,130 320,138 324,130"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif">
+				<text x="320" y="12" text-anchor="middle">goal + tool definitions</text>
+				<text x="320" y="54" text-anchor="middle">model</text>
+				<text x="535" y="134" text-anchor="middle">tool_use</text>
+				<text x="320" y="214" text-anchor="middle">your code runs it</text>
+				<text x="105" y="134" text-anchor="middle">tool_result</text>
+				<text x="440" y="44">stop_reason: tool_use</text>
+				<text x="630" y="196" text-anchor="end">timeouts, retries,</text><text x="630" y="210" text-anchor="end">a journal</text>
+				<text x="320" y="156" text-anchor="middle" fill="#0000ee">end_turn → final answer</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — The loop. Black is the path that repeats; blue is the only way out. Every arrow is a place where something can fail, time out, or run twice.</figcaption>
+	</figure>
+
+	<p>By week 26 you can do each of these, and each can be checked:</p>
+	<ul>
+		<li>Write an agent loop with tool calls over raw HTTP in Go, with no SDK, from a blank file in under an hour.</li>
+		<li>Say which of the five workflow patterns in <em>Building effective agents</em> a task needs, or that it needs no agent at all, and defend the choice.</li>
+		<li>Kill your runtime with <code>kill -9</code> at any step, restart it, and watch it resume from the last completed step without running any side effect twice.</li>
+		<li>Write an MCP server in Go over stdio from the specification alone, and connect a real MCP client to it.</li>
+		<li>Run an eval suite that reports pass rate and cost over several trials per task, and fails CI when a change makes the agent worse.</li>
+		<li>Say which errors to retry and which not to, and implement exponential backoff with jitter that honours <code>Retry-After</code>.</li>
+	</ul>
+
+	<h2><span class="section-no">§ 2</span>The modules</h2>
+	<p>Two modules a week in weeks 18–23; module 13 is the weeks 24–26 build. Read the API documentation yourself: being able to work from a spec is part of the skill.</p>
+
+	<h3><span class="section-no">Module 1 · Week 18</span>Workflows and agents</h3>
+	<p><strong>Goal.</strong> The vocabulary, and the discipline of building the simplest thing that works.</p>
+	<p><strong>Read.</strong> Anthropic, <em>Building effective agents</em>, all of it: the augmented LLM; the five workflows (prompt chaining, routing, parallelisation, orchestrator–workers, evaluator–optimiser); agents; both appendices.</p>
+	<p><strong>By hand.</strong> For five tasks you might automate (summarise a PR, triage support email, fix a failing test, translate docs, research a question), pick a pattern and write one sentence on why not something simpler.</p>
+	<details class="recall"><summary><span>What separates a workflow from an agent?</span></summary><div class="a">In a workflow, your code fixes the path: the LLM calls happen in an order you wrote. In an agent, the model decides the next step and which tools to use, in a loop, until it decides it is done. Agents trade predictability and cost for flexibility, so use one only when the path cannot be known in advance.</div></details>
+
+	<h3><span class="section-no">Module 2 · Week 18</span>The model API over raw HTTP</h3>
+	<p><strong>Goal.</strong> One request and response, with nothing hidden by an SDK.</p>
+	<p><strong>Read.</strong> The Messages API reference in Anthropic's API documentation: the request (<code>model</code>, <code>max_tokens</code>, <code>system</code>, <code>messages</code>), the response (content blocks, <code>stop_reason</code>, <code>usage</code>), the headers, and the error shapes. <code>net/http</code> and <code>encoding/json</code> on pkg.go.dev.</p>
+	<p><strong>By hand.</strong> Send one request with <code>curl</code>. Then write it in Go with typed request and response structs and a client that has a timeout.</p>
+	<details class="recall"><summary><span>The API keeps no conversation state. What follows from that for your runtime?</span></summary><div class="a">Every call sends the whole conversation so far. So input cost grows with every turn, the conversation is yours to store, and if your process dies the conversation dies with it unless you persisted it. Durability is your job, not the provider's.</div></details>
+
+	<h3><span class="section-no">Module 3 · Week 19</span>Tool use</h3>
+	<p><strong>Goal.</strong> How a model asks for a tool, and how you answer.</p>
+	<p><strong>Read.</strong> The tool-use guide in Anthropic's documentation. <em>Understanding JSON Schema</em> (json-schema.org), the sections on objects, strings and required properties.</p>
+	<p><strong>By hand.</strong> On paper: a tool definition for <code>read_file</code> (name, description, <code>input_schema</code>), the assistant message that calls it, and the message that returns its result.</p>
+	<details class="recall"><summary><span>What links a tool result to the call that asked for it?</span></summary><div class="a">The <code>tool_result</code> block's <code>tool_use_id</code> equals the <code>id</code> of the <code>tool_use</code> block. Results go in the next <code>user</code> message; if the model made several calls in one turn, all their results go back together in that one message.</div></details>
+
+	<h3><span class="section-no">Module 4 · Week 19</span>The loop</h3>
+	<p><strong>Goal.</strong> The loop as a state machine with explicit exits.</p>
+	<p><strong>Read.</strong> <em>Building effective agents</em> again: the “Agents” section and Appendix 2 on prompt engineering your tools.</p>
+	<p><strong>By hand.</strong> Draw the loop's states and transitions on paper, including every way it can stop. Then write it in Go against a fake server built with <code>httptest</code>.</p>
+	<details class="recall"><summary><span>Name five ways the loop must be able to stop.</span></summary><div class="a">The model ends its turn (<code>end_turn</code>); a maximum number of turns; a token or money budget; an unrecoverable error (bad request, auth failure, a tool that must not be retried); cancellation from the caller through <code>context</code>. And handle <code>max_tokens</code>, which means the answer was cut off, not finished.</div></details>
+
+	<h3><span class="section-no">Module 5 · Week 20</span>Reliable HTTP: timeouts, retries, backoff</h3>
+	<p><strong>Goal.</strong> Calls that fail well.</p>
+	<p><strong>Read.</strong> Marc Brooker, <em>Exponential Backoff And Jitter</em> (AWS Architecture Blog). The Go blog, <em>Go Concurrency Patterns: Context</em>. The <code>http.Client</code> section of the <code>net/http</code> docs, on timeouts.</p>
+	<p><strong>By hand.</strong> Write out the full-jitter sleep ranges for five attempts with base 0.5 s and cap 8 s.</p>
+	<details class="recall"><summary><span>Which failures do you retry, and which do you not?</span></summary><div class="a">Retry: connection errors and timeouts before a response, 429 (rate limited; honour <code>Retry-After</code>), 500, 502, 503, 504, and Anthropic's 529 (overloaded). Do not retry: 400, 401, 403, 404, 413, which will fail the same way again. Ranges: <code>[0, 0.5]</code>, <code>[0, 1]</code>, <code>[0, 2]</code>, <code>[0, 4]</code>, <code>[0, 8]</code> seconds.</div></details>
+
+	<h3><span class="section-no">Module 6 · Week 20</span>Streaming</h3>
+	<p><strong>Goal.</strong> Parse server-sent events by hand and rebuild the message from deltas.</p>
+	<p><strong>Read.</strong> MDN, <em>Using server-sent events</em> (the event stream format). The streaming page of Anthropic's docs: <code>message_start</code>, <code>content_block_start</code>, <code>content_block_delta</code>, <code>content_block_stop</code>, <code>message_delta</code>, <code>message_stop</code>.</p>
+	<p><strong>By hand.</strong> Take a recorded stream and, on paper, rebuild the final message from its events.</p>
+	<details class="recall"><summary><span>A tool call's input arrives as a stream of partial JSON. When can you parse it?</span></summary><div class="a">Only when its content block stops. Each <code>input_json_delta</code> carries a fragment of a JSON string that is not valid on its own; append the fragments and call <code>json.Unmarshal</code> at <code>content_block_stop</code>.</div></details>
+
+	<h3><span class="section-no">Module 7 · Week 21</span>Durable steps</h3>
+	<p><strong>Goal.</strong> A run that survives a crash, and side effects that happen exactly once.</p>
+	<p><strong>Read.</strong> SQLite, <em>Write-Ahead Logging</em> (sqlite.org/wal.html), for the idea of a log you can replay. The Temporal documentation's overview of durable execution, for the vocabulary (workflow, activity, replay), not the product.</p>
+	<p><strong>By hand.</strong> Design the journal on paper: one append-only table, one row per step, keyed by run id and step number. What does each row hold, and what does resume do?</p>
+	<details class="recall"><summary><span>The process dies after a tool ran but before its result was journaled. What happens on resume, and how do you make that safe?</span></summary><div class="a">The step is replayed, so the tool runs again. Make side-effecting tools idempotent: pass an idempotency key derived from run id and step number, so a repeat is recognised and returns the first result. Journal the intent before acting and the result after, so resume knows which steps were in flight.</div></details>
+
+	<h3><span class="section-no">Module 8 · Week 21</span>Context and cost</h3>
+	<p><strong>Goal.</strong> Keep the conversation small enough to be cheap and focused.</p>
+	<p><strong>Read.</strong> Chip Huyen, <em>AI Engineering</em>, ch. 6 “RAG and Agents”, the agents half.</p>
+	<p><strong>By hand.</strong> A 20-turn run where each tool result adds 2,000 tokens and the base prompt is 3,000. Total input tokens over the run?</p>
+	<details class="recall"><summary><span>Check the total, and name two fixes.</span></summary><div class="a">Turn <em>i</em> sends <code>3,000 + 2,000·(i − 1)</code> tokens: summed over 20 turns, <code>60,000 + 2,000 × 190 = 440,000</code>. Cost grows with the square of the number of turns. Fixes: trim or summarise old tool results; use prompt caching so the unchanged prefix is billed at a lower rate.</div></details>
+
+	<h3><span class="section-no">Module 9 · Week 22</span>The Model Context Protocol</h3>
+	<p><strong>Goal.</strong> The standard way to plug tools into any agent, written from the spec.</p>
+	<p><strong>Read.</strong> modelcontextprotocol.io: the introduction, the architecture overview, then the specification's base protocol (lifecycle), transports (stdio and Streamable HTTP) and the server tools section. The JSON-RPC 2.0 specification (jsonrpc.org), all of it: it is short.</p>
+	<p><strong>By hand.</strong> On paper, the JSON for <code>initialize</code>, the <code>notifications/initialized</code> notification, <code>tools/list</code> and its response, and <code>tools/call</code>.</p>
+	<details class="recall"><summary><span>With the stdio transport, what must a server never write to stdout?</span></summary><div class="a">Anything that is not a JSON-RPC message. Stdout is the protocol channel, one message per line; a stray log line corrupts the stream. Logs go to stderr.</div></details>
+
+	<h3><span class="section-no">Module 10 · Week 22</span>Evals</h3>
+	<p><strong>Goal.</strong> Numbers that say whether a change made the agent better.</p>
+	<p><strong>Read.</strong> <em>AI Engineering</em>, ch. 3 “Evaluation Methodology” and ch. 4 “Evaluate AI Systems”. Hamel Husain, <em>Your AI Product Needs Evals</em>.</p>
+	<p><strong>By hand.</strong> Write 20 tasks for your runtime, each with a grader: exact match, a regex, a test command that must pass, or a rubric for a model grader.</p>
+	<details class="recall"><summary><span>Why run each task several times, and what do you report?</span></summary><div class="a">Outputs vary from run to run, so one trial can pass or fail by luck. Run each task <em>k</em> times and report the pass rate with its spread, plus tokens and cost per task. A change “helps” only if it beats that noise.</div></details>
+
+	<h3><span class="section-no">Module 11 · Week 23</span>Parallel tools and orchestration</h3>
+	<p><strong>Goal.</strong> Use Go's concurrency for parallel tool calls and orchestrator–worker runs.</p>
+	<p><strong>Read.</strong> The <code>errgroup</code> package docs (<code>golang.org/x/sync/errgroup</code>). <em>Building effective agents</em>, the parallelisation and orchestrator–workers sections, again.</p>
+	<p><strong>By hand.</strong> Draw the goroutines for three tool calls in parallel, with a shared deadline, at most two running at once, and results returned in call order.</p>
+	<details class="recall"><summary><span>What do <code>errgroup.WithContext</code> and <code>SetLimit</code> give you?</span></summary><div class="a"><code>WithContext</code> returns a context that is cancelled when the first goroutine returns an error (or when <code>Wait</code> returns), so the others can stop early. <code>SetLimit(n)</code> makes <code>Go</code> block until fewer than <em>n</em> goroutines are running. Write each result into its own slice index to keep call order.</div></details>
+
+	<h3><span class="section-no">Module 12 · Week 23</span>Security: prompt injection and tool permissions</h3>
+	<p><strong>Goal.</strong> Assume every tool result may be written by an attacker.</p>
+	<p><strong>Read.</strong> Simon Willison's series on prompt injection, from the first post on.</p>
+	<p><strong>By hand.</strong> Threat-model your runtime: for each tool, what is the worst thing it can do if the model is told to misuse it by text inside a fetched web page?</p>
+	<details class="recall"><summary><span>Which three capabilities together make an agent dangerous?</span></summary><div class="a">Access to private data, exposure to untrusted content, and a way to send data out. With all three, injected text can make the agent leak your data. Remove one: allowlist outbound hosts, require confirmation for writes, or keep untrusted content out of runs that touch secrets.</div></details>
+
+	<h3><span class="section-no">Module 13 · Weeks 24–26</span>The LLM gateway</h3>
+	<p><strong>Goal.</strong> The service every company with LLM traffic ends up building: one front door for routing, limits, caching and cost.</p>
+	<p><strong>Read.</strong> <em>AI Engineering</em>, ch. 10 “AI Engineering Architecture and User Feedback” (the gateway and cache sections). Chip Huyen, <em>Designing Machine Learning Systems</em>, ch. 7 “Model Deployment and Prediction Service” and ch. 8 “Data Distribution Shifts and Monitoring”. The <code>golang.org/x/time/rate</code> docs.</p>
+	<p><strong>By hand.</strong> A token bucket of capacity 10 that refills 2 per second is empty at <code>t = 0</code>. How many requests are allowed by <code>t = 3.5 s</code> if they arrive constantly?</p>
+	<details class="recall"><summary><span>Check the number, and say why counting requests is not enough.</span></summary><div class="a">7: the bucket earns 2 per second and never fills, so every token earned is spent. Providers limit tokens per minute as well as requests, and one request can be 50 tokens or 100,000. Estimate input tokens before forwarding, then reconcile with the response's <code>usage</code>.</div></details>
+
+	<h2><span class="section-no">§ 3</span>Projects, by hand</h2>
+	<p>Projects 1 and 3 are the plan's builds for weeks 18–23 and 24–26. Project 2 plugs into project 1.</p>
+
+	<h3><span class="section-no">Project 1 · Weeks 18–23</span>An agent runtime in Go</h3>
+	<p><strong>Spec.</strong> A library and CLI, <code>agentd</code>. A raw <code>net/http</code> client for one provider's Messages API, behind a small Go interface so another can be added. A tool registry: Go functions with JSON Schema inputs; built-in <code>read_file</code>, <code>list_dir</code>, <code>run_tests</code> (confined to a workspace directory) and <code>http_get</code> (host allowlist). The loop with a turn limit, a token budget and <code>context</code> cancellation. Retries with backoff, jitter and <code>Retry-After</code>. Streaming. Durable steps: an SQLite journal, <code>agentd resume RUN_ID</code>, idempotency keys for side-effecting tools. An eval harness: <code>agentd eval DIR</code> runs a task suite <em>k</em> times with graders and writes a report of pass rate, tokens and cost.</p>
+	<p><strong>Milestones.</strong> (1) One call, typed, with a timeout. (2) Tools and the loop, tested against an <code>httptest</code> fake model that replays recorded responses. (3) Retries, tested against a fake that returns 429, 529 and 500 and drops connections. (4) Streaming. (5) The journal, and a test that kills the process at a random step and resumes. (6) Evals in CI on recorded fixtures. (7) A README with an architecture diagram and the failure modes you handled.</p>
+	<p><strong>Stretch.</strong> A second provider. Parallel tool calls with <code>errgroup</code>. OpenTelemetry traces with one span per model call and tool call. An MCP client, so tools come from project 2.</p>
+
+	<h3><span class="section-no">Project 2 · Week 22</span>An MCP server in Go, from the spec</h3>
+	<p><strong>Spec.</strong> A stdio MCP server with JSON-RPC 2.0 written by hand (no SDK): the <code>initialize</code> lifecycle, <code>tools/list</code> and <code>tools/call</code>, with correct JSON-RPC errors. It exposes something you own as tools, such as your project journal or a SQLite database, read-only.</p>
+	<p><strong>Milestones.</strong> (1) Lifecycle, tested by piping JSON lines in and out. (2) Two tools. (3) Connected to a real MCP client and used in a conversation. (4) Connected to project 1.</p>
+	<p><strong>Stretch.</strong> The Streamable HTTP transport. Resources as well as tools.</p>
+
+	<h3><span class="section-no">Project 3 · Weeks 24–26</span>An LLM gateway in Go</h3>
+	<p><strong>Spec.</strong> An HTTP proxy in front of one or more providers. Routing by model name, with fallback to a second route on failure. Per-key rate limits on requests and tokens per minute. An exact-match response cache keyed by a hash of the normalised request (deterministic requests only). Cost tracking: <code>usage</code> times a price table, stored in Postgres per key and per model. Streaming passed through. Prometheus-style metrics.</p>
+	<p><strong>Milestones.</strong> (1) A transparent proxy with streaming. (2) Keys and rate limits. (3) Routing and fallback. (4) Cache with hit-rate metrics. (5) Cost reports. (6) A load test, and a README with its numbers.</p>
+	<p><strong>Stretch.</strong> A circuit breaker per upstream. Request hedging for slow upstreams. Point project 1 at it and show the cost of an eval run.</p>
+
+	<h2><span class="section-no">§ 4</span>Drill by hand</h2>
+	<div class="noai"><span class="label">Drill by hand · AI off</span>
+	<p>You are building tools for AI; you do not build them with AI. No assistant and no AI completion while writing code. No SDK: raw <code>net/http</code>, so nothing is hidden. Read the API docs and the MCP spec yourself. Test against recorded fixtures and fakes, not live calls, so tests are free and repeatable. Calling a model is allowed only as the runtime's subject. A project gets AI review only after its tests pass, and you log what it said.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="drill-1" aria-label="Drill 1 done"><div><p><strong>On paper.</strong> Write the <code>messages</code> array for a full exchange: the user asks for the weather in Pune, the model calls <code>get_weather</code>, you return the result, and the model answers.</p>
+		<details class="recall"><summary><span>Check your JSON</span></summary><div class="a"><code>[{"role":"user","content":"Weather in Pune?"}, {"role":"assistant","content":[{"type":"tool_use","id":"toolu_1","name":"get_weather","input":{"city":"Pune"}}]}, {"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_1","content":"31°C, clear"}]}]</code>. The model's final text answer comes back in the response to this request, with <code>stop_reason</code> <code>end_turn</code>.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-2" aria-label="Drill 2 done"><div><p><strong>Blank file, timed: 60 minutes.</strong> The agent loop in Go over raw HTTP with one tool, against an <code>httptest</code> fake model that first asks for the tool and then answers. Twice, on different days.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-3" aria-label="Drill 3 done"><div><p><strong>Blank file, timed: 30 minutes.</strong> An SSE parser with <code>bufio.Scanner</code>: <code>event:</code> and <code>data:</code> lines, multi-line data joined with newlines, a blank line dispatches the event. Test it on a recorded stream.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-4" aria-label="Drill 4 done"><div><p><strong>From memory.</strong> A <code>retry</code> helper with full jitter, a cap, <code>Retry-After</code> support and <code>context</code> cancellation, with a test that uses a fake clock.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-5" aria-label="Drill 5 done"><div><p><strong>Crash drill.</strong> Kill your runtime with <code>kill -9</code> at a random step ten times in a row. Every run must resume and finish, and the journal must show no side effect executed twice.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-6" aria-label="Drill 6 done"><div><p><strong>Explain it.</strong> Out loud, with a drawing: the MCP lifecycle from the client starting the server process to the result of a <code>tools/call</code>.</p></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 5</span>Resources</h2>
+	<p>In the order you need them.</p>
+	<ol>
+		<li><a href="https://www.anthropic.com/engineering/building-effective-agents">Building effective agents</a>, Anthropic. The best short map of the field; read it in week 18 and again in week 23.</li>
+		<li>Anthropic's API documentation: the Messages API, tool use and streaming pages. The spec your runtime is written against; read it, not a wrapper.</li>
+		<li><a href="https://pkg.go.dev/net/http">net/http</a> and <a href="https://go.dev/blog/context">Go Concurrency Patterns: Context</a>. The two Go pieces every call goes through.</li>
+		<li><a href="https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/">Exponential Backoff And Jitter</a>, Marc Brooker. Why jitter matters, with simulations. Module 5.</li>
+		<li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events">Using server-sent events</a>, MDN. The wire format you parse in module 6.</li>
+		<li><a href="https://modelcontextprotocol.io/">Model Context Protocol</a> and the <a href="https://www.jsonrpc.org/specification">JSON-RPC 2.0 specification</a>. Module 9 and project 2.</li>
+		<li><em>AI Engineering</em>, Chip Huyen. Chs 3–4 for evals, ch. 6 for agents, ch. 10 for the gateway. The most useful single book for this job.</li>
+		<li><a href="https://hamel.dev/blog/posts/evals/">Your AI Product Needs Evals</a>, Hamel Husain. A practitioner's view of evals that complements the book. Module 10.</li>
+		<li><a href="https://simonwillison.net/series/prompt-injection/">Prompt injection</a>, Simon Willison's series. Module 12, and whenever you add a tool.</li>
+		<li><em>Designing Machine Learning Systems</em>, Chip Huyen. Chs 7–8 for serving and monitoring, in the gateway weeks.</li>
+	</ol>
+
+	<div class="note"><span class="label">Deep-dive tutorials (coming)</span>
+	<ul>
+		<li>The agent loop in Go, one HTTP request at a time.</li>
+		<li>Durable steps: crash, replay, resume.</li>
+		<li>Backoff and jitter: a thundering herd, then a quiet one.</li>
+	</ul></div>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've finished this course: modules, drills and projects.</label>
+
+	<nav class="pager" aria-label="Courses">
+		<a class="prev" href="index.html"><small>Back</small>All courses</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+</body>
+</html>

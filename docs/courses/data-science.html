@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Data science — Bibliotheca</title>
+<meta name="description" content="An intermediate data science course in Python: pandas, cleaning, group-by, plotting, the statistics you need, and one real dataset analysed end to end.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="courses/data-science">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="../dsa/index.html">DSA</a><a href="index.html" aria-current="page">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Courses</a> / Data science</p>
+
+	<header class="hero">
+		<p class="kicker">Course · Intermediate track</p>
+		<h1>Data science</h1>
+		<p class="dek">Turn a question and a messy file into an answer you can defend: pandas, enough statistics, and one honest analysis.</p>
+		<div class="meta"><span>Weeks 18–23, polish in weeks 24–26</span><span>≈ 2–3 h a week (shared with security)</span><span>≈ 25 h in all</span><span>Needs: <a href="python.html">Python</a> modules 1–13</span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>Why this, and what “good” looks like</h2>
+	<p>An ML or LLM engineer spends a surprising share of the job looking at data: token counts, eval results, latency logs, a training set that is quietly wrong. This is an intermediate track. The aim is not to become a statistician; it is to load anything, clean it, and answer a question about it with numbers you trust.</p>
+	<p>Analysis is a loop, not a line. You start with a <strong>question</strong>, find <strong>data</strong>, <strong>clean</strong> it, <strong>model</strong> it (a group-by and a chart count as a model), and <strong>communicate</strong> what you found. What you find almost always changes the question.</p>
+
+	<figure>
+		<svg class="illus draw" viewBox="0 0 640 230" aria-labelledby="fig1">
+			<title id="fig1">The analysis loop: question, data, clean, model, communicate, and back to a sharper question</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+				<rect x="265" y="15" width="110" height="30" rx="3"/>
+				<rect x="475" y="80" width="110" height="30" rx="3"/>
+				<rect x="395" y="180" width="110" height="30" rx="3"/>
+				<rect x="135" y="180" width="110" height="30" rx="3"/>
+				<rect x="55" y="80" width="110" height="30" rx="3"/>
+				<line x1="375" y1="38" x2="500" y2="80"/><polyline points="491.1,81.3 500,80 493.7,73.7"/>
+				<line x1="520" y1="110" x2="470" y2="180"/><polyline points="471.4,171.2 470,180 477.9,175.8"/>
+				<line x1="395" y1="195" x2="245" y2="195"/><polyline points="253,191 245,195 253,199"/>
+				<line x1="170" y1="180" x2="120" y2="110"/><polyline points="127.9,114.2 120,110 121.4,118.8"/>
+			</g>
+			<g fill="none" stroke="#0000ee" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
+				<line x1="140" y1="80" x2="265" y2="38"/><polyline points="258.7,44.3 265,38 256.1,36.7"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif">
+				<text x="320" y="34" text-anchor="middle">question</text>
+				<text x="530" y="99" text-anchor="middle">data</text>
+				<text x="450" y="199" text-anchor="middle">clean</text>
+				<text x="190" y="199" text-anchor="middle">model</text>
+				<text x="110" y="99" text-anchor="middle">communicate</text>
+				<text x="512" y="150">most of the hours</text>
+				<text x="320" y="118" text-anchor="middle">each pass sharpens the question</text>
+				<text x="20" y="40" fill="#0000ee">the answer raises a new question</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — The loop. Most of the time goes into cleaning; most of the value comes from the arrow back to the question.</figcaption>
+	</figure>
+
+	<p>By week 26 you can do each of these, and each can be checked:</p>
+	<ul>
+		<li>Load a messy CSV, list its problems (wrong types, missing values, duplicates, outliers), and fix each with a line of pandas you can explain.</li>
+		<li>Answer a question with <code>groupby</code>, <code>merge</code> and <code>pivot_table</code>, with no Python loops, and predict the shape of the result before running it.</li>
+		<li>Make a chart that answers one question, with labelled axes and a title that states the finding.</li>
+		<li>Explain a confidence interval and a p-value in plain words, and compute a bootstrap interval with NumPy alone.</li>
+		<li>Fit a simple model with a proper train/test split and compare it to a baseline.</li>
+		<li>Publish a notebook that a stranger can rerun from top to bottom and that opens with its answer.</li>
+	</ul>
+
+	<h2><span class="section-no">§ 2</span>The modules</h2>
+	<p>About two modules a week in weeks 18–23; module 11 belongs to the weeks 24–26 polish. Keep a notebook open while you read and type every example.</p>
+
+	<h3><span class="section-no">Module 1 · Week 18</span>Notebooks and NumPy, for data</h3>
+	<p><strong>Goal.</strong> A working setup, and the habits that keep notebooks honest.</p>
+	<p><strong>Read.</strong> Wes McKinney, <em>Python for Data Analysis</em> 3e, ch. 2 “Python Language Basics, IPython, and Jupyter Notebooks” (skim: you know Python) and ch. 4 “NumPy Basics: Arrays and Vectorized Computation”.</p>
+	<p><strong>By hand.</strong> Create a project with a virtual environment, a <code>requirements.txt</code> and one notebook. Use Restart &amp; Run All after every session.</p>
+	<details class="recall"><summary><span>Why Restart &amp; Run All before you trust a notebook?</span></summary><div class="a">Cells can be run out of order, and variables from deleted or edited cells stay in memory. A notebook that only works with that hidden state is not reproducible. A clean top-to-bottom run proves it is.</div></details>
+
+	<h3><span class="section-no">Module 2 · Week 18</span>Series and DataFrames</h3>
+	<p><strong>Goal.</strong> The two pandas types, their index, and how to select from them.</p>
+	<p><strong>Read.</strong> McKinney ch. 5 “Getting Started with pandas”. Kaggle Learn, <em>Pandas</em>, all lessons and exercises.</p>
+	<p><strong>By hand.</strong> Build a DataFrame from a dict; select rows and columns ten ways with <code>[]</code>, <code>.loc</code>, <code>.iloc</code> and boolean masks. Predict each result first.</p>
+	<details class="recall"><summary><span>What is the difference between <code>.loc</code> and <code>.iloc</code>?</span></summary><div class="a"><code>.loc</code> selects by label, and its slices include the end label. <code>.iloc</code> selects by integer position, and its slices exclude the end, like Python lists.</div></details>
+
+	<h3><span class="section-no">Module 3 · Week 19</span>Loading data</h3>
+	<p><strong>Goal.</strong> Read CSV, JSON and Parquet without letting pandas guess wrong.</p>
+	<p><strong>Read.</strong> McKinney ch. 6 “Data Loading, Storage, and File Formats”.</p>
+	<p><strong>By hand.</strong> Load a CSV with explicit <code>dtype</code>, <code>parse_dates</code> and <code>na_values</code>, then compare <code>df.info()</code> with a default load.</p>
+	<details class="recall"><summary><span>Give two things that go wrong when you let pandas guess types.</span></summary><div class="a">Codes with leading zeros (PIN codes, IDs) become integers and lose the zeros. A column with one stray text value becomes <code>object</code>, so numeric operations fail or are slow. Dates stay strings unless you parse them.</div></details>
+
+	<h3><span class="section-no">Module 4 · Weeks 19–20</span>Cleaning</h3>
+	<p><strong>Goal.</strong> Missing values, duplicates, bad types and outliers, each handled on purpose.</p>
+	<p><strong>Read.</strong> McKinney ch. 7 “Data Cleaning and Preparation”. Kaggle Learn, <em>Data Cleaning</em>.</p>
+	<p><strong>By hand.</strong> Keep a cleaning log in the notebook: one line per decision, with the number of rows it affected.</p>
+	<details class="recall"><summary><span>Why is filling missing incomes with the mean risky?</span></summary><div class="a">It shrinks the spread, so later intervals are too narrow. And if values are missing for a reason (high earners skip the question), the mean of the rest is biased. Look at who is missing before you fill anything, and record the choice.</div></details>
+
+	<h3><span class="section-no">Module 5 · Week 20</span>Joining and reshaping</h3>
+	<p><strong>Goal.</strong> Combine tables without silently multiplying rows.</p>
+	<p><strong>Read.</strong> McKinney ch. 8 “Data Wrangling: Join, Combine, and Reshape”.</p>
+	<p><strong>By hand.</strong> Drill 1 below, then the same merge in pandas with <code>validate=</code>.</p>
+	<details class="recall"><summary><span>What does <code>merge(..., validate="many_to_one")</code> protect you from?</span></summary><div class="a">Duplicate keys in the right-hand table. If any exist, pandas raises instead of quietly creating extra rows, which would inflate every sum computed afterwards.</div></details>
+
+	<h3><span class="section-no">Module 6 · Week 21</span>Group-by</h3>
+	<p><strong>Goal.</strong> Split, apply, combine: most analysis questions are one group-by.</p>
+	<p><strong>Read.</strong> McKinney ch. 10 “Data Aggregation and Group Operations”.</p>
+	<p><strong>By hand.</strong> Drill 2 below on paper, then check in pandas.</p>
+	<details class="recall"><summary><span>What is the difference between <code>agg</code> and <code>transform</code>?</span></summary><div class="a"><code>agg</code> reduces each group to one row. <code>transform</code> returns a result the same length as the input, aligned to the original rows, which is what you want for “each row's share of its group total”.</div></details>
+
+	<h3><span class="section-no">Module 7 · Week 21</span>Plotting</h3>
+	<p><strong>Goal.</strong> Charts that answer one question each.</p>
+	<p><strong>Read.</strong> McKinney ch. 9 “Plotting and Visualization”. Kaggle Learn, <em>Data Visualization</em>.</p>
+	<p><strong>By hand.</strong> Sketch each chart on paper before you code it: axes, units, what the reader should see.</p>
+	<details class="recall"><summary><span>Which chart for a distribution, a comparison across groups, and a change over time?</span></summary><div class="a">A histogram or box plot for a distribution; a bar chart (sorted) for a comparison across groups; a line chart for a change over time.</div></details>
+
+	<h3><span class="section-no">Module 8 · Week 22</span>Distributions and summaries</h3>
+	<p><strong>Goal.</strong> Describe data with the right numbers and see its shape.</p>
+	<p><strong>Read.</strong> Allen Downey, <em>Think Stats</em> 2e, ch. 1 “Exploratory data analysis”, ch. 2 “Distributions”, ch. 3 “Probability mass functions”, ch. 4 “Cumulative distribution functions”.</p>
+	<p><strong>By hand.</strong> For one numeric column, compute mean, median, standard deviation and IQR, and plot its histogram and CDF.</p>
+	<details class="recall"><summary><span>When do you report the median rather than the mean?</span></summary><div class="a">When the distribution is skewed or has outliers, like incomes, latencies and file sizes. One huge value moves the mean a lot and the median hardly at all. For latency, report percentiles (p50, p95, p99).</div></details>
+
+	<h3><span class="section-no">Module 9 · Weeks 22–23</span>Estimation and testing</h3>
+	<p><strong>Goal.</strong> Say how sure you are.</p>
+	<p><strong>Read.</strong> <em>Think Stats</em> ch. 8 “Estimation” and ch. 9 “Hypothesis testing”.</p>
+	<p><strong>By hand.</strong> A bootstrap 95% interval for a median with NumPy alone: resample with replacement 10,000 times, take the 2.5th and 97.5th percentiles.</p>
+	<details class="recall"><summary><span>A test gives p = 0.03. What does that mean, and what does it not mean?</span></summary><div class="a">If there were really no effect, a result at least this extreme would turn up about 3% of the time. It does not mean a 3% chance that there is no effect, and it says nothing about whether the effect is large enough to matter.</div></details>
+
+	<h3><span class="section-no">Module 10 · Week 23</span>Relationships and a first model</h3>
+	<p><strong>Goal.</strong> Correlation, a regression line, and a model judged against a baseline.</p>
+	<p><strong>Read.</strong> <em>Think Stats</em> ch. 7 “Relationships between variables” and ch. 10 “Linear least squares”. Aurélien Géron, <em>Hands-On Machine Learning</em> 3e, ch. 2 “End-to-End Machine Learning Project”. Kaggle Learn, <em>Intro to Machine Learning</em>.</p>
+	<p><strong>By hand.</strong> Before fitting anything, compute the baseline: the mean for regression, the majority class for classification.</p>
+	<details class="recall"><summary><span>Why does every model need a baseline?</span></summary><div class="a">A score means nothing on its own. 90% accuracy is poor if 92% of the rows are one class. The baseline tells you how much the model actually learned.</div></details>
+
+	<h3><span class="section-no">Module 11 · Weeks 24–26</span>Communicating</h3>
+	<p><strong>Goal.</strong> A write-up a busy reader understands in one minute.</p>
+	<p><strong>Read.</strong> McKinney ch. 13 “Data Analysis Examples”, as models of a worked analysis.</p>
+	<p><strong>By hand.</strong> Write the three-sentence summary first: the answer, the strongest evidence, the main caveat. Then cut every cell and chart that does not support it.</p>
+	<details class="recall"><summary><span>What goes at the top of the notebook?</span></summary><div class="a">The question and the answer, in plain words. Then the evidence, then the caveats, then the method. Nobody should have to scroll to find what you concluded.</div></details>
+
+	<h2><span class="section-no">§ 3</span>Projects, by hand</h2>
+	<p>The plan asks for a Kaggle notebook in weeks 18–23 and a polished data project in weeks 24–26.</p>
+
+	<h3><span class="section-no">Project 1 · Weeks 18–20</span>Warm-up: Titanic on Kaggle</h3>
+	<p><strong>Spec.</strong> The <a href="https://www.kaggle.com/c/titanic">Titanic competition</a>. One notebook: load, explore, clean, a baseline, a logistic regression in scikit-learn, a submission. The point is the full loop on a small, well-known dataset, not the score.</p>
+	<p><strong>Milestones.</strong> (1) Shape, types and missing values per column. (2) Survival rate by sex, class and age band, with charts. (3) Cleaning with a log. (4) The baseline and its score. (5) A model, its score, a submission.</p>
+	<p><strong>Stretch.</strong> Cross-validation instead of one split. A feature from the passengers' titles. Explain one wrong prediction.</p>
+
+	<h3><span class="section-no">Project 2 · Weeks 21–26</span>One real dataset, analysed end to end</h3>
+	<p><strong>Spec.</strong> Pick a public dataset and a question you actually care about. Write the question down before you open the data. Good sources: <a href="https://ourworldindata.org/">Our World in Data</a> (for example, how per-capita emissions moved with GDP in India and its neighbours); your own contest history from the <a href="https://codeforces.com/apiHelp">Codeforces API</a> (which problem tags cost you the most time, and is that changing). Deliver: a data-download script, a cleaning log, at least three charts that each answer a sub-question, one estimate with a bootstrap interval, and a README that opens with a 200-word answer. A stranger must be able to clone it and run it top to bottom.</p>
+	<p><strong>Milestones.</strong> (1) Question and data source written down. (2) Data loaded with explicit types, and its problems listed. (3) Clean data and a log. (4) Charts and estimates. (5) The summary written first, then everything that doesn't support it cut. (6) A clean rerun from a fresh clone.</p>
+	<p><strong>Stretch.</strong> Fetch the data with a small Go program that writes CSV, and keep the analysis in Python. Publish the notebook on Kaggle. Add a simple model with a baseline.</p>
+
+	<h2><span class="section-no">§ 4</span>Drill by hand</h2>
+	<div class="noai"><span class="label">Drill by hand · AI off</span>
+	<p>No assistant writes your pandas. Use the pandas docs, <code>help()</code> and <code>df.info()</code>. Before running a cell, write down the shape or the number you expect. Sketch every chart on paper before you code it. AI may read your finished write-up and point out holes in the argument, and you log what it said.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="drill-1" aria-label="Drill 1 done"><div><p><strong>On paper.</strong> The left table has keys <code>[A, A, B, C]</code>; the right has <code>[A, A, A, B, D]</code>. How many rows does an inner merge on the key give? A left merge?</p>
+		<details class="recall"><summary><span>Check your answer</span></summary><div class="a">Inner: <code>A</code> gives 2 × 3 = 6 rows, <code>B</code> gives 1, so 7. Left: the same 7, plus <code>C</code> with missing right-hand values, so 8. <code>D</code> appears in neither.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-2" aria-label="Drill 2 done"><div><p><strong>On paper.</strong> <code>city = [A, A, B, B, B, C]</code>, <code>sales = [10, 20, 5, 5, 20, 7]</code>. Write the result of <code>df.groupby("city")["sales"].agg(["sum", "mean"])</code>, then of <code>transform("sum")</code>.</p>
+		<details class="recall"><summary><span>Check your answer</span></summary><div class="a"><code>agg</code>: A 30, 15.0; B 30, 10.0; C 7, 7.0 (three rows, indexed by city). <code>transform("sum")</code>: <code>[30, 30, 30, 30, 30, 7]</code>, one value per original row.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-3" aria-label="Drill 3 done"><div><p><strong>Blank notebook, timed: 30 minutes.</strong> Load a CSV you have not seen. Report its shape, types and missing values per column, three statistics by group, and one chart with a title that states a finding.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-4" aria-label="Drill 4 done"><div><p><strong>From memory.</strong> A bootstrap 95% interval for a median, with NumPy only. Test it on a sample where you know the answer roughly.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-5" aria-label="Drill 5 done"><div><p><strong>Rewrite it.</strong> Take a <code>for</code> loop that builds a dict of totals per category and replace it with one <code>groupby</code> line. Check that the results are equal.</p></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 5</span>Resources</h2>
+	<p>In the order you need them.</p>
+	<ol>
+		<li><a href="https://wesmckinney.com/book/"><em>Python for Data Analysis</em> 3e</a>, Wes McKinney. Free online, by the author of pandas. The spine of modules 1–7.</li>
+		<li><a href="https://www.kaggle.com/learn">Kaggle Learn</a>: <em>Pandas</em>, <em>Data Cleaning</em>, <em>Data Visualization</em>, <em>Intro to Machine Learning</em>. Short exercises that check themselves; do each beside its module.</li>
+		<li><a href="https://pandas.pydata.org/docs/user_guide/index.html">pandas user guide</a>. Where to look things up; don't read it straight through.</li>
+		<li><a href="https://greenteapress.com/wp/think-stats-2e/"><em>Think Stats</em> 2e</a>, Allen Downey. Free. Statistics through code, not formulas. Modules 8–10.</li>
+		<li><em>Hands-On Machine Learning</em> 3e, Aurélien Géron. Ch. 2 is the best walk-through of an end-to-end project. Module 10.</li>
+		<li><a href="https://scikit-learn.org/stable/user_guide.html">scikit-learn user guide</a>. For the model in project 1 and the stretch in project 2.</li>
+	</ol>
+
+	<div class="note"><span class="label">Deep-dive tutorials (coming)</span>
+	<ul>
+		<li>Split, apply, combine: a group-by, row by row.</li>
+		<li>Why merges multiply rows.</li>
+		<li>The bootstrap, one resample at a time.</li>
+	</ul></div>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've finished this course: modules, drills and projects.</label>
+
+	<nav class="pager" aria-label="Courses">
+		<a class="prev" href="index.html"><small>Back</small>All courses</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+</body>
+</html>

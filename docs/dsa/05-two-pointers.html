@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Two pointers — Bibliotheca</title>
+<meta name="description" content="Two pointers from first principles: walking in from both ends of a sorted array, read/write pointers that work in place, fast and slow pointers, and merging sorted arrays. In Go, with step-through animations.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="dsa/05-two-pointers">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Data structures &amp; algorithms</a> / Part II / Lesson 05</p>
+
+	<header class="hero">
+		<p class="kicker">Lesson 05 · Array patterns</p>
+		<h1>Two pointers</h1>
+		<p class="dek">Two indices walking through one array turn the obvious O(n²) “try every pair” into a single O(n) pass, and you can prove they never miss the answer.</p>
+		<div class="meta"><span>Reading ≈ 25 min</span><span>Practice ≈ 4 h</span><span>Needs: <a href="02-arrays.html">Arrays</a>, <a href="01-complexity.html">Big-O</a></span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>The idea</h2>
+	<p>You have a gift card worth exactly 19 and a shop's price list, sorted from cheap to dear: 1, 3, 4, 6, 8, 11, 14. You want two items that use the card exactly. The slow way is to try every pair: 21 pairs here, about n²/2 in general.</p>
+	<p>Do this instead. Put your left finger on the cheapest item and your right finger on the dearest. Add them: 1 + 14 = 15, too little. Could the 1 be part of the answer? Its best possible partner is 14, the dearest thing in play, and even that falls short. So the 1 is useless: move the left finger right. If a sum is too big, the dearest item is useless for the same reason, so move the right finger left. Each look rules out one item for good, and the fingers meet after at most n looks.</p>
+
+	<figure>
+		<svg class="illus draw" viewBox="0 0 460 232" aria-labelledby="fig1">
+			<title id="fig1">Opposite-end pointers i and j walk toward each other; same-direction pointers w and r both walk right</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+				<rect x="90" y="22" width="44" height="36" rx="3"/><rect x="140" y="22" width="44" height="36" rx="3"/><rect x="190" y="22" width="44" height="36" rx="3"/>
+				<rect x="240" y="22" width="44" height="36" rx="3"/><rect x="290" y="22" width="44" height="36" rx="3"/><rect x="340" y="22" width="44" height="36" rx="3"/>
+				<path d="M112 68 Q137 90 162 68" stroke="#0000ee"/><path d="M155 70 L162 68 L161 75" stroke="#0000ee"/>
+				<path d="M362 68 Q337 90 312 68" stroke="#c8102e"/><path d="M319 70 L312 68 L313 75" stroke="#c8102e"/>
+				<rect x="90" y="140" width="44" height="36" rx="3"/><rect x="140" y="140" width="44" height="36" rx="3"/><rect x="190" y="140" width="44" height="36" rx="3"/>
+				<rect x="240" y="140" width="44" height="36" rx="3"/><rect x="290" y="140" width="44" height="36" rx="3"/><rect x="340" y="140" width="44" height="36" rx="3"/>
+				<path d="M90 132 L90 126 L184 126 L184 132" stroke="#12784a"/>
+				<path d="M212 186 Q237 208 262 186" stroke="#0000ee"/><path d="M255 188 L262 186 L261 193" stroke="#0000ee"/>
+				<path d="M312 186 Q337 208 362 186" stroke="#c8102e"/><path d="M355 188 L362 186 L361 193" stroke="#c8102e"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif">
+				<text x="80" y="36" text-anchor="end">opposite</text><text x="80" y="50" text-anchor="end">ends</text>
+				<text x="112" y="104" text-anchor="middle" fill="#0000ee">i →</text><text x="362" y="104" text-anchor="middle" fill="#c8102e">← j</text>
+				<text x="237" y="104" text-anchor="middle">they meet: all pairs settled</text>
+				<text x="80" y="154" text-anchor="end">same</text><text x="80" y="168" text-anchor="end">direction</text>
+				<text x="137" y="120" text-anchor="middle" fill="#12784a">kept</text>
+				<text x="212" y="224" text-anchor="middle" fill="#0000ee">w writes</text><text x="312" y="224" text-anchor="middle" fill="#c8102e">r reads</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — The two shapes of the pattern. Top: start at both ends and close in. Bottom: both start at the left; a fast reader runs ahead of a slow writer.</figcaption>
+	</figure>
+
+	<p>That is the pattern. A <strong>pointer</strong> here just means an index into the array, an <code>int</code>, not a Go pointer. <strong>Two pointers</strong> means keeping two such indices and moving each one only forward (or only backward), so the pair of them walks the array once. Two shapes cover almost every problem:</p>
+	<ul>
+		<li><strong>Opposite ends.</strong> <code>i</code> starts at 0, <code>j</code> at <code>n-1</code>, and they close in. Used for pair sums in sorted arrays, palindromes, reversing, and the “container” problem.</li>
+		<li><strong>Same direction.</strong> Both start at the left; one moves every step, the other only sometimes. Used for in-place filtering (remove duplicates, move zeroes), merging, and cycle detection.</li>
+	</ul>
+
+	<div class="note"><span class="label">The one requirement</span>
+	<p>You may move a pointer past an element only when you can <em>prove</em> that element cannot be part of the answer. In the pair-sum problem, sorting is what gives you that proof. Without a proof like this, two pointers is just a guess.</p></div>
+
+	<h2><span class="section-no">§ 2</span>Watch it</h2>
+	<p>Top: the sorted array with <code>i</code> and <code>j</code>. Bottom: every pair as a grid, row <code>i</code> and column <code>j</code>, holding <code>a[i] + a[j]</code>. Brute force checks every cell. Watch two pointers delete a whole row or column with each look, and see that the answer cell is never deleted.</p>
+	<div id="viz-pair"></div>
+	<p>Why the grid works: rows grow to the right and columns grow downward, because the array is sorted. If the corner cell <code>(i, j)</code> is too small, every live cell in row <code>i</code> is to its left, so smaller still: the whole row is dead. If it is too big, every live cell in column <code>j</code> is below it, so bigger still: the whole column is dead. The answer cell is never in a dead row or column, so the pointers cannot step past it.</p>
+
+	<h2><span class="section-no">§ 3</span>The code</h2>
+<pre><code class="language-go">// pairSum returns indices i &lt; j with a[i]+a[j] == target in the sorted slice a,
+// or -1, -1 if there is no such pair.
+func pairSum(a []int, target int) (int, int) {
+	i, j := 0, len(a)-1
+	for i &lt; j {
+		sum := a[i] + a[j]
+		if sum == target {
+			return i, j
+		} else if sum &lt; target {
+			i++ // a[i] is too small even with the largest partner left
+		} else {
+			j-- // a[j] is too big even with the smallest partner left
+		}
+	}
+	return -1, -1
+}</code></pre>
+	<p>Three details carry the correctness:</p>
+	<ol>
+		<li><strong><code>i &lt; j</code>, not <code>&lt;=</code>.</strong> A pair needs two different elements. When <code>i == j</code> only one is left, so we stop.</li>
+		<li><strong>Exactly one pointer moves per look.</strong> Each move rules out one element, with a reason. Moving both at once skips pairs you never proved useless.</li>
+		<li><strong>The input must be sorted.</strong> If it isn't, sort a copy first (<code>O(n log n)</code>) or use the hash-map version from <a href="04-hashing.html">lesson 04</a> (<code>O(n)</code>). If the problem wants the <em>original</em> indices, sort pairs of (value, index), not bare values.</li>
+	</ol>
+
+	<h2><span class="section-no">§ 4</span>Container with most water</h2>
+	<p>The same move, with a subtler proof. You get heights <code>h[0..n-1]</code>, vertical lines standing on a floor. Pick two lines; with the floor they hold water up to the shorter line. The amount is <code>width × height = (j − i) × min(h[i], h[j])</code>. Find the most.</p>
+	<p>Start with the widest container, <code>i = 0</code> and <code>j = n-1</code>. Now say <code>h[i]</code> is the shorter line. Any other container that uses line <code>i</code> pairs it with some line <code>j' &lt; j</code>. It is narrower, and its water level is still at most <code>h[i]</code>. So it holds less than what we just measured. Line <code>i</code> has nothing more to give: move <code>i</code>. Moving the taller line instead could never help, because the short line would still cap the level.</p>
+	<div id="viz-container"></div>
+<pre><code class="language-go">func maxArea(h []int) int {
+	best := 0
+	i, j := 0, len(h)-1
+	for i &lt; j {
+		best = max(best, (j-i)*min(h[i], h[j]))
+		if h[i] &lt; h[j] {
+			i++ // every other container using h[i] is narrower and no taller
+		} else {
+			j--
+		}
+	}
+	return best
+}</code></pre>
+	<p>When the heights are equal, moving either is fine: any better container must lie strictly inside, and so must drop <em>both</em> lines. Note the built-in <code>min</code> and <code>max</code>: they need Go 1.21 or later.</p>
+	<p><strong>Reversing</strong> is the simplest member of this family: swap <code>a[i]</code> and <code>a[j]</code>, then close in. Go lets you write the swap and both moves on one line, which is why the loop header looks dense:</p>
+<pre><code class="language-go">func reverse(a []int) {
+	for i, j := 0, len(a)-1; i &lt; j; i, j = i+1, j-1 {
+		a[i], a[j] = a[j], a[i]
+	}
+}</code></pre>
+	<p>A palindrome check is the same loop with a comparison instead of a swap. (For a real string, work on <code>[]rune</code> if it may hold non-ASCII text, as in <a href="03-strings.html">lesson 03</a>.)</p>
+
+	<h2><span class="section-no">§ 5</span>Same direction: a reader and a writer</h2>
+	<p>Problem: a sorted slice has repeats. Keep one copy of each value, in place, in the front of the slice, and return how many you kept. No second slice allowed.</p>
+	<p>Use two indices moving right. <code>r</code> (<strong>read</strong>) visits every element. <code>w</code> (<strong>write</strong>) marks the end of the cleaned-up part: <code>a[:w]</code> is always the answer so far. That sentence is the <strong>invariant</strong>, a fact that is true before and after every step of the loop. Because the slice is sorted, <code>a[r]</code> is new exactly when it differs from the last value we kept, <code>a[w-1]</code>.</p>
+	<div id="viz-dedupe"></div>
+<pre><code class="language-go">// removeDuplicates keeps one copy of each value in the sorted slice a,
+// in place, and returns how many values were kept.
+func removeDuplicates(a []int) int {
+	if len(a) == 0 {
+		return 0
+	}
+	w := 1 // a[:w] holds the answer so far
+	for r := 1; r &lt; len(a); r++ {
+		if a[r] != a[w-1] {
+			a[w] = a[r]
+			w++
+		}
+	}
+	return w
+}</code></pre>
+	<p>Why writing never destroys anything we still need: <code>w &lt;= r</code> at all times, so the writer only overwrites cells the reader has already passed. Change the condition and you get a family of problems for free: keep values <code>!= 0</code> (move zeroes), keep values <code>!= val</code> (remove element), keep at most two copies (compare with <code>a[w-2]</code>).</p>
+
+	<h3>Fast and slow</h3>
+	<p>A second same-direction shape moves the pointers at different <em>speeds</em>. The classic is <strong>Floyd's cycle detection</strong>: <code>slow</code> takes one step, <code>fast</code> takes two. If the walk ends, <code>fast</code> gets there first. If the walk loops forever, <code>fast</code> enters the loop and gains one step on <code>slow</code> per turn, so it must land on it. Meeting means a cycle, with no map and <code>O(1)</code> memory.</p>
+	<p>You will use it on linked lists in <a href="11-linked-lists.html">lesson 11</a>. Here is the same idea on a number sequence. A number is <em>happy</em> if repeatedly replacing it by the sum of the squares of its digits reaches 1 (19 → 82 → 68 → 100 → 1). Unhappy numbers loop forever.</p>
+<pre><code class="language-go">func isHappy(n int) bool {
+	next := func(x int) int {
+		s := 0
+		for ; x &gt; 0; x /= 10 {
+			d := x % 10
+			s += d * d
+		}
+		return s
+	}
+	slow, fast := n, next(n)
+	for fast != 1 &amp;&amp; slow != fast {
+		slow = next(slow)
+		fast = next(next(fast))
+	}
+	return fast == 1
+}</code></pre>
+
+	<h2><span class="section-no">§ 6</span>Merging two sorted arrays</h2>
+	<p>Two sorted piles of exam papers; you want one sorted pile. Look at the top paper of each, take the smaller, repeat. One pointer per input, each only moves forward, and each paper is handled once: <code>O(n + m)</code>.</p>
+<pre><code class="language-go">func merge(a, b []int) []int {
+	out := make([]int, 0, len(a)+len(b))
+	i, j := 0, 0
+	for i &lt; len(a) &amp;&amp; j &lt; len(b) {
+		if a[i] &lt;= b[j] { // &lt;= keeps equal items from a first: stable
+			out = append(out, a[i])
+			i++
+		} else {
+			out = append(out, b[j])
+			j++
+		}
+	}
+	out = append(out, a[i:]...)
+	return append(out, b[j:]...)
+}</code></pre>
+	<p>Two things to notice. When one input runs out, the rest of the other is already sorted, so append it whole; only one of those two <code>append</code>s adds anything. And <code>&lt;=</code> rather than <code>&lt;</code> makes the merge <strong>stable</strong> (equal items keep their order), which merge sort in <a href="10-sorting-fast.html">lesson 10</a> depends on.</p>
+	<p>LeetCode's version (<a href="https://leetcode.com/problems/merge-sorted-array/">88</a>) gives you <code>a</code> with spare room at its end and asks for no extra slice. Merge from the <em>back</em>, placing the largest first: the write pointer then never overtakes the unread part of <code>a</code>.</p>
+
+	<h2><span class="section-no">§ 7</span>Recognising it</h2>
+	<ul>
+		<li><strong>“Sorted array” + “pair / triple with sum …”</strong> → opposite ends. For triples, fix one element and run pair sum on the rest: <code>O(n²)</code> instead of <code>O(n³)</code>.</li>
+		<li><strong>“In place”, “O(1) extra space”, “remove”, “move to the end”</strong> → read/write pointers.</li>
+		<li><strong>“Palindrome”, “reverse”, “symmetric”</strong> → opposite ends, comparing or swapping.</li>
+		<li><strong>“Two sorted lists / arrays”</strong> → one pointer in each, merge-style.</li>
+		<li><strong>“Cycle”, “loops forever”, “middle of a list”</strong> → fast and slow.</li>
+		<li><strong>A greedy pairing</strong> (“each boat holds two people, weight limit L”) → sort, then pair the heaviest with the lightest if they fit.</li>
+	</ul>
+
+	<h2><span class="section-no">§ 8</span>Common bugs</h2>
+	<ul>
+		<li><strong>Running pair sum on unsorted data.</strong> The proof needs sorting. It will return wrong answers without crashing.</li>
+		<li><strong>Moving the wrong pointer in the container problem.</strong> Always move the <em>shorter</em> line; that is the one with nothing left to give.</li>
+		<li><strong>Forgetting the empty slice.</strong> <code>len(a)-1</code> is <code>-1</code>; <code>removeDuplicates</code> must return 0 before it reads <code>a[0]</code>.</li>
+		<li><strong>Skipping duplicates wrongly in 3Sum.</strong> Skip equal values only <em>after</em> recording a triple, and only while <code>i &lt; j</code>, or you run off the end.</li>
+	</ul>
+
+	<h2><span class="section-no">§ 9</span>Complexity</h2>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Operation</th><th>Time</th><th>Space</th></tr></thead>
+		<tbody>
+			<tr><td>Pair sum in a sorted slice</td><td><code>O(n)</code></td><td><code>O(1)</code></td></tr>
+			<tr><td>Pair sum, unsorted (sort first)</td><td><code>O(n log n)</code></td><td><code>O(n)</code> for a sorted copy</td></tr>
+			<tr><td>Triple sum (3Sum)</td><td><code>O(n²)</code></td><td><code>O(1)</code> beyond the sort</td></tr>
+			<tr><td>Container, reverse, remove duplicates</td><td><code>O(n)</code></td><td><code>O(1)</code></td></tr>
+			<tr><td>Merge sizes <code>n</code> and <code>m</code></td><td><code>O(n + m)</code></td><td><code>O(n + m)</code> output</td></tr>
+		</tbody>
+	</table></div>
+	<p>The proof of <code>O(n)</code> is the same every time: each step moves at least one pointer, each pointer moves at most <code>n</code> times in one direction, so there are at most <code>2n</code> steps.</p>
+
+	<h2><span class="section-no">§ 10</span>Check yourself</h2>
+	<p>Answer out loud before you open each one.</p>
+	<details class="recall"><summary><span>In pair sum, the sum is too small. Why is it safe to throw away <code>a[i]</code> and not <code>a[j]</code>?</span></summary><div class="a"><code>a[i]</code>'s best possible partner is <code>a[j]</code>, the largest value still in play, and even that is too small. So no pair containing <code>a[i]</code> can work. <code>a[j]</code> might still pair with a bigger left value.</div></details>
+	<details class="recall"><summary><span>In the container problem, why move the shorter line?</span></summary><div class="a">Every remaining container that keeps the shorter line is narrower and still capped at its height, so none can beat the area just measured. The shorter line is finished. The taller line might still be part of a better container.</div></details>
+	<details class="recall"><summary><span>In <code>removeDuplicates</code>, what is the invariant, and why is <code>a[w] = a[r]</code> never harmful?</span></summary><div class="a"><code>a[:w]</code> holds each distinct value seen so far, once, in order. And <code>w &lt;= r</code> always, so <code>a[w]</code> is a cell the reader has already finished with.</div></details>
+	<details class="recall"><summary><span>Why does fast/slow find a cycle, and why can't <code>fast</code> jump over <code>slow</code>?</span></summary><div class="a">Inside the loop, the gap between them shrinks by exactly one each turn (fast +2, slow +1). A gap that shrinks by one must hit zero; it can't skip from 1 to −1.</div></details>
+	<details class="recall"><summary><span>How do you get 3Sum down to <code>O(n²)</code>?</span></summary><div class="a">Sort once. For each index <code>k</code>, run opposite-end pair sum on <code>a[k+1:]</code> with target <code>−a[k]</code>. That is <code>n</code> runs of an <code>O(n)</code> scan.</div></details>
+
+	<div class="noai"><span class="label">Drill by hand · AI off</span>
+	<p>Do these with no assistant, no autocomplete, and no peeking at the code above. Paper is fine for the traces. Tick each one as you finish; your progress is saved on this device.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="drill-1" aria-label="Drill 1 done"><div><p><strong>Trace on paper.</strong> <code>a = [2 4 5 7 9 12]</code>, target <code>14</code>. Write one row per look: <code>i j a[i] a[j] sum move</code>. Then do it again for target <code>20</code>.</p>
+		<details class="recall"><summary><span>Check your trace</span></summary><div class="a">14: (0, 5, 2, 12, 14) found at (0, 5) on the first look. 20: (0, 5, 14, i++) → (1, 5, 16, i++) → (2, 5, 17, i++) → (3, 5, 19, i++) → (4, 5, 21, j--) → i = j = 4, stop, return −1, −1.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-2" aria-label="Drill 2 done"><div><p><strong>Blank file, ten minutes.</strong> Write <code>pairSum</code> and <code>removeDuplicates</code> from memory in a new Go file. Test both on an empty slice, one element, all-equal values, and a case with no answer. Run with <code>go run</code>.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-3" aria-label="Drill 3 done"><div><p><strong>Trace the container.</strong> <code>h = [2 7 3 6 4]</code>. List each <code>(i, j, area)</code> and which pointer moves.</p>
+		<details class="recall"><summary><span>Check your trace</span></summary><div class="a">(0, 4, 8) move i → (1, 4, 12) move j → (1, 3, 12) move j → (1, 2, 3) move j → stop. Best = 12.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-4" aria-label="Drill 4 done"><div><p><strong>Move zeroes.</strong> Without looking at § 5, write <code>moveZeroes(a []int)</code>: all non-zero values keep their order at the front, zeroes at the back, in place. Then say the invariant out loud.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-5" aria-label="Drill 5 done"><div><p><strong>Merge from the back.</strong> Write LeetCode 88's version: <code>a</code> has length <code>m + n</code>, its first <code>m</code> values are real, and <code>b</code> has <code>n</code> values. Fill <code>a</code> from the end. Test with <code>m = 0</code>.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-6" aria-label="Drill 6 done"><div><p><strong>Explain it.</strong> In five sentences, explain to nobody why pair sum can never step past the answer. Use the word “row” or “column”.</p></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 11</span>Problems</h2>
+	<p>Do them in order. Give each one 30–45 minutes of honest effort before reading any hint. If you read a solution, close it, wait a day, then solve it again from scratch.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th></th><th>Problem</th><th>Where</th><th>Level</th><th>Why it's here</th></tr></thead>
+		<tbody>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-344" aria-label="Done"></td><td><a href="https://leetcode.com/problems/reverse-string/">344. Reverse String</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Opposite ends, swapping.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-125" aria-label="Done"></td><td><a href="https://leetcode.com/problems/valid-palindrome/">125. Valid Palindrome</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Opposite ends, skipping junk characters.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-26" aria-label="Done"></td><td><a href="https://leetcode.com/problems/remove-duplicates-from-sorted-array/">26. Remove Duplicates from Sorted Array</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>§ 5, exactly.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-283" aria-label="Done"></td><td><a href="https://leetcode.com/problems/move-zeroes/">283. Move Zeroes</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Read/write with a different filter.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-88" aria-label="Done"></td><td><a href="https://leetcode.com/problems/merge-sorted-array/">88. Merge Sorted Array</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Merge, from the back.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-977" aria-label="Done"></td><td><a href="https://leetcode.com/problems/squares-of-a-sorted-array/">977. Squares of a Sorted Array</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>The biggest square is at one of the ends.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-202" aria-label="Done"></td><td><a href="https://leetcode.com/problems/happy-number/">202. Happy Number</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Fast and slow, no linked list.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-6C" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/6/C">6C. Alice, Bob and Chocolate</a></td><td>Codeforces</td><td><span class="tag easy">1200</span></td><td>Two eaters closing in from both ends.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-167" aria-label="Done"></td><td><a href="https://leetcode.com/problems/two-sum-ii-input-array-is-sorted/">167. Two Sum II – Input Array Is Sorted</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>§ 3, exactly.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1640" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1640">Sum of Two Values</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>Pair sum on unsorted input: keep the original indices.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-11" aria-label="Done"></td><td><a href="https://leetcode.com/problems/container-with-most-water/">11. Container With Most Water</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>§ 4, now alone.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1090" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1090">Ferris Wheel</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>Greedy pairing: heaviest with lightest.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-15" aria-label="Done"></td><td><a href="https://leetcode.com/problems/3sum/">15. 3Sum</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Fix one, two-pointer the rest, skip duplicates.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1641" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1641">Sum of Three Values</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>3Sum with original indices.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-287" aria-label="Done"></td><td><a href="https://leetcode.com/problems/find-the-duplicate-number/">287. Find the Duplicate Number</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Floyd on an array treated as a function.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-42" aria-label="Done"></td><td><a href="https://leetcode.com/problems/trapping-rain-water/">42. Trapping Rain Water</a></td><td>LeetCode</td><td><span class="tag hard">Hard</span></td><td>Opposite ends with a running max on each side.</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 12</span>Go deeper</h2>
+	<ul>
+		<li><a href="https://cses.fi/book/book.pdf"><em>Competitive Programmer's Handbook</em></a>, Antti Laaksonen — §8.1, “Two pointers method”. Short, with the subarray-sum and 2SUM examples.</li>
+		<li><a href="https://usaco.guide/silver/two-pointers">USACO Guide — Two Pointers</a>. More problems, sorted by difficulty, with solutions to compare against <em>after</em> you solve them.</li>
+		<li><a href="https://pkg.go.dev/builtin#min">pkg.go.dev — <code>min</code> and <code>max</code></a>. The built-ins used above, and what they do with mixed types.</li>
+	</ul>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've read this lesson and done the drills.</label>
+
+	<nav class="pager" aria-label="Lessons">
+		<a class="prev" href="04-hashing.html"><small>Previous</small>04 · Hash maps &amp; sets</a>
+		<a class="next" href="06-sliding-window.html"><small>Next</small>06 · Sliding window</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+<script>
+(function () {
+	const nums = (s, max, what) => {
+		const a = s.trim().split(/[\s,]+/).filter(Boolean).map(Number);
+		if (!a.length || a.length > max || a.some((x) => !Number.isInteger(x))) throw new Error(`Use 1 to ${max} whole numbers${what ? ', ' + what : ''}.`);
+		return a;
+	};
+	const W = 40, G = 5;
+	const DEAD = { fill: 'wash', stroke: 'rule', color: 'muted' };
+
+	/* ---------- viz 1: pair sum, with the grid of all pairs ---------- */
+	function tracePair(input) {
+		const [arrPart, tPart] = input.split('|');
+		const a = (arrPart || '').trim().split(/[\s,]+/).filter(Boolean).map(Number).sort((x, y) => x - y);
+		const target = Number((tPart || '').trim());
+		if (a.length < 2 || a.length > 8 || a.some((x) => !Number.isInteger(x)) || !(tPart || '').trim() || !Number.isInteger(target)) throw new Error('Use 2 to 8 whole numbers, then | and a target. e.g. 1 3 4 6 | 7');
+		const S = [];
+		let i = 0, j = a.length - 1;
+		const deadRows = new Set(), deadCols = new Set();
+		const snap = (line, note, extra = {}) => S.push({ a, i, j, deadRows: [...deadRows], deadCols: [...deadCols], look: extra.look ?? false, found: extra.found ?? false, line, note,
+			vars: { target, i, j, ...(extra.look ? { 'a[i] + a[j]': a[i] + a[j] } : {}) } });
+		snap(2, `Sorted. <code>i</code> on the smallest, <code>j</code> on the largest. The grid below has every pair: ${a.length * (a.length - 1) / 2} of them. Brute force would check them all.`);
+		while (i < j) {
+			const sum = a[i] + a[j];
+			if (sum === target) {
+				snap(6, `<code>${a[i]} + ${a[j]} = ${sum}</code>. Found the pair at indices <b>${i}</b> and <b>${j}</b>. Looks: ${S.filter((s) => s.look).length + 1}. Pairs brute force might check: ${a.length * (a.length - 1) / 2}.`, { look: true, found: true });
+				return S;
+			}
+			if (sum < target) {
+				snap(7, `<code>${a[i]} + ${a[j]} = ${sum} &lt; ${target}</code>. <code>${a[j]}</code> is the biggest partner <code>${a[i]}</code> could have, and it is still too small.`, { look: true });
+				deadRows.add(i);
+				i++;
+				snap(8, `So no pair with <code>${a[i - 1]}</code> can work: its whole row is dead. <code>i++</code>. One look ruled out ${j - i + 1} pair${j - i + 1 > 1 ? 's' : ''}.`);
+			} else {
+				snap(9, `<code>${a[i]} + ${a[j]} = ${sum} &gt; ${target}</code>. <code>${a[i]}</code> is the smallest partner <code>${a[j]}</code> could have, and it is still too big.`, { look: true });
+				deadCols.add(j);
+				j--;
+				snap(10, `So no pair with <code>${a[j + 1]}</code> can work: its whole column is dead. <code>j--</code>. One look ruled out ${j - i + 1} pair${j - i + 1 > 1 ? 's' : ''}.`);
+			}
+		}
+		snap(13, `<code>i == j</code>: every row or column is dead, so no pair sums to ${target}. Return <b>−1, −1</b>. We looked at ${S.filter((s) => s.look).length} cells, not ${a.length * (a.length - 1) / 2}.`);
+		return S;
+	}
+
+	function renderPair(s, st) {
+		const n = st.a.length, ax = 40, ay = 30;
+		s.array('a', st.a, {
+			x: ax, y: ay, w: W, h: W, gap: G,
+			style: (v, k) => {
+				if (st.found && (k === st.i || k === st.j)) return { fill: 'greenWash', stroke: 'green', color: 'green', sw: 2, weight: 600 };
+				if (st.look && (k === st.i || k === st.j)) return { fill: 'mark', sw: 2 };
+				if (k < st.i || k > st.j) return DEAD;
+				return {};
+			},
+		});
+		const px = (k) => ax + k * (W + G) + W / 2;
+		if (st.i === st.j) s.pointer('i', px(st.i), ay + W + 22, 'i = j', { color: 'ink' });
+		else {
+			s.pointer('i', px(st.i), ay + W + 22, 'i', { color: 'blue' });
+			s.pointer('j', px(st.j), ay + W + 22, 'j', { color: 'red' });
+		}
+		// grid of pairs: row r (left value), column c (right value), r < c
+		const C = 34, gx = ax + 30, gy = ay + 150;
+		s.text('g-title', gx + (n - 1) * C / 2, gy - 32, 'every pair: a[row] + a[col]', { size: 11, fill: 'muted' });
+		for (let c = 1; c < n; c++) s.text(`gc:${c}`, gx + (c - 1) * C + (C - 3) / 2, gy - 10, st.a[c], { size: 11, fill: st.deadCols.includes(c) ? 'rule' : c === st.j ? 'red' : 'muted' });
+		for (let r = 0; r < n - 1; r++) {
+			s.text(`gr:${r}`, gx - 16, gy + r * C + C / 2 - 1.5, st.a[r], { size: 11, fill: st.deadRows.includes(r) ? 'rule' : r === st.i ? 'blue' : 'muted' });
+			for (let c = r + 1; c < n; c++) {
+				let sty = {};
+				if (st.found && r === st.i && c === st.j) sty = { fill: 'greenWash', stroke: 'green', color: 'green', sw: 2, weight: 600 };
+				else if (st.look && r === st.i && c === st.j) sty = { fill: 'mark', sw: 2 };
+				else if (st.deadRows.includes(r) || st.deadCols.includes(c)) sty = { ...DEAD, color: 'rule' };
+				s.cell(`g:${r}:${c}`, gx + (c - 1) * C, gy + r * C, st.a[r] + st.a[c], { w: C - 3, h: C - 3, size: 11, ...sty });
+			}
+		}
+	}
+
+	Viz.player('#viz-pair', {
+		width: 400, height: 470,
+		label: 'Pair sum with two pointers, and the grid of all pairs',
+		code: `
+func pairSum(a []int, target int) (int, int) {
+	i, j := 0, len(a)-1
+	for i < j {
+		sum := a[i] + a[j]
+		if sum == target {
+			return i, j
+		} else if sum < target {
+			i++
+		} else {
+			j--
+		}
+	}
+	return -1, -1
+}`,
+		input: { label: 'Numbers | target', value: '1 3 4 6 8 11 14 | 19' },
+		build: tracePair,
+		render: renderPair,
+	});
+
+	/* ---------- viz 2: container with most water ---------- */
+	function traceContainer(input) {
+		const h = nums(input, 10, 'each from 0 to 12');
+		if (h.length < 2 || h.some((x) => x < 0 || x > 12)) throw new Error('Use 2 to 10 heights, each from 0 to 12.');
+		const S = [];
+		let i = 0, j = h.length - 1, best = 0, bestAt = null;
+		const snap = (line, note, measure = false) => S.push({ h, i, j, best, bestAt, measure, line, note, vars: { i, j, best } });
+		snap(3, `Start with the widest container: lines <code>0</code> and <code>${j}</code>. Width ${j}, the most we will ever have.`);
+		while (i < j) {
+			const area = (j - i) * Math.min(h[i], h[j]);
+			const better = area > best;
+			if (better) { best = area; bestAt = [i, j]; }
+			snap(5, `Width <code>${j} − ${i} = ${j - i}</code>, water level <code>min(${h[i]}, ${h[j]}) = ${Math.min(h[i], h[j])}</code>. Area <b>${area}</b>${better ? ', the best so far.' : `, not better than ${best}.`}`, true);
+			if (h[i] < h[j]) {
+				i++;
+				snap(7, `Line ${i - 1} (height ${h[i - 1]}) is shorter. Any other container using it is narrower and still capped at ${h[i - 1]}, so it can't beat ${area}. Line ${i - 1} is finished: <code>i++</code>.`);
+			} else {
+				j--;
+				snap(9, h[j + 1] === h[i]
+					? `Equal heights. A better container must be narrower <em>and</em> taller than ${h[i]}, so it can use neither line. Drop either: <code>j--</code>.`
+					: `Line ${j + 1} (height ${h[j + 1]}) is shorter. Any other container using it is narrower and still capped at ${h[j + 1]}, so it can't beat ${area}. Line ${j + 1} is finished: <code>j--</code>.`);
+			}
+		}
+		snap(12, `The pointers met. Every line was dropped only after it was proven useless, so the best container was measured on the way: <b>${best}</b>${bestAt ? `, lines ${bestAt[0]} and ${bestAt[1]}` : ''}.`);
+		S[S.length - 1].done = true;
+		return S;
+	}
+
+	function renderContainer(s, st) {
+		const n = st.h.length, BW = 26, BG = 14, x0 = 30, base = 230;
+		const top = Math.max(...st.h, 1), unit = 170 / top;
+		const cx = (k) => x0 + k * (BW + BG) + BW / 2;
+		const lvl = Math.min(st.h[st.i], st.h[st.j]);
+		// water between the current pair, drawn behind the bars
+		s.el('water', 'rect', { x: cx(st.i), y: base - lvl * unit, width: cx(st.j) - cx(st.i), height: lvl * unit, fill: st.done ? Viz.C.wash : Viz.C.blueWash, stroke: 'none' }, { layer: 'back' });
+		if (st.bestAt) {
+			const [bi, bj] = st.bestAt, bl = Math.min(st.h[bi], st.h[bj]);
+			s.rect('best', { x: cx(bi), y: base - bl * unit, w: cx(bj) - cx(bi), h: bl * unit, fill: st.done ? 'greenWash' : 'none', stroke: 'green', dash: '4 3', rx: 0, sw: st.done ? 2 : 1.2 });
+			s.text('best-t', (cx(bi) + cx(bj)) / 2, base - bl * unit - 8, `best ${st.best}`, { size: 11, fill: 'green' });
+		}
+		s.edge('floor', x0 - 10, base, cx(n - 1) + BW / 2 + 10, base, { color: 'ink', sw: 1 });
+		st.h.forEach((v, k) => {
+			const out = k < st.i || k > st.j;
+			const on = k === st.i || k === st.j;
+			s.rect(`bar:${k}`, { x: cx(k) - BW / 2, y: base - v * unit, w: BW, h: Math.max(v * unit, 1), fill: out ? 'wash' : on && st.measure ? 'mark' : 'paper', stroke: out ? 'rule' : 'ink', sw: on && st.measure ? 2 : 1, rx: 2 });
+			s.text(`hv:${k}`, cx(k), base - v * unit - 8, v, { size: 12, fill: out ? 'muted' : 'ink' });
+			s.text(`hi:${k}`, cx(k), base + 14, k, { size: 10, fill: 'muted' });
+		});
+		if (st.i === st.j) s.pointer('i', cx(st.i), base + 22, 'i = j', { color: 'ink' });
+		else {
+			s.pointer('i', cx(st.i), base + 22, 'i', { color: 'blue' });
+			s.pointer('j', cx(st.j), base + 22, 'j', { color: 'red' });
+		}
+	}
+
+	Viz.player('#viz-container', {
+		width: 420, height: 300,
+		label: 'Container with most water, two pointers',
+		code: `
+func maxArea(h []int) int {
+	best := 0
+	i, j := 0, len(h)-1
+	for i < j {
+		best = max(best, (j-i)*min(h[i], h[j]))
+		if h[i] < h[j] {
+			i++
+		} else {
+			j--
+		}
+	}
+	return best
+}`,
+		input: { label: 'Heights', value: '1 8 6 2 5 4 8 3 7' },
+		build: traceContainer,
+		render: renderContainer,
+	});
+
+	/* ---------- viz 3: remove duplicates with read/write pointers ---------- */
+	function traceDedupe(input) {
+		const a = nums(input, 10).sort((x, y) => x - y);
+		const S = [];
+		let w = 1, r = 1;
+		const snap = (line, note, look = false) => S.push({ a: a.slice(), w, r, look, line, note, vars: { w, r, 'a[:w]': a.slice(0, w) } });
+		snap(5, `Sorted input. The first value is always kept, so <code>w = 1</code>: <code>a[:1]</code> is the answer so far.`);
+		for (r = 1; r < a.length; r++) {
+			if (a[r] !== a[w - 1]) {
+				snap(7, `<code>a[r] = ${a[r]}</code> differs from the last kept value <code>a[w-1] = ${a[w - 1]}</code>. Sorted input means it is a value we have not kept yet.`, true);
+				a[w] = a[r];
+				w++;
+				snap(9, `Copy it to <code>a[${w - 1}]</code> and grow the kept part: <code>w = ${w}</code>. That cell was already read, so nothing is lost.`);
+			} else {
+				snap(7, `<code>a[r] = ${a[r]}</code> equals <code>a[w-1]</code>: a repeat. Skip it; <code>w</code> stays at ${w}.`, true);
+			}
+		}
+		S.push({ a: a.slice(), w, r, look: false, done: true, line: 12, note: `The reader is past the end. Return <b>${w}</b>: <code>a[:${w}]</code> holds each value once. ${w < a.length ? `Cells from ${w} on are leftovers the caller ignores.` : 'There were no repeats.'}`, vars: { w, 'a[:w]': a.slice(0, w) } });
+		return S;
+	}
+
+	function renderDedupe(s, st) {
+		const x0 = 20, y = 40;
+		s.array('a', st.a, {
+			x: x0, y, w: W, h: W, gap: G,
+			style: (v, k) => {
+				if (k < st.w) return { fill: 'greenWash', stroke: 'green', color: st.done ? 'green' : 'ink', weight: st.done ? 600 : 400 };
+				if (st.look && k === st.r) return { fill: 'mark', sw: 2 };
+				if (k < st.r || st.done) return DEAD;
+				return {};
+			},
+		});
+		const px = (k) => x0 + k * (W + G) + W / 2;
+		const kx1 = x0 + st.w * (W + G) - G;
+		s.edge('kept', x0, y - 10, kx1, y - 10, { color: 'green', sw: 1.4 });
+		s.text('kept-t', (x0 + kx1) / 2, y - 18, 'kept', { size: 11, fill: 'green' });
+		s.pointer('w', px(st.w), y + W + 22, 'w', { color: 'blue' });
+		if (!st.done && st.r < st.a.length) s.pointer('r', px(st.r), y, 'r', { color: 'red', from: 'above', len: 12 });
+	}
+
+	Viz.player('#viz-dedupe', {
+		width: 480, height: 160,
+		label: 'Remove duplicates in place with a read and a write pointer',
+		code: `
+func removeDuplicates(a []int) int {
+	if len(a) == 0 {
+		return 0
+	}
+	w := 1
+	for r := 1; r < len(a); r++ {
+		if a[r] != a[w-1] {
+			a[w] = a[r]
+			w++
+		}
+	}
+	return w
+}`,
+		input: { label: 'Numbers', value: '1 1 2 3 3 3 5 5 6' },
+		build: traceDedupe,
+		render: renderDedupe,
+	});
+})();
+</script>
+</body>
+</html>

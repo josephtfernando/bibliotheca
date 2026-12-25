@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Large language models — Bibliotheca</title>
+<meta name="description" content="An expert-track LLM course: tokenisation, attention, a GPT built and trained from a blank file, pretraining, fine-tuning and inference, with a tokenizer and an inference engine in Go.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="courses/llms">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="../dsa/index.html">DSA</a><a href="index.html" aria-current="page">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Courses</a> / Large language models</p>
+
+	<header class="hero">
+		<p class="kicker">Course · Expert track</p>
+		<h1>Large language models</h1>
+		<p class="dek">How a GPT is built, trained and run, down to the code, with a model you trained yourself and an inference engine you wrote in Go.</p>
+		<div class="meta"><span>Weeks 18–23</span><span>≈ 5 h a week (shared with agents), plus build Sundays</span><span>Needs: <a href="ml.html">ML</a> modules 9–12</span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>Why this, and what “good” looks like</h2>
+	<p>LLM infrastructure is the work of feeding, scaling, serving and measuring one kind of model. You cannot make it fast, cheap or reliable if the model is a black box. After this course it is not: it is a stack of matrix multiplies you have written, trained and run yourself.</p>
+	<p>The whole model does one thing. Text becomes <strong>tokens</strong> (integer ids). Each id becomes an <strong>embedding</strong>, a vector. Layers of <strong>attention</strong> let each position gather information from the positions before it. At the end, every position produces a probability for every possible next token. Training makes the true next token more likely; generation samples from those probabilities, one token at a time.</p>
+
+	<figure>
+		<svg class="illus draw" viewBox="0 0 640 232" aria-labelledby="fig1">
+			<title id="fig1">Tokens become embedding vectors; attention lets the last token look back; the model outputs next-token probabilities</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+				<rect x="30" y="180" width="50" height="24" rx="2"/><rect x="90" y="180" width="50" height="24" rx="2"/><rect x="150" y="180" width="50" height="24" rx="2"/>
+				<line x1="55" y1="178" x2="55" y2="160"/><polyline points="51,165 55,160 59,165"/>
+				<line x1="115" y1="178" x2="115" y2="160"/><polyline points="111,165 115,160 119,165"/>
+				<line x1="175" y1="178" x2="175" y2="160"/><polyline points="171,165 175,160 179,165"/>
+				<rect x="45" y="80" width="20" height="76"/><line x1="45" y1="99" x2="65" y2="99"/><line x1="45" y1="118" x2="65" y2="118"/><line x1="45" y1="137" x2="65" y2="137"/>
+				<rect x="105" y="80" width="20" height="76"/><line x1="105" y1="99" x2="125" y2="99"/><line x1="105" y1="118" x2="125" y2="118"/><line x1="105" y1="137" x2="125" y2="137"/>
+				<rect x="165" y="80" width="20" height="76"/><line x1="165" y1="99" x2="185" y2="99"/><line x1="165" y1="118" x2="185" y2="118"/><line x1="165" y1="137" x2="185" y2="137"/>
+				<line x1="192" y1="118" x2="300" y2="118"/><polyline points="292,114 300,118 292,122"/>
+				<rect x="360" y="114" width="90" height="16"/><rect x="360" y="144" width="40" height="16"/><rect x="360" y="174" width="14" height="16"/>
+			</g>
+			<g fill="none" stroke="#0000ee" stroke-width="1.3" stroke-linecap="round">
+				<path d="M175 78 Q 145 30 115 78"/><path d="M175 78 Q 115 10 55 78"/>
+				<rect x="360" y="84" width="200" height="16"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif">
+				<text x="55" y="196" text-anchor="middle">the</text><text x="115" y="196" text-anchor="middle">cat</text><text x="175" y="196" text-anchor="middle">sat</text>
+				<text x="30" y="224">1 · tokens</text>
+				<text x="200" y="106">2 · embeddings</text>
+				<text x="200" y="42">3 · attention: “sat” looks back</text>
+				<text x="360" y="66">4 · p(next token | the cat sat)</text>
+				<text x="350" y="96" text-anchor="end">on</text><text x="350" y="126" text-anchor="end">down</text><text x="350" y="156" text-anchor="end">there</text><text x="350" y="186" text-anchor="end">.</text>
+				<text x="568" y="96" fill="#0000ee">0.52</text><text x="458" y="126">0.23</text><text x="408" y="156">0.10</text><text x="382" y="186">0.04</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — One forward pass, seen from the last position. Real models stack dozens of attention-and-MLP blocks between steps 2 and 4, and every position predicts its own next token at once.</figcaption>
+	</figure>
+
+	<p>By week 23 you can do each of these, and each can be checked:</p>
+	<ul>
+		<li>Explain every line of nanoGPT's <code>model.py</code>, and write a causal self-attention block from a blank file that passes a “no peeking at the future” test.</li>
+		<li>Train a byte-level BPE tokenizer, and prove on a corpus that decoding an encoding gives back the exact bytes.</li>
+		<li>Train a tiny GPT on a small corpus, read its loss curves, and say what each hyperparameter you changed did.</li>
+		<li>Compute a model's parameter count, its training FLOPs (≈ <code>6 × parameters × tokens</code>) and its KV-cache size, on paper.</li>
+		<li>Explain why generating one token at a time is limited by memory bandwidth, and what a KV cache, batching and quantisation each buy.</li>
+		<li>Say what data and what loss pretraining, instruction fine-tuning and preference tuning each use.</li>
+	</ul>
+
+	<h2><span class="section-no">§ 2</span>The modules</h2>
+	<p>Two modules a week. Modules 1–3 finish Karpathy's <em>makemore</em> lectures, which the ML course stopped short of; they are what make the GPT lecture easy. Module 12 is a stretch for after week 23.</p>
+
+	<h3><span class="section-no">Module 1 · Week 18</span>Activations, gradients and BatchNorm</h3>
+	<p><strong>Goal.</strong> Make a deep network trainable: initialisation, saturation, normalisation.</p>
+	<p><strong>Watch.</strong> Karpathy, <em>Neural Networks: Zero to Hero</em>, lecture 4: “Building makemore Part 3: Activations &amp; Gradients, BatchNorm”.</p>
+	<p><strong>By hand.</strong> Plot the histogram of a tanh layer's outputs at your initialisation and at Kaiming initialisation. Count the fraction above 0.99 in absolute value.</p>
+	<details class="recall"><summary><span>What standard deviation should the weights of a layer with fan-in 30, followed by tanh, start with?</span></summary><div class="a">Kaiming: <code>gain / √fan_in</code>, with gain <code>5/3</code> for tanh, so <code>(5/3) / √30 ≈ 0.30</code>. Too large and tanh saturates, so its local gradient <code>1 − tanh²</code> is near zero and learning stalls.</div></details>
+
+	<h3><span class="section-no">Module 2 · Week 18</span>Backprop through tensors</h3>
+	<p><strong>Goal.</strong> Write the backward pass of a whole network by hand, at the level of matrices.</p>
+	<p><strong>Watch.</strong> <em>Zero to Hero</em>, lecture 5: “Building makemore Part 4: Becoming a Backprop Ninja”. Do the exercises before the solutions.</p>
+	<p><strong>By hand.</strong> For <code>Y = XW</code>, with <code>X</code> of shape <code>(B, n)</code> and <code>W</code> of shape <code>(n, m)</code>, derive <code>dX</code> and <code>dW</code> from <code>dY</code> using only shapes.</p>
+	<details class="recall"><summary><span>What are <code>dX</code> and <code>dW</code>?</span></summary><div class="a"><code>dX = dY Wᵀ</code>, shape <code>(B, n)</code>; <code>dW = Xᵀ dY</code>, shape <code>(n, m)</code>. The shapes leave only one way to multiply, which is a good way to remember them.</div></details>
+
+	<h3><span class="section-no">Module 3 · Week 19</span>Deeper models with <code>torch.nn</code></h3>
+	<p><strong>Goal.</strong> Organise a model into modules, and grow its context hierarchically.</p>
+	<p><strong>Watch.</strong> <em>Zero to Hero</em>, lecture 6: “Building makemore Part 5: Building a WaveNet”.</p>
+	<p><strong>By hand.</strong> Rewrite your MLP from the ML course as <code>nn.Module</code> subclasses and check the loss matches the old version exactly with the same seed.</p>
+	<details class="recall"><summary><span>Why must you call <code>model.eval()</code> before evaluating a model with BatchNorm?</span></summary><div class="a">In training mode BatchNorm normalises with the current batch's statistics and updates its running averages. In eval mode it uses the running averages, so one example's output does not depend on the others in its batch.</div></details>
+
+	<h3><span class="section-no">Module 4 · Week 19</span>Attention, the idea</h3>
+	<p><strong>Goal.</strong> Queries, keys and values as a soft lookup table, before any code.</p>
+	<p><strong>Read and watch.</strong> Jay Alammar, <em>The Illustrated Transformer</em>. 3Blue1Brown, <em>Neural networks</em> chapters “Transformers, the tech behind LLMs” and “Attention in transformers, step-by-step”.</p>
+	<p><strong>By hand.</strong> Drill 1 below: one attention step with 2-dimensional vectors, on paper.</p>
+	<details class="recall"><summary><span>Why are the scores divided by <code>√d_k</code>?</span></summary><div class="a">If the entries of <code>q</code> and <code>k</code> have variance 1, their dot product has variance <code>d_k</code>. Large scores push softmax toward one-hot, where its gradient vanishes. Dividing by <code>√d_k</code> brings the variance back to about 1.</div></details>
+
+	<h3><span class="section-no">Module 5 · Week 20</span>Let's build GPT</h3>
+	<p><strong>Goal.</strong> A decoder-only transformer, written by you, trained on Shakespeare.</p>
+	<p><strong>Watch.</strong> <em>Zero to Hero</em>, lecture 7: “Let's build GPT: from scratch, in code, spelled out.” Then read Vaswani et al., <em>Attention Is All You Need</em> (2017), §3 “Model Architecture”.</p>
+	<p><strong>By hand.</strong> Write the causal mask for <code>T = 4</code> and the attention-weight matrix it produces from all-zero scores.</p>
+	<details class="recall"><summary><span>What does that matrix look like, and what do residual connections do?</span></summary><div class="a">Lower-triangular rows <code>[1]</code>, <code>[½ ½]</code>, <code>[⅓ ⅓ ⅓]</code>, <code>[¼ ¼ ¼ ¼]</code>: position <em>t</em> averages positions 0..<em>t</em>. Residual connections make each block add to a running stream (<code>x = x + block(x)</code>), so gradients flow straight through the sum to early layers and a new block starts close to doing nothing.</div></details>
+
+	<h3><span class="section-no">Module 6 · Week 20</span>Tokenisation</h3>
+	<p><strong>Goal.</strong> Byte-pair encoding, and the odd model behaviour it causes.</p>
+	<p><strong>Watch.</strong> <em>Zero to Hero</em>, lecture 8: “Let's build the GPT Tokenizer”. <strong>Read.</strong> Raschka, <em>Build a Large Language Model (From Scratch)</em>, ch. 2 “Working with text data”.</p>
+	<p><strong>By hand.</strong> Three BPE merges on <code>aaabdaaabac</code>, naming each new token.</p>
+	<details class="recall"><summary><span>Check your merges, and say why byte-level BPE never produces an unknown token.</span></summary><div class="a"><code>aa → Z</code>: <code>ZabdZabac</code>. <code>Za → Y</code> or <code>ab → Y</code> (tied at 2; the tie rule decides); with <code>ab</code>: <code>ZYdZYac</code>, then <code>ZY → X</code>: <code>XdXac</code>. The base vocabulary is all 256 byte values, so any input can be encoded, in the worst case one byte per token.</div></details>
+
+	<h3><span class="section-no">Module 7 · Week 21</span>The GPT model, slowly, in a book</h3>
+	<p><strong>Goal.</strong> A second derivation of the same model, so every design choice has a reason.</p>
+	<p><strong>Read.</strong> Raschka, ch. 3 “Coding attention mechanisms” and ch. 4 “Implementing a GPT model from scratch to generate text”.</p>
+	<p><strong>By hand.</strong> Count GPT-2 small's parameters on paper: <code>d = 768</code>, 12 layers, vocabulary 50,257, context 1,024, with tied input and output embeddings.</p>
+	<details class="recall"><summary><span>Check your count.</span></summary><div class="a">Each block ≈ <code>12d²</code> (attention <code>4d²</code>, MLP <code>8d²</code>): <code>12 × 12 × 768² ≈ 84.9M</code>. Token embeddings <code>50,257 × 768 ≈ 38.6M</code>, positions <code>1,024 × 768 ≈ 0.8M</code>. Total ≈ 124M, ignoring biases and LayerNorms.</div></details>
+
+	<h3><span class="section-no">Module 8 · Week 21</span>Pretraining</h3>
+	<p><strong>Goal.</strong> The training loop at real scale: data loading, evaluation, checkpoints, schedules.</p>
+	<p><strong>Read.</strong> Raschka, ch. 5 “Pretraining on unlabeled data”. Then nanoGPT's <code>README</code>, <code>model.py</code> and <code>train.py</code>, line by line, writing a comment beside every line you could not have written.</p>
+	<p><strong>By hand.</strong> For batch size 12, block size 1,024 and 40 gradient-accumulation steps, how many tokens per optimiser step?</p>
+	<details class="recall"><summary><span>Check the number, and say why GPT-2 ties the input and output embeddings.</span></summary><div class="a"><code>12 × 1,024 × 40 = 491,520</code>, about 0.5M tokens. Tying makes one matrix serve both lookups: it saves <code>vocab × d</code> parameters (38.6M in GPT-2 small) and puts input and output tokens in the same space.</div></details>
+
+	<h3><span class="section-no">Module 9 · Week 22</span>Training fast: reproducing GPT-2</h3>
+	<p><strong>Goal.</strong> The engineering that makes training affordable: precision, kernels, parallelism.</p>
+	<p><strong>Watch.</strong> <em>Zero to Hero</em>, lecture 9: “Let's reproduce GPT-2 (124M)”. Take notes on each speed-up and how much it bought: TF32 and bfloat16, <code>torch.compile</code>, flash attention, “nice” numbers, gradient accumulation, distributed data parallel, the warmup-then-cosine schedule.</p>
+	<p><strong>By hand.</strong> Estimate the training compute for 124M parameters on 10B tokens with <code>6ND</code>, and the hours on a GPU that sustains 100 TFLOP/s.</p>
+	<details class="recall"><summary><span>Check the estimate.</span></summary><div class="a"><code>6 × 1.24·10⁸ × 10¹⁰ ≈ 7.4·10¹⁸</code> FLOPs. At <code>10¹⁴</code> FLOP/s: about <code>7.4·10⁴</code> s, roughly 21 hours. The 6 is 2 for the forward pass and 4 for the backward.</div></details>
+
+	<h3><span class="section-no">Module 10 · Weeks 22–23</span>Fine-tuning</h3>
+	<p><strong>Goal.</strong> Turn a pretrained model into a classifier and into an assistant.</p>
+	<p><strong>Read.</strong> Raschka, ch. 6 “Fine-tuning for classification”, ch. 7 “Fine-tuning to follow instructions”, and appendix E on LoRA.</p>
+	<p><strong>By hand.</strong> LoRA with rank 8 on one <code>768 × 768</code> matrix: how many trainable parameters, against full fine-tuning?</p>
+	<details class="recall"><summary><span>Check the number, and say what preference tuning adds after instruction tuning.</span></summary><div class="a"><code>768 × 8 + 8 × 768 = 12,288</code> against <code>589,824</code>, about 2%. Instruction tuning is still next-token loss on good examples; preference tuning (RLHF, DPO) uses pairs of better and worse answers and pushes the model toward the preferred one.</div></details>
+
+	<h3><span class="section-no">Module 11 · Week 23</span>Inference: sampling, the KV cache, quantisation</h3>
+	<p><strong>Goal.</strong> Where serving cost comes from, which is the core of LLM infrastructure.</p>
+	<p><strong>Read.</strong> Chip Huyen, <em>AI Engineering</em>, ch. 9 “Inference Optimization”. nanoGPT's <code>generate</code> method and <code>sample.py</code>.</p>
+	<p><strong>By hand.</strong> KV-cache size for GPT-2 small at 1,024 tokens in 16-bit floats, for one sequence.</p>
+	<details class="recall"><summary><span>Check the size, and say why single-sequence decoding is bound by memory bandwidth.</span></summary><div class="a"><code>2 (K and V) × 12 layers × 1,024 × 768 × 2 bytes ≈ 37.7 MB</code>. To generate one token the GPU must read every weight once but does only about two FLOPs per weight, so it waits on memory. Batching many sequences reuses each weight read; quantisation makes each read smaller.</div></details>
+
+	<h3><span class="section-no">Module 12 · Stretch, after week 23</span>Language modelling at scale</h3>
+	<p><strong>Goal.</strong> The research-engineering view: systems, scaling laws, data.</p>
+	<p><strong>Read.</strong> Stanford CS336, <em>Language Modeling from Scratch</em>: the lecture notes and the handouts for assignment 1 (basics) and assignment 2 (systems). Do assignment 1 if you have the time; it overlaps your projects.</p>
+	<p><strong>By hand.</strong> In one sentence each: data parallelism, tensor parallelism, pipeline parallelism. What does each one split?</p>
+	<details class="recall"><summary><span>Check your sentences.</span></summary><div class="a">Data parallel: every GPU has the whole model and a different slice of the batch; gradients are averaged. Tensor parallel: each weight matrix is split across GPUs, which compute parts of every layer together. Pipeline parallel: consecutive layers live on different GPUs, and micro-batches flow through them like an assembly line.</div></details>
+
+	<h2><span class="section-no">§ 3</span>Projects, by hand</h2>
+	<p>The plan's build is a tiny GPT trained in PyTorch. Projects 2 and 3 are its Go companions: the parts of an LLM stack that infrastructure engineers actually write.</p>
+
+	<h3><span class="section-no">Project 1 · Weeks 18–23</span>A tiny GPT, trained on a small corpus</h3>
+	<p><strong>Spec.</strong> A decoder-only transformer in PyTorch, from a blank file: token and position embeddings, <em>N</em> pre-LayerNorm blocks of multi-head causal self-attention and an MLP, tied output embeddings, AdamW, warmup then cosine decay, validation every <em>k</em> steps, checkpoints, and a <code>sample.py</code>. Train it on tiny Shakespeare (about 1 MB) and then on a corpus of your own, such as the Go standard library's source.</p>
+	<p><strong>Milestones.</strong> (1) A bigram baseline and its validation loss (about 2.5). (2) One attention head. (3) Multi-head, MLP, residuals, LayerNorm. (4) Scale up as far as your hardware allows; nanoGPT's README reports about 1.47 validation loss for its GPU character-level config, so record yours beside it. (5) Your own BPE tokenizer (project 2) and your own corpus. (6) A README with loss curves and what each change did.</p>
+	<p><strong>Stretch.</strong> KV-cache generation and its speed-up. Mixed precision. Plot attention maps for one sample and describe one head.</p>
+
+	<h3><span class="section-no">Project 2 · Weeks 20–21</span>A byte-level BPE tokenizer in Go</h3>
+	<p><strong>Spec.</strong> Train on a corpus to a vocabulary of size <em>V</em>; save and load the merges; <code>Encode([]byte) []int</code> and <code>Decode([]int) []byte</code>. Pre-split text with a GPT-2-style pattern. Go's <code>regexp</code> is RE2 and has no lookahead, so the GPT-2 pattern cannot be used as is: write that split by hand.</p>
+	<p><strong>Milestones.</strong> (1) Naive training, re-counting pairs after every merge. (2) Round trip proven with <code>go test -fuzz</code>. (3) Same ids as your Python tokenizer on a test corpus. (4) Faster training with incremental pair counts and a heap. (5) Benchmarks.</p>
+	<p><strong>Stretch.</strong> Load GPT-2's published vocabulary and merges and produce the same ids as OpenAI's <code>tiktoken</code> on a test set.</p>
+
+	<h3><span class="section-no">Project 3 · Week 23 and after</span>GPT inference in pure Go</h3>
+	<p><strong>Spec.</strong> Export project 1's weights from PyTorch as a flat binary file: a header with the config, then <code>float32</code> arrays in a fixed order. In Go, load it, run the forward pass, and sample with temperature and top-<em>k</em>, using project 2's tokenizer.</p>
+	<p><strong>Milestones.</strong> (1) Load and check shapes. (2) Logits match PyTorch to <code>1e-4</code> for a fixed prompt. (3) Sampling. (4) A KV cache, with tokens per second before and after. (5) A goroutine-parallel matmul, with benchmarks.</p>
+	<p><strong>Stretch.</strong> 8-bit weight quantisation and its effect on loss. An HTTP endpoint that streams tokens with server-sent events: the seed of the LLM gateway in the <a href="agents.html">agents course</a>.</p>
+
+	<h2><span class="section-no">§ 4</span>Drill by hand</h2>
+	<div class="noai"><span class="label">Drill by hand · AI off</span>
+	<p>No assistant, no AI completion. Do not open nanoGPT or Raschka's code until your own model trains; afterwards, diff the designs and write down every difference. Annotate every tensor with its shape in a comment. Before every run, write down the parameter count and the loss you expect at step 0. AI may review a project only after it works, and you log what it said.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="drill-1" aria-label="Drill 1 done"><div><p><strong>Attention on paper.</strong> Query for token 3: <code>q = [1, 0]</code>. Keys <code>[1, 0]</code>, <code>[0, 1]</code>, <code>[1, 1]</code>; values <code>[1, 0]</code>, <code>[0, 1]</code>, <code>[1, 1]</code>; <code>d_k = 2</code>. Compute the scaled scores, the softmax weights and the output.</p>
+		<details class="recall"><summary><span>Check your numbers</span></summary><div class="a">Scores <code>[0.707, 0, 0.707]</code>. Weights ≈ <code>[0.401, 0.198, 0.401]</code>. Output ≈ <code>0.401·[1,0] + 0.198·[0,1] + 0.401·[1,1] = [0.802, 0.599]</code>.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-2" aria-label="Drill 2 done"><div><p><strong>Blank file, timed: 45 minutes.</strong> A multi-head <code>CausalSelfAttention</code> module in PyTorch, with a test that changing tokens after position <em>t</em> leaves the output at <em>t</em> unchanged.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-3" aria-label="Drill 3 done"><div><p><strong>Blank file, timed: 90 minutes.</strong> The whole GPT (<code>Block</code>, <code>GPT</code>, a training loop, <code>generate</code>) from memory, trained for 500 steps on tiny Shakespeare. Twice, on different days.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-4" aria-label="Drill 4 done"><div><p><strong>Count on paper.</strong> Parameters of a model with <code>d = 384</code>, 6 layers, 6 heads, vocabulary 65, context 256.</p>
+		<details class="recall"><summary><span>Check your count</span></summary><div class="a"><code>12 × 384² × 6 ≈ 10.6M</code> in the blocks; embeddings add about <code>65 × 384 + 256 × 384 ≈ 0.12M</code>. About 10.7M, which is close to what nanoGPT prints for its Shakespeare character config.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-5" aria-label="Drill 5 done"><div><p><strong>From memory, Go.</strong> BPE training and encoding on a 1 KB string, with a round-trip test.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-6" aria-label="Drill 6 done"><div><p><strong>Explain it.</strong> Out loud, from the request to the last token: what happens on a GPU when a served model answers a 500-token prompt with 200 tokens. Use the words prefill, decode, KV cache and batch.</p></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 5</span>Resources</h2>
+	<p>In the order you need them.</p>
+	<ol>
+		<li><a href="https://karpathy.ai/zero-to-hero.html">Neural Networks: Zero to Hero</a>, Andrej Karpathy. Lectures 4–9: the spine of the course.</li>
+		<li><a href="https://jalammar.github.io/illustrated-transformer/">The Illustrated Transformer</a>, Jay Alammar. The best pictures of attention. Before lecture 7.</li>
+		<li><a href="https://www.3blue1brown.com/topics/neural-networks">3Blue1Brown — Neural networks</a>, the transformer and attention chapters. The geometric intuition for embeddings and attention.</li>
+		<li><a href="https://arxiv.org/abs/1706.03762"><em>Attention Is All You Need</em></a>, Vaswani et al. Read §3 after you have built it; it will be easy by then.</li>
+		<li><a href="https://github.com/karpathy/nanoGPT">karpathy/nanoGPT</a>. The reference implementation to read line by line in module 8, and to compare against after your own trains.</li>
+		<li><em>Build a Large Language Model (From Scratch)</em>, Sebastian Raschka, with its code at <a href="https://github.com/rasbt/LLMs-from-scratch">rasbt/LLMs-from-scratch</a>. The slow, written version of everything Karpathy shows; chs 2–7.</li>
+		<li><em>AI Engineering</em>, Chip Huyen. Ch. 9 on inference optimisation; the rest is for the <a href="agents.html">agents course</a>.</li>
+		<li><a href="https://huggingface.co/learn/llm-course">Hugging Face LLM course</a>. The ecosystem you will meet at work: <code>transformers</code>, datasets, tokenizers. Skim after week 21.</li>
+		<li><a href="https://stanford-cs336.github.io/">Stanford CS336: Language Modeling from Scratch</a>. The research-engineering course, for module 12 and beyond.</li>
+	</ol>
+
+	<div class="note"><span class="label">Deep-dive tutorials (coming)</span>
+	<ul>
+		<li>Attention, token by token.</li>
+		<li>BPE, merge by merge.</li>
+		<li>The KV cache, one generated token at a time.</li>
+	</ul></div>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've finished this course: modules, drills and projects.</label>
+
+	<nav class="pager" aria-label="Courses">
+		<a class="prev" href="index.html"><small>Back</small>All courses</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+</body>
+</html>

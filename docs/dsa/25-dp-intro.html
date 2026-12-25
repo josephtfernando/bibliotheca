@@ -1,0 +1,638 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dynamic programming I: memo &amp; tables — Bibliotheca</title>
+<meta name="description" content="Dynamic programming from first principles: repeated subproblems, memoisation, bottom-up tables, and a five-step recipe. Stairs, house robber, coin change and LIS in Go, with step-through animations.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="dsa/25-dp-intro">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Data structures &amp; algorithms</a> / Part VII / Lesson 25</p>
+
+	<header class="hero">
+		<p class="kicker">Lesson 25 · DP &amp; greedy</p>
+		<h1>Dynamic programming I: memo &amp; tables</h1>
+		<p class="dek">Recursion that never answers the same question twice. One recipe, five questions, and the problems that used to look like magic start looking like bookkeeping.</p>
+		<div class="meta"><span>Reading ≈ 35 min</span><span>Practice ≈ 6 h</span><span>Needs: <a href="14-recursion.html">Recursion</a>, <a href="04-hashing.html">Hash maps</a></span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>The idea</h2>
+	<p>You stand at the bottom of a staircase with 5 steps. Each move climbs 1 step or 2. In how many different ways can you reach the top?</p>
+	<p>Listing them by hand gets messy fast. Look at the <em>last</em> move instead. You reached step 5 either from step 4 (a 1-step) or from step 3 (a 2-step). Those two groups don't overlap and they cover everything, so</p>
+	<p style="font-family:var(--mono);font-size:.95rem;text-align:center">ways(5) = ways(4) + ways(3)</p>
+	<p>The same is true of every step: <code>ways(n) = ways(n−1) + ways(n−2)</code>. That is the Fibonacci rule, and it turns straight into recursion. But draw the calls that recursion makes, and something is wrong:</p>
+
+	<figure>
+		<svg class="illus draw" viewBox="0 0 620 236" aria-labelledby="fig1">
+			<title id="fig1">The calls made by fib(5). The second fib(3) and the second fib(2) redo work already done, and are drawn in red.</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round">
+				<line x1="377.4" y1="27.3" x2="242.6" y2="62.7"/><line x1="402.6" y1="27.3" x2="537.4" y2="62.7" stroke="#c8102e"/><line x1="218.5" y1="72.0" x2="161.5" y2="102.0"/><line x1="241.5" y1="72.0" x2="298.5" y2="102.0" stroke="#c8102e"/><line x1="138.5" y1="114.0" x2="81.5" y2="144.0"/><line x1="159.0" y1="117.4" x2="181.0" y2="140.6"/><line x1="61.0" y1="159.4" x2="39.0" y2="182.6"/><line x1="79.0" y1="159.4" x2="101.0" y2="182.6"/><line x1="301.0" y1="117.4" x2="279.0" y2="140.6" stroke="#c8102e"/><line x1="319.0" y1="117.4" x2="341.0" y2="140.6" stroke="#c8102e"/><line x1="538.5" y1="72.0" x2="481.5" y2="102.0" stroke="#c8102e"/><line x1="559.0" y1="75.4" x2="581.0" y2="98.6" stroke="#c8102e"/><line x1="461.0" y1="117.4" x2="439.0" y2="140.6" stroke="#c8102e"/><line x1="479.0" y1="117.4" x2="501.0" y2="140.6" stroke="#c8102e"/>
+				<circle cx="390" cy="24" r="13"/><circle cx="230" cy="66" r="13"/><circle cx="150" cy="108" r="13"/><circle cx="70" cy="150" r="13"/><circle cx="30" cy="192" r="13"/><circle cx="110" cy="192" r="13"/><circle cx="190" cy="150" r="13"/><circle cx="310" cy="108" r="13" stroke="#c8102e"/><circle cx="270" cy="150" r="13" stroke="#c8102e"/><circle cx="350" cy="150" r="13" stroke="#c8102e"/><circle cx="550" cy="66" r="13" stroke="#c8102e"/><circle cx="470" cy="108" r="13" stroke="#c8102e"/><circle cx="430" cy="150" r="13" stroke="#c8102e"/><circle cx="510" cy="150" r="13" stroke="#c8102e"/><circle cx="590" cy="108" r="13" stroke="#c8102e"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif" text-anchor="middle">
+				<text x="390" y="28">5</text><text x="230" y="70">4</text><text x="150" y="112">3</text><text x="70" y="154">2</text><text x="30" y="196">1</text><text x="110" y="196">0</text><text x="190" y="154">1</text><text x="310" y="112" fill="#c8102e">2</text><text x="270" y="154" fill="#c8102e">1</text><text x="350" y="154" fill="#c8102e">0</text><text x="550" y="70" fill="#c8102e">3</text><text x="470" y="112" fill="#c8102e">2</text><text x="430" y="154" fill="#c8102e">1</text><text x="510" y="154" fill="#c8102e">0</text><text x="590" y="112" fill="#c8102e">1</text>
+				<text x="510" y="200" fill="#c8102e">fib(3), again</text>
+				<text x="310" y="228">8 of the 15 calls (red) repeat work that was already done</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — The calls made by <code>fib(5)</code>. Each circle is one call; the number is its <code>n</code>. Everything in red is a question already answered somewhere to its left.</figcaption>
+	</figure>
+
+	<p>The whole right-hand <code>fib(3)</code> is a copy of the left one. For <code>fib(40)</code> the tree has over 300 million calls, yet there are only 41 different questions: <code>fib(0)</code> to <code>fib(40)</code>. The recursion is exponential only because it keeps forgetting answers.</p>
+	<p><strong>Dynamic programming</strong> (DP) is the fix: solve each <strong>subproblem</strong> (a smaller version of the question, here <code>fib(k)</code>) once, store the answer, and look it up every other time. It works when two things are true:</p>
+	<ul>
+		<li><strong>Optimal substructure</strong>: the answer to a big question can be built from answers to smaller ones (<code>ways(5)</code> from <code>ways(4)</code> and <code>ways(3)</code>).</li>
+		<li><strong>Overlapping subproblems</strong>: the same small questions come up again and again (the red nodes). Without overlap, storing answers buys nothing, and it's plain divide and conquer, like merge sort.</li>
+	</ul>
+	<p>There are two ways to store the answers. <strong>Memoisation</strong> (top-down) keeps the recursion and adds a cache. <strong>Tabulation</strong> (bottom-up) drops the recursion and fills an array from the smallest question up. Same answers, same cost; you will use both.</p>
+
+	<h2><span class="section-no">§ 2</span>Watch it</h2>
+	<p>First the naive recursion, call by call. Amber calls are still waiting for their children; red ones repeat a question that already has an answer. At the end, watch what a memo does to the tree. Try <code>6</code>.</p>
+	<div id="viz-tree"></div>
+	<p>The memo is just an array indexed by <code>n</code>. If we know which cells a cell depends on, we can skip the recursion entirely and fill the array left to right, so every cell we read is already filled. Each arrow shows a read.</p>
+	<div id="viz-table"></div>
+	<p>The two blue arrows always come from the two cells just left of the one being filled. That one fact gives § 6: you never need the whole array, only two variables.</p>
+
+	<h2><span class="section-no">§ 3</span>The code</h2>
+	<p>The same function three ways. Learn the shape of each one.</p>
+<pre><code class="language-go">// naive: correct, but O(φⁿ) ≈ O(1.6ⁿ) calls
+func fib(n int) int {
+	if n &lt;= 1 {
+		return n
+	}
+	return fib(n-1) + fib(n-2)
+}
+
+// top-down: the same recursion plus a cache. O(n) time, O(n) space.
+func fibMemo(n int, memo map[int]int) int {
+	if n &lt;= 1 {
+		return n
+	}
+	if v, ok := memo[n]; ok {
+		return v // solved before: O(1)
+	}
+	memo[n] = fibMemo(n-1, memo) + fibMemo(n-2, memo)
+	return memo[n]
+}
+
+// bottom-up: no recursion. O(n) time, O(n) space.
+func fibTable(n int) int {
+	if n &lt;= 1 {
+		return n
+	}
+	dp := make([]int, n+1)
+	dp[1] = 1
+	for i := 2; i &lt;= n; i++ {
+		dp[i] = dp[i-1] + dp[i-2] // both already filled: they are to the left
+	}
+	return dp[n]
+}</code></pre>
+	<p>Three details carry the correctness:</p>
+	<ol>
+		<li><strong>Base cases first.</strong> In the memo version, <code>n &lt;= 1</code> must be checked before anything recurses, or the recursion never stops. In the table version, the base cells must be written before the loop reads them.</li>
+		<li><strong>Look up before you compute, store before you return.</strong> If you forget <code>memo[n] = …</code> the cache stays empty and you are back to exponential time, with no error to tell you.</li>
+		<li><strong>The loop order is the dependency order.</strong> <code>dp[i]</code> reads <code>dp[i-1]</code> and <code>dp[i-2]</code>, so <code>i</code> must go up. Get the order wrong and you read cells that are still zero. In 2D tables (Lesson 26) this is where most bugs live.</li>
+	</ol>
+	<p>A Go note: with <code>n</code> as the key, a slice <code>memo := make([]int, n+1)</code> filled with <code>-1</code> is faster than a map. Use a map when the state isn't a small integer.</p>
+
+	<h2><span class="section-no">§ 4</span>The recipe</h2>
+	<p>Every DP solution, from stairs to contest problems, is the answer to five questions. Answer them <em>in writing, before any code</em>. If you can't, you don't have a DP yet, and code won't help.</p>
+	<ol>
+		<li><strong>State.</strong> What does <code>dp[i]</code> mean? One English sentence, with the word “first” or “ending at” or “using” in it. “<code>dp[i]</code> = number of ways to reach step <code>i</code>.” This is the hard part; the rest follows.</li>
+		<li><strong>Transition.</strong> How is <code>dp[i]</code> built from smaller states? Find it by asking <em>“what was the last decision?”</em> (the last move, the last coin, the last house).</li>
+		<li><strong>Base case.</strong> The smallest states, which you know without any rule. <code>dp[0] = 1</code>: one way to stand still.</li>
+		<li><strong>Order.</strong> Fill the table so every state is computed after everything it reads.</li>
+		<li><strong>Answer.</strong> Which cell holds the answer? Often <code>dp[n]</code>, sometimes the max over all cells (LIS).</li>
+	</ol>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Problem</th><th>State <code>dp[i]</code></th><th>Transition (last decision)</th><th>Base</th><th>Answer</th></tr></thead>
+		<tbody>
+			<tr><td>Climbing stairs</td><td>ways to reach step <code>i</code></td><td><code>dp[i-1] + dp[i-2]</code></td><td><code>dp[0]=dp[1]=1</code></td><td><code>dp[n]</code></td></tr>
+			<tr><td>House robber</td><td>most money from the first <code>i</code> houses</td><td><code>max(dp[i-1], dp[i-2]+a[i-1])</code></td><td><code>dp[0]=0</code>, <code>dp[1]=a[0]</code></td><td><code>dp[n]</code></td></tr>
+			<tr><td>Frog (min-cost path)</td><td>cheapest cost to land on stone <code>i</code></td><td>min over a jump of 1 or 2</td><td><code>dp[0]=0</code></td><td><code>dp[n-1]</code></td></tr>
+			<tr><td>Coin change (min)</td><td>fewest coins making amount <code>x</code></td><td><code>min over c: dp[x-c]+1</code></td><td><code>dp[0]=0</code></td><td><code>dp[amount]</code></td></tr>
+			<tr><td>LIS</td><td>longest increasing subsequence <em>ending at</em> <code>a[i]</code></td><td><code>max over j&lt;i, a[j]&lt;a[i]: dp[j]+1</code></td><td><code>dp[i]=1</code></td><td><code>max(dp)</code></td></tr>
+		</tbody>
+	</table></div>
+	<p>Read across one row at a time. That table <em>is</em> the solution; the Go is typing.</p>
+
+	<h2><span class="section-no">§ 5</span>Four classics through the recipe</h2>
+
+	<h3>House robber: take it or leave it</h3>
+	<p>A row of houses holds <code>a[i]</code> money each. You can't rob two neighbours. The last decision is about the last house: <strong>skip it</strong> (then you have the best of the first <code>i−1</code>) or <strong>rob it</strong> (then house <code>i−2</code> is off limits, so you add it to the best of the first <code>i−2</code>).</p>
+<pre><code class="language-go">func rob(nums []int) int { // assumes len(nums) &gt;= 1, as LeetCode promises
+	n := len(nums)
+	dp := make([]int, n+1) // dp[i] = best from the first i houses
+	dp[1] = nums[0]
+	for i := 2; i &lt;= n; i++ {
+		dp[i] = max(dp[i-1], dp[i-2]+nums[i-1]) // skip house i-1, or rob it
+	}
+	return dp[n]
+}</code></pre>
+	<p>Note the off-by-one convention: <code>dp[i]</code> covers the <em>first <code>i</code></em> houses, so house <code>i</code> in the story is <code>nums[i-1]</code> in the slice. That costs one extra cell and buys a free base case <code>dp[0] = 0</code> (no houses, no money). Use “first <code>i</code>” states whenever an empty prefix makes sense.</p>
+
+	<h3>Frog: the cheapest path in one dimension</h3>
+	<p><a href="https://atcoder.jp/contests/dp/tasks/dp_a">DP Contest A</a>. A frog on stone 0 jumps to stone <code>i+1</code> or <code>i+2</code>; a jump costs <code>|h[i] − h[j]|</code>. Cheapest way to the last stone? The last jump came from one or two stones back:</p>
+<pre><code class="language-go">func frog(h []int) int {
+	n := len(h)
+	dp := make([]int, n) // dp[i] = cheapest cost to land on stone i
+	for i := 1; i &lt; n; i++ {
+		dp[i] = dp[i-1] + abs(h[i]-h[i-1])
+		if i &gt;= 2 {
+			dp[i] = min(dp[i], dp[i-2]+abs(h[i]-h[i-2]))
+		}
+	}
+	return dp[n-1]
+}</code></pre>
+	<p>Counting (stairs) uses <code>+</code>; optimising (frog, robber) uses <code>min</code> or <code>max</code>. The skeleton is identical. That is why the recipe works.</p>
+
+	<h3>Coin change: the last coin</h3>
+	<p>Coins of given values, unlimited supply. Fewest coins that make <code>amount</code>? The tempting greedy answer, “always take the biggest coin that fits”, is wrong: with coins <code>1 3 4</code> and amount 6, greedy says 4+1+1 (three coins), but 3+3 is two. DP asks: <em>which coin was last?</em> If it was <code>c</code>, the rest is the best way to make <code>x − c</code>. Try every <code>c</code>, keep the smallest.</p>
+	<div id="viz-coins"></div>
+<pre><code class="language-go">func coinChange(coins []int, amount int) int {
+	const inf = 1 &lt;&lt; 30 // "impossible"; big, but inf+1 can't overflow
+	dp := make([]int, amount+1)
+	for x := 1; x &lt;= amount; x++ {
+		dp[x] = inf
+		for _, c := range coins {
+			if c &lt;= x &amp;&amp; dp[x-c]+1 &lt; dp[x] {
+				dp[x] = dp[x-c] + 1
+			}
+		}
+	}
+	if dp[amount] == inf {
+		return -1
+	}
+	return dp[amount]
+}</code></pre>
+
+	<h3>Counting ways: the loop order decides what you count</h3>
+	<p>Now count the ways to make <code>amount</code>. Same state, <code>+</code> instead of <code>min</code>, <code>dp[0] = 1</code>. But there are two different questions, and the only difference in code is which loop is outside:</p>
+<pre><code class="language-go">// sequences: 1+2 and 2+1 count as different (CSES Coin Combinations I)
+func countOrdered(coins []int, amount int) int {
+	dp := make([]int, amount+1)
+	dp[0] = 1
+	for x := 1; x &lt;= amount; x++ { // amount outside: any coin can come last
+		for _, c := range coins {
+			if c &lt;= x {
+				dp[x] += dp[x-c]
+			}
+		}
+	}
+	return dp[amount]
+}
+
+// combinations: each multiset counted once (LeetCode 518, CSES Coin Combinations II)
+func countWays(coins []int, amount int) int {
+	dp := make([]int, amount+1)
+	dp[0] = 1
+	for _, c := range coins { // coins outside: coins are added in a fixed order
+		for x := c; x &lt;= amount; x++ {
+			dp[x] += dp[x-c]
+		}
+	}
+	return dp[amount]
+}</code></pre>
+	<p>With coins <code>1 2 5</code> and amount 5, the first returns 9 and the second 4. Why: with coins outside, every coin <code>1</code> is placed before any coin <code>2</code> is considered, so each multiset can be built in only one order. With the amount outside, at every <code>x</code> every coin may be the last, so <code>1+2</code> and <code>2+1</code> are reached separately. When a problem says “ways”, ask which one it means.</p>
+
+	<h3>Longest increasing subsequence: when the answer isn't <code>dp[n]</code></h3>
+	<p>A <strong>subsequence</strong> keeps some elements in their original order, not necessarily adjacent. For <code>[10 9 2 5 3 7 101 18]</code>, <code>2 3 7 18</code> is increasing, length 4. The state “longest in the first <code>i</code>” fails: to extend a sequence you need to know its last element. So put the last element in the state: <code>dp[i]</code> = length of the longest increasing subsequence <strong>ending at</strong> <code>a[i]</code>. Whatever came before <code>a[i]</code> ended at some smaller <code>a[j]</code> to its left.</p>
+<pre><code class="language-go">func lengthOfLIS(a []int) int {
+	dp := make([]int, len(a)) // dp[i] = longest increasing run ending at a[i]
+	best := 0
+	for i := range a {
+		dp[i] = 1 // a[i] alone
+		for j := range i {
+			if a[j] &lt; a[i] {
+				dp[i] = max(dp[i], dp[j]+1)
+			}
+		}
+		best = max(best, dp[i]) // the answer can end anywhere
+	}
+	return best
+}</code></pre>
+	<p>This is <code>O(n²)</code>: fine for <code>n ≤ 5000</code>. For <code>n = 2·10⁵</code> there is an <code>O(n log n)</code> version that keeps, for each length, the smallest possible tail, and uses lower bound from <a href="08-binary-search.html">Lesson 08</a> to place each element. See <a href="https://cp-algorithms.com/sequences/longest_increasing_subsequence.html">cp-algorithms</a>, then solve <a href="https://cses.fi/problemset/task/1145">CSES Increasing Subsequence</a> with it.</p>
+	<p>“Ending at <code>i</code>” is the second most common state shape after “first <code>i</code>”. Reach for it when the transition needs to know the last element chosen.</p>
+
+	<h2><span class="section-no">§ 6</span>Space optimisation: keep only what you read</h2>
+	<p>If <code>dp[i]</code> only ever reads <code>dp[i-1]</code> and <code>dp[i-2]</code>, the cells further left are dead the moment you pass them. Keep two variables and slide them:</p>
+<pre><code class="language-go">func robTwoVars(nums []int) int {
+	prev, cur := 0, 0 // dp[i-2], dp[i-1]
+	for _, x := range nums {
+		prev, cur = cur, max(cur, prev+x)
+	}
+	return cur
+}
+
+func climbStairs(n int) int {
+	prev, cur := 1, 1 // ways(0), ways(1)
+	for range n - 1 {
+		prev, cur = cur, prev+cur
+	}
+	return cur
+}</code></pre>
+	<p>Go's parallel assignment does the slide safely: the right-hand side is evaluated in full, with the old <code>prev</code> and <code>cur</code>, before either is overwritten. In a language without it you need a temporary.</p>
+	<p>Do this <em>after</em> the table version works, never instead of it. It saves memory, but you lose the table, and with it any chance of reconstructing which choices were made. Coin change and LIS can't be shrunk this way: they read cells an arbitrary distance back.</p>
+
+	<h2><span class="section-no">§ 7</span>Recognising DP, and the usual bugs</h2>
+	<div class="table-wrap"><table>
+		<thead><tr><th>When the problem says…</th><th>Think</th></tr></thead>
+		<tbody>
+			<tr><td>“how many ways…” (mod 10⁹+7)</td><td>counting DP: <code>+</code> over the last decision</td></tr>
+			<tr><td>“minimum cost / maximum value…” with choices at each step</td><td>optimisation DP: <code>min</code>/<code>max</code> over the last decision</td></tr>
+			<tr><td>“is it possible to…”</td><td>boolean DP: <code>||</code> over the last decision</td></tr>
+			<tr><td>a greedy idea that fails on one small example</td><td>DP: try every choice instead of the locally best one</td></tr>
+			<tr><td><code>n ≤ 10⁵</code> and choices that only look back a fixed distance</td><td>1D DP, <code>O(n)</code> or <code>O(n·k)</code></td></tr>
+			<tr><td>“subsequence”</td><td>a state “ending at <code>i</code>” or “first <code>i</code>”</td></tr>
+		</tbody>
+	</table></div>
+	<p>The bugs, in the order you'll meet them:</p>
+	<ul>
+		<li><strong>The state is vague.</strong> “<code>dp[i]</code> is the answer for <code>i</code>” is not a state. If the sentence doesn't make the transition obvious, change the sentence.</li>
+		<li><strong>Wrong base case for counting.</strong> <code>dp[0] = 1</code>, not 0: there is exactly one way to make nothing (choose nothing). With 0, every count is 0.</li>
+		<li><strong>Infinity overflow.</strong> <code>math.MaxInt + 1</code> wraps to a huge negative number and wins every <code>min</code>. Use <code>1 &lt;&lt; 30</code> or check for infinity before adding.</li>
+		<li><strong>Forgetting the modulus.</strong> Counts grow exponentially. Take <code>% mod</code> after every addition, not once at the end.</li>
+		<li><strong>Off-by-one between <code>dp</code> and the input.</strong> With “first <code>i</code>” states, item <code>i</code> is <code>a[i-1]</code>. Write it on the paper version of the recipe.</li>
+	</ul>
+
+	<h2><span class="section-no">§ 8</span>Complexity</h2>
+	<p>The rule for any DP: <strong>time = number of states × work per transition</strong>. Space = number of states you keep.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Problem</th><th>States</th><th>Per state</th><th>Time</th><th>Space</th></tr></thead>
+		<tbody>
+			<tr><td>Naive <code>fib</code></td><td>—</td><td>—</td><td><code>O(φⁿ)</code></td><td><code>O(n)</code> stack</td></tr>
+			<tr><td>Stairs, robber, frog</td><td><code>n</code></td><td><code>O(1)</code></td><td><code>O(n)</code></td><td><code>O(n)</code>, or <code>O(1)</code> with two variables</td></tr>
+			<tr><td>Coin change (min or ways)</td><td><code>amount</code></td><td><code>O(k)</code> coins</td><td><code>O(amount · k)</code></td><td><code>O(amount)</code></td></tr>
+			<tr><td>LIS, simple</td><td><code>n</code></td><td><code>O(n)</code></td><td><code>O(n²)</code></td><td><code>O(n)</code></td></tr>
+			<tr><td>LIS, with binary search</td><td>—</td><td>—</td><td><code>O(n log n)</code></td><td><code>O(n)</code></td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 9</span>Check yourself</h2>
+	<p>Answer out loud before you open each one.</p>
+	<details class="recall"><summary>Merge sort splits a problem into smaller ones too. Why isn't it dynamic programming?</summary><div class="a">Its subproblems don't overlap: each half of the array is sorted exactly once. Storing answers would never produce a cache hit. DP pays off only when the same subproblem is reached by many paths.</div></details>
+	<details class="recall"><summary>What are the five questions of the recipe, in order?</summary><div class="a">State (what <code>dp[i]</code> means, in one sentence), transition (how it's built from smaller states — ask “what was the last decision?”), base case, order of filling, and where the answer is.</div></details>
+	<details class="recall"><summary>Why is <code>dp[0] = 1</code> in coin-change counting, and not 0?</summary><div class="a">There is exactly one way to make amount 0: use no coins. Every other count is built by adding <code>dp[x-c]</code>, so if <code>dp[0]</code> were 0 nothing would ever become non-zero.</div></details>
+	<details class="recall"><summary>For LIS, why can't the state be “longest increasing subsequence among the first <code>i</code> elements”?</summary><div class="a">To decide whether <code>a[i]</code> can extend an earlier subsequence, you need that subsequence's last element. “First <code>i</code>” forgets it; “ending at <code>i</code>” fixes it to <code>a[i]</code>. Because the answer can end anywhere, you then take the max over all <code>dp[i]</code>.</div></details>
+	<details class="recall"><summary>When can you replace the <code>dp</code> array with two variables, and what do you lose?</summary><div class="a">When every transition reads only a fixed small window of previous cells (here the last two). You lose the table, so you can no longer walk back through it to recover which choices were made.</div></details>
+
+	<div class="noai"><span class="label">Drill by hand · AI off</span>
+	<p>Do these with no assistant, no autocomplete, and no peeking at the code above. Paper is fine for the traces. Tick each one as you finish; your progress is saved on this device.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="drill-1" aria-label="Drill 1 done"><div><p><strong>Count the calls.</strong> Without running anything, how many calls does naive <code>fib(6)</code> make? Find a rule: let <code>C(n)</code> be the number of calls for <code>fib(n)</code>; write <code>C(n)</code> in terms of <code>C(n−1)</code> and <code>C(n−2)</code>. How many calls does the memo version make for <code>fib(6)</code>?</p>
+		<details class="recall"><summary>Check your answer</summary><div class="a"><code>C(0) = C(1) = 1</code> and <code>C(n) = 1 + C(n−1) + C(n−2)</code>, so 1, 1, 3, 5, 9, 15, 25: <b>25 calls</b> for <code>fib(6)</code>. The memo version makes <code>2n − 1 = 11</code> calls: the left spine 6…1 and one immediate return per right child.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-2" aria-label="Drill 2 done"><div><p><strong>Trace on paper.</strong> House robber on <code>[2 7 9 3 1]</code>: write the row <code>dp[0..5]</code>. Then LIS on <code>[3 1 4 1 5 9 2 6]</code>: write <code>dp[0..7]</code> and the answer.</p>
+		<details class="recall"><summary>Check your trace</summary><div class="a">Robber: <code>0 2 7 11 11 12</code>, answer 12 (2 + 9 + 1). LIS: <code>1 1 2 1 3 4 2 4</code>, answer 4 (e.g. 3 4 5 9 or 1 4 5 6).</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-3" aria-label="Drill 3 done"><div><p><strong>Blank file, fifteen minutes.</strong> Write <code>coinChange</code> (fewest coins) from memory. Test: coins <code>1 2 5</code>, amount 11 → 3; coins <code>2</code>, amount 3 → −1; amount 0 → 0; coins <code>1 3 4</code>, amount 6 → 2.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-4" aria-label="Drill 4 done"><div><p><strong>Both counts.</strong> Write <code>countOrdered</code> and <code>countWays</code> from memory. Before running, predict both answers for coins <code>2 3 5</code>, amount 9. Then run them.</p>
+		<details class="recall"><summary>Check your prediction</summary><div class="a">Ordered: <b>8</b> (it is the CSES sample). Combinations: <b>3</b> — {2, 2, 5}, {2, 2, 2, 3} and {3, 3, 3}.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-5" aria-label="Drill 5 done"><div><p><strong>Recipe first.</strong> For <a href="https://cses.fi/problemset/task/1633">Dice Combinations</a>, write the five answers of the recipe on paper before opening an editor. Only then code it, with two nested loops and a modulus.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-6" aria-label="Drill 6 done"><div><p><strong>Explain it.</strong> In five sentences, explain to nobody why naive <code>fib</code> is exponential while the memo version is linear. Use the words “subproblem” and “at most once”.</p></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 10</span>Problems</h2>
+	<p>Do them in order. For each, write the recipe on paper first. Give each one 30–45 minutes of honest effort before reading any hint. If you read a solution, close it, wait a day, then solve it again from scratch.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th></th><th>Problem</th><th>Where</th><th>Level</th><th>Why it's here</th></tr></thead>
+		<tbody>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-509" aria-label="Done"></td><td><a href="https://leetcode.com/problems/fibonacci-number/">509. Fibonacci Number</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>All three versions from § 3.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-70" aria-label="Done"></td><td><a href="https://leetcode.com/problems/climbing-stairs/">70. Climbing Stairs</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>§ 1, now alone. Then two variables.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-746" aria-label="Done"></td><td><a href="https://leetcode.com/problems/min-cost-climbing-stairs/">746. Min Cost Climbing Stairs</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Counting becomes optimising.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-dp_a" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/dp/tasks/dp_a">DP Contest A. Frog 1</a></td><td>AtCoder</td><td><span class="tag easy">100 pts</span></td><td>Min-cost path in 1D, with real input parsing.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-dp_b" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/dp/tasks/dp_b">DP Contest B. Frog 2</a></td><td>AtCoder</td><td><span class="tag easy">100 pts</span></td><td>The last jump has <code>k</code> options: <code>O(n·k)</code>.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1633" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1633">Dice Combinations</a></td><td>CSES</td><td><span class="tag easy">Easy</span></td><td>Counting with a modulus.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-198" aria-label="Done"></td><td><a href="https://leetcode.com/problems/house-robber/">198. House Robber</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Take it or leave it.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-322" aria-label="Done"></td><td><a href="https://leetcode.com/problems/coin-change/">322. Coin Change</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>The last coin; infinity done right.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1634" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1634">Minimizing Coins</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>The same, against a strict time limit.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1635" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1635">Coin Combinations I</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>Ordered ways: amount loop outside.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-518" aria-label="Done"></td><td><a href="https://leetcode.com/problems/coin-change-ii/">518. Coin Change II</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Unordered ways: coin loop outside.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1637" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1637">Removing Digits</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>The choices come from the state itself.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-189A" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/189/A">189A. Cut Ribbon</a></td><td>Codeforces</td><td><span class="tag medium">1300</span></td><td>Coin change in disguise, with “impossible” states.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-300" aria-label="Done"></td><td><a href="https://leetcode.com/problems/longest-increasing-subsequence/">300. Longest Increasing Subsequence</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>“Ending at <code>i</code>”; then try <code>O(n log n)</code>.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-139" aria-label="Done"></td><td><a href="https://leetcode.com/problems/word-break/">139. Word Break</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Boolean DP over prefixes of a string.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-455A" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/455/A">455A. Boredom</a></td><td>Codeforces</td><td><span class="tag hard">1500</span></td><td>House robber hiding behind a counting step.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1145" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1145">Increasing Subsequence</a></td><td>CSES</td><td><span class="tag hard">Hard</span></td><td>LIS with <code>n = 2·10⁵</code>: needs <code>O(n log n)</code>.</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 11</span>Go deeper</h2>
+	<ul>
+		<li><a href="https://cses.fi/book/book.pdf"><em>Competitive Programmer's Handbook</em></a>, Antti Laaksonen — chapter 7, “Dynamic programming”: §7.1 (coin problem, both counts) and §7.2 (LIS). Short and exact.</li>
+		<li><a href="https://usaco.guide/gold/intro-dp">USACO Guide — Introduction to DP</a>. More 1D problems sorted by difficulty, with solutions to check against after you solve.</li>
+		<li><a href="https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/">MIT OCW 6.006 (Spring 2020)</a>, lectures 15–18. Erik Demaine's “SRTBOT” is the same recipe with a longer name.</li>
+	</ul>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've read this lesson and done the drills.</label>
+
+	<nav class="pager" aria-label="Lessons">
+		<a class="prev" href="24-mst.html"><small>Previous</small>24 · Minimum spanning trees</a>
+		<a class="next" href="26-dp-2d.html"><small>Next</small>26 · DP II: grids, LCS, knapsack</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+<script>
+(function () {
+	// site.css forces text-anchor: middle on viz text, which beats the attribute; restate it inline
+	const textFn = Viz.Scene.prototype.text;
+	Viz.Scene.prototype.text = function (...a) {
+		const node = textFn.apply(this, a);
+		node.style.textAnchor = (a[4] && a[4].anchor) || 'middle';
+		return node;
+	};
+	const W = 44, G = 6;
+	const cellX = (n, i, width = 700) => (width - (n * (W + G) - G)) / 2 + i * (W + G);
+	const int = (s, lo, hi, what) => {
+		const v = Number(String(s).trim());
+		if (!Number.isInteger(v) || v < lo || v > hi) throw new Error(`${what}: a whole number from ${lo} to ${hi}.`);
+		return v;
+	};
+	// a curved arrow from the top of one cell to the top of another
+	function arc(s, key, x1, x2, y, h, { color = 'blue', sw = 1.4, dash = null } = {}) {
+		const mx = (x1 + x2) / 2;
+		s.el(key, 'path', {
+			d: `M${x1},${y - 2} Q${mx},${y - 2 - h} ${x2},${y - 3}`,
+			fill: 'none', stroke: s.color(color), 'stroke-width': sw, 'stroke-dasharray': dash,
+			'marker-end': `url(#${s.id}-arrow-${color})`,
+		});
+	}
+
+	/* ---------- viz 1: the fib call tree, then memo collapses it ---------- */
+	function traceTree(input) {
+		const n = int(input, 2, 6, 'n');
+		const S = [];
+		// build the full call tree; ids are paths so they stay stable when pruned
+		const build = (k, id) => ({ id, k, left: k > 1 ? build(k - 1, id + 'L') : null, right: k > 1 ? build(k - 2, id + 'R') : null });
+		const root = build(n, 'r');
+		const all = [];
+		(function walk(t) { if (!t) return; all.push(t); walk(t.left); walk(t.right); })(root);
+		const vis = new Set(), done = new Map(), repeat = new Set(), known = new Set();
+		let calls = 0;
+		const fibv = (k) => (k <= 1 ? k : fibv(k - 1) + fibv(k - 2));
+		const snap = (line, note, cur, extra = {}) =>
+			S.push({ tree: root, n, vis: new Set(vis), done: new Map(done), repeat: new Set(repeat), cur, line, note, phase: 1, ...extra,
+				vars: { n, calls, 'distinct n': known.size } });
+		(function call(t) {
+			vis.add(t.id); calls++;
+			const again = known.has(t.k);
+			if (again && t.k > 1) repeat.add(t.id); // repeated base cases are cheap; the waste is the subtrees
+			if (t.k <= 1) {
+				done.set(t.id, t.k); known.add(t.k);
+				snap(3, again
+					? `<code>fib(${t.k})</code> again. A base case, so it's cheap, but it's still a call we already made.`
+					: `<code>fib(${t.k})</code> is a base case: return <b>${t.k}</b> at once.`, t.id);
+				return;
+			}
+			snap(5, again
+				? `<code>fib(${t.k})</code> <b>again</b>. We already know it's ${fibv(t.k)}, but plain recursion has no memory: it rebuilds the whole subtree.`
+				: `Call <code>fib(${t.k})</code>. Not a base case, so it must wait for <code>fib(${t.k - 1})</code> and <code>fib(${t.k - 2})</code>.`, t.id);
+			call(t.left); call(t.right);
+			done.set(t.id, fibv(t.k)); known.add(t.k);
+			snap(5, `Both children returned: <code>fib(${t.k}) = ${fibv(t.k - 1)} + ${fibv(t.k - 2)} = ${fibv(t.k)}</code>.`, t.id);
+		})(root);
+		S.push({ tree: root, n, vis: new Set(vis), done: new Map(done), repeat: new Set(repeat), cur: null, phase: 2, line: null,
+			vars: { calls, 'distinct n': n + 1 },
+			note: `<b>${calls} calls for ${n + 1} different questions.</b> Every red call, and everything under it, recomputes an answer we already had.` });
+		// memo: a repeated call returns at once, so its children are never made
+		const prune = (t) => (t ? { id: t.id, k: t.k, left: repeat.has(t.id) ? null : prune(t.left), right: repeat.has(t.id) ? null : prune(t.right) } : null);
+		const small = prune(root);
+		let kept = 0;
+		(function walk(t) { if (!t) return; kept++; walk(t.left); walk(t.right); })(small);
+		const memo = Array.from({ length: n + 1 }, (_, k) => fibv(k));
+		S.push({ tree: small, n, vis: new Set(vis), done: new Map(done), repeat: new Set(repeat), cur: null, phase: 3, memo, line: null,
+			vars: { calls: kept, 'distinct n': n + 1 },
+			note: `Add a memo: the first time <code>fib(k)</code> returns, write it in <code>memo[k]</code>. A repeat (now green) reads the memo and returns, so its subtree is never built. <b>${calls} calls → ${kept}</b>.` });
+		S.push({ tree: small, n, vis: new Set(vis), done: new Map(done), repeat: new Set(repeat), cur: null, phase: 3, memo, line: null, memoHi: true,
+			vars: { calls: kept, 'distinct n': n + 1 },
+			note: `In general <code>2n − 1</code> calls instead of about 1.6<sup>n</sup>. And look at the memo: an array where <code>memo[k]</code> only needs the two cells to its left. That's the next animation.` });
+		return S;
+	}
+
+	function renderTree(s, st) {
+		let count = 0;
+		(function walk(t) { if (!t) return; count++; walk(t.left); walk(t.right); })(st.tree);
+		const width = Math.max(160, count * 38); // tight, so a phone shows big circles
+		const pos = s.treeLayout(st.tree, { width, top: 30, gap: 56, x0: 30 });
+		const r = Math.min(17, (0.42 * width) / count);
+		const fs = r < 13 ? 12 : 15;
+		const below = (id) => { let ok = false; for (let p = id.slice(0, -1); p.length; p = p.slice(0, -1)) if (st.repeat.has(p)) ok = true; return ok; };
+		(function walk(t, parent) {
+			if (!t) return;
+			if (!st.vis.has(t.id)) return;
+			const p = pos.get(t.id);
+			if (parent) {
+				const q = pos.get(parent.id);
+				s.edge('e:' + t.id, q.x, q.y, p.x, p.y, { r1: r, r2: r, color: st.phase === 2 && (st.repeat.has(t.id) || below(t.id)) ? 'red' : 'ink', sw: 1 });
+			}
+			let style = {};
+			if (st.cur === t.id) style = { fill: 'mark', sw: 2 };
+			else if (st.phase === 3 && st.repeat.has(t.id)) style = { fill: 'greenWash', stroke: 'green', color: 'green', sw: 1.6 };
+			else if (st.repeat.has(t.id)) style = { fill: 'redWash', stroke: 'red', color: 'red' };
+			else if (st.phase === 2 && below(t.id)) style = { fill: 'redWash', stroke: 'red', color: 'red' };
+			else if (!st.done.has(t.id)) style = { fill: 'amberWash', stroke: 'amber' };
+			if (st.phase === 1 && st.cur !== t.id && below(t.id)) style = { ...style, stroke: 'red' };
+			s.node('n:' + t.id, p.x, p.y, t.k, { r, size: fs, ...style });
+			if (st.done.has(t.id) && st.phase === 1) s.text('v:' + t.id, p.x, p.y + r + 10, '=' + st.done.get(t.id), { size: 12, fill: 'muted' });
+			walk(t.left, t); walk(t.right, t);
+		})(st.tree, null);
+		if (st.memo) {
+			const n = st.memo.length, w = 38, g = 4;
+			const x0 = 30 + width / 2 - (n * (w + g) - g) / 2;
+			const y0 = 30 + 56 * (st.n - 1) + 50;
+			s.text('memo-l', x0 - 10, y0 + w / 2, 'memo', { size: 12, fill: 'muted', anchor: 'end' });
+			s.array('memo', st.memo, { x: x0, y: y0, w, h: w, gap: g, size: 13, style: (v, i) => (st.memoHi && i >= 2 ? { fill: 'blueWash' } : {}) });
+		}
+	}
+
+	Viz.player('#viz-tree', {
+		width: 700, height: 360,
+		label: 'The calls made by naive fib, then the same calls with a memo',
+		code: `
+func fib(n int) int {
+	if n <= 1 {
+		return n
+	}
+	return fib(n-1) + fib(n-2)
+}`,
+		input: { label: 'n (2 to 6)', value: '5' },
+		build: traceTree,
+		render: renderTree,
+	});
+
+	/* ---------- viz 2: climbing stairs, bottom-up, with arrows for reads ---------- */
+	function traceTable(input) {
+		const n = int(input, 1, 12, 'n');
+		const dp = Array(n + 1).fill(null);
+		const S = [];
+		const snap = (line, note, i, reads = [], extra = {}) => S.push({ dp: dp.slice(), i, reads, line, note, ...extra, vars: { n, ...(i != null ? { i } : {}) } });
+		snap(2, `<code>dp[i]</code> = number of ways to reach step <code>i</code>. Make a row of <b>${n + 1}</b> empty cells, one per step 0…${n}.`, null);
+		dp[0] = 1;
+		snap(3, `Base case: <code>dp[0] = 1</code>. One way to be on the ground: do nothing. Nothing is read; we just know it.`, 0);
+		dp[1] = 1;
+		snap(3, `Base case: <code>dp[1] = 1</code>. The only way to step 1 is a single 1-step.`, 1);
+		for (let i = 2; i <= n; i++) {
+			dp[i] = dp[i - 1] + dp[i - 2];
+			snap(5, `Step ${i} is reached from step ${i - 1} (a 1-step) or from step ${i - 2} (a 2-step). Both are already filled, because they're to the left: <code>dp[${i}] = ${dp[i - 1]} + ${dp[i - 2]} = ${dp[i]}</code>.`, i, [i - 1, i - 2]);
+		}
+		snap(7, `The answer is the last cell: <b>${dp[n]}</b> way${dp[n] > 1 ? 's' : ''}. Every cell was computed once, from two lookups: <code>O(n)</code>.`, null, [], { done: n });
+		return S;
+	}
+
+	function renderTable(s, st) {
+		const n = st.dp.length, y = 110;
+		s.text('lbl', cellX(n, 0) - 12, y + W / 2, 'dp', { size: 13, fill: 'muted', anchor: 'end', mono: true });
+		s.array('dp', st.dp, {
+			x: cellX(n, 0), y, w: W, h: W, gap: G,
+			style: (v, i) => {
+				const label = v == null ? '' : v;
+				if (st.done === i) return { label, fill: 'greenWash', stroke: 'green', color: 'green', sw: 2, weight: 600 };
+				if (st.i === i) return { label, fill: 'mark', sw: 2 };
+				if (st.reads.includes(i)) return { label, fill: 'blueWash', stroke: 'blue' };
+				if (v == null) return { label, fill: 'wash', stroke: 'rule' };
+				return { label };
+			},
+		});
+		st.reads.forEach((j) => {
+			const d = st.i - j;
+			arc(s, 'arc:' + d, cellX(n, j) + W / 2, cellX(n, st.i) + W / 2 - 4 * d, y, 26 + 22 * d);
+		});
+		if (st.reads.length) {
+			const below = y + W + 22;
+			s.pointer('prev', cellX(n, st.i - 2) + W / 2, below, 'prev', { color: 'blue' });
+			s.pointer('cur', cellX(n, st.i - 1) + W / 2, below, 'cur', { color: 'blue' });
+		}
+	}
+
+	Viz.player('#viz-table', {
+		width: 700, height: 220,
+		label: 'Climbing stairs, filled bottom-up',
+		code: `
+func climbStairs(n int) int {
+	dp := make([]int, n+1)
+	dp[0], dp[1] = 1, 1
+	for i := 2; i <= n; i++ {
+		dp[i] = dp[i-1] + dp[i-2]
+	}
+	return dp[n]
+}`,
+		input: { label: 'Number of steps n (1 to 12)', value: '8' },
+		build: traceTable,
+		render: renderTable,
+	});
+
+	/* ---------- viz 3: coin change (fewest coins), every last coin tried ---------- */
+	function traceCoins(input) {
+		const [cPart, aPart] = String(input).split('|');
+		const coins = [...new Set((cPart || '').trim().split(/[\s,]+/).filter(Boolean).map(Number))].sort((a, b) => a - b);
+		const amount = Number((aPart || '').trim());
+		if (!coins.length || coins.length > 4 || coins.some((c) => !Number.isInteger(c) || c < 1 || c > 12) || !Number.isInteger(amount) || amount < 1 || amount > 12)
+			throw new Error('Up to 4 coin values (1 to 12), then | and an amount from 1 to 12. e.g. 1 3 4 | 6');
+		const INF = Infinity;
+		const dp = Array(amount + 1).fill(null), from = Array(amount + 1).fill(null);
+		const S = [];
+		const snap = (line, note, x, tries = [], extra = {}) => S.push({ dp: dp.slice(), x, tries, line, note, ...extra, vars: { coins: coins, amount, ...(x != null ? { x } : {}) } });
+		dp[0] = 0;
+		snap(2, `<code>dp[x]</code> = fewest coins that make exactly <code>x</code>. Base case: <code>dp[0] = 0</code>, no coins make nothing.`, 0);
+		for (let x = 1; x <= amount; x++) {
+			let best = INF, bc = null;
+			const tries = [];
+			for (const c of coins) {
+				if (c > x) continue;
+				tries.push({ c, j: x - c, v: dp[x - c] });
+				if (dp[x - c] + 1 < best) { best = dp[x - c] + 1; bc = c; }
+			}
+			dp[x] = best; from[x] = bc;
+			const desc = tries.length
+				? tries.map((t) => `last coin ${t.c}: <code>dp[${t.j}]+1 = ${t.v === INF ? '∞' : t.v + 1}</code>`).join('; ')
+				: `no coin is ≤ ${x}`;
+			snap(5, `Amount ${x}. ${desc}. ${best === INF ? `Nothing works, so <code>dp[${x}] = ∞</code> (impossible).` : `Smallest wins: <code>dp[${x}] = ${best}</code>${tries.length > 1 ? `, using coin ${bc} last` : ''}.`}`, x, tries.map((t) => ({ ...t, win: t.c === bc && best !== INF })));
+		}
+		if (dp[amount] === INF) {
+			snap(10, `<code>dp[${amount}] = ∞</code>: ${amount} can't be made from these coins. Return <b>−1</b>.`, null, [], { fail: amount });
+			return S;
+		}
+		const path = [], used = [];
+		for (let x = amount; x > 0; x -= from[x]) { path.push(x); used.push(from[x]); }
+		path.push(0);
+		snap(12, `<b>${dp[amount]} coin${dp[amount] > 1 ? 's' : ''}.</b> To see which, walk back: from each amount, subtract the coin that won there. ${amount} → ${path.slice(1).join(' → ')}, using <b>${used.join(' + ')}</b>.`, null, [], { path });
+		return S;
+	}
+
+	function renderCoins(s, st) {
+		const n = st.dp.length, y = 150;
+		const show = (v) => (v == null ? '' : v === Infinity ? '∞' : v);
+		s.text('lbl', cellX(n, 0) - 12, y + W / 2, 'dp', { size: 13, fill: 'muted', anchor: 'end', mono: true });
+		s.array('dp', st.dp, {
+			x: cellX(n, 0), y, w: W, h: W, gap: G,
+			style: (v, i) => {
+				const label = show(v);
+				if (st.path && st.path.includes(i)) return { label, fill: 'greenWash', stroke: 'green', color: 'green', sw: 2, weight: 600 };
+				if (st.fail === i) return { label, fill: 'redWash', stroke: 'red', color: 'red', sw: 2 };
+				if (st.x === i) return { label, fill: 'mark', sw: 2 };
+				if (st.tries.some((t) => t.j === i)) return { label, fill: 'blueWash', stroke: 'blue' };
+				if (v == null) return { label, fill: 'wash', stroke: 'rule' };
+				if (v === Infinity) return { label, color: 'muted' };
+				return { label };
+			},
+		});
+		st.tries.forEach((t, k) => {
+			const bad = t.v === Infinity;
+			const h = Math.min(170, 22 + 26 * t.c);
+			arc(s, 'arc:' + t.c, cellX(n, t.j) + W / 2, cellX(n, st.x) + 6 + 8 * k, y, h, {
+				color: bad ? 'red' : 'blue', sw: t.win ? 2.2 : 1.2, dash: t.win ? null : '4 4',
+			});
+			const mx = (cellX(n, t.j) + cellX(n, st.x)) / 2 + W / 2;
+			s.text('arcl:' + t.c, mx, y - 2 - h / 2 - 7, '+' + t.c, { size: 11, fill: bad ? 'red' : 'blue', weight: t.win ? 600 : 400 });
+		});
+		if (st.path) {
+			for (let k = 0; k + 1 < st.path.length; k++) {
+				const a = st.path[k], b = st.path[k + 1];
+				s.edge('back:' + k, cellX(n, a) + W / 2, y + W + 24, cellX(n, b) + W / 2 + 4, y + W + 24, { color: 'green', sw: 1.6, arrow: true, label: '−' + (a - b), labelColor: 'green' });
+			}
+		}
+	}
+
+	Viz.player('#viz-coins', {
+		width: 700, height: 260,
+		label: 'Coin change: fewest coins, trying every last coin',
+		code: `
+func coinChange(coins []int, amount int) int {
+	dp := make([]int, amount+1) // dp[0] = 0
+	for x := 1; x <= amount; x++ {
+		dp[x] = inf
+		for _, c := range coins {
+			if c <= x && dp[x-c]+1 < dp[x] {
+				dp[x] = dp[x-c] + 1
+			}
+		}
+	}
+	if dp[amount] == inf {
+		return -1
+	}
+	return dp[amount]
+}`,
+		input: { label: 'Coins | amount', value: '1 3 4 | 10' },
+		build: traceCoins,
+		render: renderCoins,
+	});
+})();
+</script>
+</body>
+</html>

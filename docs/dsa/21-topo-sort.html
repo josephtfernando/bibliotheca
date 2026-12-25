@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Topological sort — Bibliotheca</title>
+<meta name="description" content="Topological sort from first principles: DAGs and dependencies, Kahn's algorithm with in-degrees, DFS post-order, detecting cycles, and a first look at dynamic programming on a DAG. In Go, with step-through animations.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="dsa/21-topo-sort">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Data structures &amp; algorithms</a> / Part VI / Lesson 21</p>
+
+	<header class="hero">
+		<p class="kicker">Lesson 21 · Graphs</p>
+		<h1>Topological sort</h1>
+		<p class="dek">Put tasks in an order that respects every “this before that”, or prove that no such order exists.</p>
+		<div class="meta"><span>Reading ≈ 25 min</span><span>Practice ≈ 4 h</span><span>Needs: <a href="20-graphs.html">Graphs, BFS &amp; DFS</a></span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>The idea</h2>
+	<p>Getting dressed has rules. Socks before shoes. Trousers before shoes, and before the belt. Shirt before the belt and before the tie. Nobody gives you the order; you work one out. Any order works as long as every rule holds, and usually there are many.</p>
+	<p>Write each rule <em>a before b</em> as a directed edge <code>a → b</code>. A <strong>topological order</strong> is a listing of all the vertices in which every edge points forward, from earlier to later. <strong>Topological sort</strong> is finding one.</p>
+
+	<figure>
+		<svg class="illus draw" viewBox="26 28 562 112" aria-labelledby="fig1">
+			<title id="fig1">Shirt, tie, trousers, belt, socks, shoes in a row, with every dependency arrow pointing to the right</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round">
+				<rect x="32" y="110" width="76" height="26"/><rect x="127" y="110" width="76" height="26"/><rect x="222" y="110" width="76" height="26"/>
+				<rect x="317" y="110" width="76" height="26"/><rect x="412" y="110" width="76" height="26"/><rect x="507" y="110" width="76" height="26"/>
+				<path d="M70 108 Q 117 62 163 106"/><path d="M157 100 L163 107 L165 98"/>
+				<path d="M70 108 Q 212 -20 351 106"/><path d="M344 101 L351 107 L352 98"/>
+				<path d="M260 108 Q 307 62 353 106" stroke="#0000ee"/><path d="M347 100 L353 107 L355 98" stroke="#0000ee"/>
+				<path d="M264 108 Q 404 -20 543 106" stroke="#0000ee"/><path d="M536 101 L543 107 L544 98" stroke="#0000ee"/>
+				<path d="M450 108 Q 497 62 547 106"/><path d="M541 100 L547 107 L549 98"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif" text-anchor="middle">
+				<text x="70" y="127">shirt</text><text x="165" y="127">tie</text><text x="260" y="127">trousers</text>
+				<text x="355" y="127">belt</text><text x="450" y="127">socks</text><text x="545" y="127">shoes</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — One topological order of the dressing rules. Every arrow points right. Socks, shirt, trousers, tie, belt, shoes would also work.</figcaption>
+	</figure>
+
+	<p>When does an order exist? Exactly when the graph has no directed cycle. If <code>a → b → c → a</code>, then <em>a</em> must come before itself, which is impossible. A directed graph with no cycle is called a <strong>DAG</strong> (directed acyclic graph). Every DAG has at least one topological order, and both algorithms below find one or report the cycle.</p>
+	<p>The problems hide the DAG in words: courses and prerequisites, build steps and imports, spreadsheet cells that refer to other cells, recipes and ingredients, “a must be less than b”. The question is always either <em>“can this all be done?”</em> (is it a DAG?) or <em>“in what order?”</em></p>
+
+	<h2><span class="section-no">§ 2</span>Kahn's algorithm: peel off what's ready</h2>
+	<p>Think of a university. A course is <em>ready</em> when all its prerequisites are passed. The number of unmet prerequisites of a vertex is its <strong>in-degree</strong>: the count of edges pointing into it. Kahn's algorithm keeps a queue of vertices whose in-degree is 0. Take one, output it, and cross off its outgoing edges: each crossed edge lowers some vertex's in-degree by one. Whoever drops to 0 has just become ready, and joins the queue.</p>
+	<p>The input is a list of edges <code>u&gt;v</code> on vertices 0–8. Try adding <code>6&gt;3</code> to make a cycle and watch what happens.</p>
+	<div id="viz-kahn"></div>
+	<p>Watch the output row grow: a vertex only enters it after every vertex that points to it. That is the topological property, guaranteed by construction. If the graph has a cycle, the vertices on it wait for each other forever: none of them ever reaches in-degree 0, so they never enter the queue. That gives the cycle test for free: <strong>if fewer than <code>n</code> vertices come out, there is a cycle.</strong></p>
+<pre><code class="language-go">// kahn returns a topological order of the directed graph adj,
+// and false if there is a cycle (some vertex never reaches in-degree 0).
+func kahn(adj [][]int) ([]int, bool) {
+	n := len(adj)
+	indeg := make([]int, n)
+	for u := range n {
+		for _, v := range adj[u] {
+			indeg[v]++
+		}
+	}
+	var queue []int
+	for v := range n {
+		if indeg[v] == 0 {
+			queue = append(queue, v)
+		}
+	}
+	order := make([]int, 0, n)
+	for len(queue) &gt; 0 {
+		u := queue[0]
+		queue = queue[1:]
+		order = append(order, u)
+		for _, v := range adj[u] {
+			indeg[v]-- // u is done: one fewer prerequisite for v
+			if indeg[v] == 0 {
+				queue = append(queue, v)
+			}
+		}
+	}
+	return order, len(order) == n
+}</code></pre>
+	<p>Three details carry the correctness:</p>
+	<ol>
+		<li><strong>Edge direction is “before → after”.</strong> LeetCode's course schedule gives <code>[a, b]</code> meaning <em>b</em> before <em>a</em>, so the edge is <code>b → a</code>. Reading it backwards gives a perfectly valid order of the wrong graph. Decide the direction once, in a comment, when you build <code>adj</code>.</li>
+		<li><strong>Enqueue at exactly 0.</strong> Check <code>indeg[v] == 0</code> right after the decrement, so each vertex is enqueued once, at the moment its last prerequisite is output.</li>
+		<li><strong>The cycle check is the length.</strong> No extra bookkeeping: if <code>len(order) &lt; n</code>, the missing vertices are on a cycle or behind one.</li>
+	</ol>
+	<p>Any ready vertex may go next, so the order is not unique. If a problem wants the <em>lexicographically smallest</em> order, replace the queue with a min-heap (<a href="18-heaps.html">lesson 18</a>): always take the smallest ready vertex.</p>
+
+	<h2><span class="section-no">§ 3</span>DFS post-order: finish last, list first</h2>
+	<p>There is a second algorithm, built on the DFS of <a href="20-graphs.html">lesson 20</a>. Recall that a vertex <em>finishes</em> only after everything reachable from it has finished. So if <code>u → v</code>, then <code>v</code> finishes before <code>u</code>. List vertices in the order they finish, and every edge points backwards. Reverse the list, and every edge points forwards: a topological order.</p>
+	<p>The colours are the three states from lesson 20: amber is on the stack (grey), green is finished (black). An edge to an amber vertex is a cycle.</p>
+	<div id="viz-dfs"></div>
+<pre><code class="language-go">// topoDFS returns a topological order using DFS finishing times,
+// and false if it meets a back edge (a cycle).
+func topoDFS(adj [][]int) ([]int, bool) {
+	const (
+		white = iota
+		grey
+		black
+	)
+	color := make([]int, len(adj))
+	var post []int
+	var dfs func(u int) bool
+	dfs = func(u int) bool {
+		color[u] = grey
+		for _, v := range adj[u] {
+			if color[v] == grey {
+				return false // back edge: cycle
+			}
+			if color[v] == white &amp;&amp; !dfs(v) {
+				return false
+			}
+		}
+		color[u] = black
+		post = append(post, u) // u finishes after everything it points to
+		return true
+	}
+	for u := range adj {
+		if color[u] == white &amp;&amp; !dfs(u) {
+			return nil, false
+		}
+	}
+	slices.Reverse(post)
+	return post, true
+}</code></pre>
+	<p>Why does an edge to a <em>black</em> vertex not matter? A black vertex is already in <code>post</code>, and <code>u</code> will be appended later, so after the reverse <code>u</code> comes first. The edge points forward, as it should. Only grey means trouble.</p>
+
+	<h3>Which one?</h3>
+	<div class="table-wrap"><table>
+		<thead><tr><th></th><th>Kahn (BFS)</th><th>DFS post-order</th></tr></thead>
+		<tbody>
+			<tr><td>Cycle check</td><td><code>len(order) &lt; n</code></td><td>edge to a grey vertex</td></tr>
+			<tr><td>Recursion</td><td>none</td><td>depth up to <code>n</code></td></tr>
+			<tr><td>Smallest order first</td><td>swap the queue for a min-heap</td><td>awkward</td></tr>
+			<tr><td>“Rounds” or “semesters”</td><td>process the queue level by level</td><td>no</td></tr>
+		</tbody>
+	</table></div>
+	<p>Default to Kahn. It is iterative, its cycle check is one comparison, and its queue naturally answers “minimum number of semesters”: process the queue one whole level at a time, and count the levels.</p>
+
+	<h2><span class="section-no">§ 4</span>Course schedule, in full</h2>
+	<p><a href="https://leetcode.com/problems/course-schedule/">LeetCode 207</a> asks whether all courses can be finished, given pairs <code>[a, b]</code> meaning <em>take b before a</em>. That is: is the prerequisite graph a DAG?</p>
+<pre><code class="language-go">// canFinish is LeetCode 207: prerequisites[i] = [a, b] means b before a.
+func canFinish(numCourses int, prerequisites [][]int) bool {
+	adj := make([][]int, numCourses)
+	for _, p := range prerequisites {
+		adj[p[1]] = append(adj[p[1]], p[0])
+	}
+	_, ok := kahn(adj)
+	return ok
+}</code></pre>
+	<p>Course Schedule II (<a href="https://leetcode.com/problems/course-schedule-ii/">210</a>) asks for the order itself: return <code>order</code> if <code>ok</code>, else an empty slice.</p>
+
+	<h2><span class="section-no">§ 5</span>Preview: dynamic programming on a DAG</h2>
+	<p>A topological order has a powerful side effect. When you reach vertex <code>v</code> in that order, <em>every</em> vertex with an edge into <code>v</code> has already been processed. So any quantity defined as “the best over all ways to arrive at <code>v</code>” can be computed in a single pass. This is the heart of <strong>dynamic programming</strong>, which starts in <a href="25-dp-intro.html">lesson 25</a>.</p>
+	<p>Example: the longest (heaviest) path in a weighted DAG. In a general graph this is a famously hard problem. In a DAG it is a loop:</p>
+<pre><code class="language-go">// longestPath returns, for every vertex, the heaviest path ending there.
+// order must be a topological order of adj.
+func longestPath(adj [][]Edge, order []int) []int {
+	best := make([]int, len(adj)) // 0: the path that starts and ends at v
+	for _, u := range order {
+		for _, e := range adj[u] {
+			best[e.to] = max(best[e.to], best[u]+e.w) // best[u] is final: all edges into u came earlier
+		}
+	}
+	return best
+}</code></pre>
+	<p>Here <code>Edge</code> is <code>struct{ to, w int }</code>, as in lesson 20. With edges <code>0→1 (3)</code>, <code>0→2 (2)</code>, <code>1→3 (4)</code>, <code>2→3 (1)</code>, it returns <code>[0 3 2 7]</code>: the best way into 3 is through 1. Swap <code>max</code> for <code>min</code> and you have shortest paths in a DAG, even with negative weights. Count paths instead (<code>ways[v] += ways[u]</code>) and you have path counting. The skeleton is the same every time: <em>topological order, then push each vertex's answer along its out-edges.</em></p>
+
+	<h3>When you see…</h3>
+	<ul>
+		<li><strong>“prerequisites”, “depends on”, “must happen before”, “build order”</strong> → topological sort.</li>
+		<li><strong>“is it possible to finish all…”</strong> → cycle check: Kahn and compare the count.</li>
+		<li><strong>“minimum number of semesters / rounds”, tasks done in parallel</strong> → Kahn, level by level.</li>
+		<li><strong>“longest chain”, “number of ways” on a directed graph without cycles</strong> → DP in topological order.</li>
+		<li><strong>“lexicographically smallest valid order”</strong> → Kahn with a min-heap.</li>
+	</ul>
+
+	<h2><span class="section-no">§ 6</span>Complexity</h2>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Operation</th><th>Time</th><th>Space</th></tr></thead>
+		<tbody>
+			<tr><td>Kahn's algorithm</td><td><code>O(V + E)</code></td><td><code>O(V)</code></td></tr>
+			<tr><td>DFS post-order</td><td><code>O(V + E)</code></td><td><code>O(V)</code> + recursion</td></tr>
+			<tr><td>Kahn with a min-heap (smallest order)</td><td><code>O(V log V + E)</code></td><td><code>O(V)</code></td></tr>
+			<tr><td>DP over a DAG, after sorting</td><td><code>O(V + E)</code></td><td><code>O(V)</code></td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 7</span>Check yourself</h2>
+	<p>Answer out loud before you open each one.</p>
+	<details class="recall"><summary>Why must a DAG have at least one vertex with in-degree 0?</summary><div class="a">If every vertex had an incoming edge, you could walk backwards along incoming edges forever. With finitely many vertices, you would repeat one, and that walk is a cycle. So a DAG always has a starting point, and Kahn's queue is never empty at the start.</div></details>
+	<details class="recall"><summary>Kahn's algorithm outputs 5 of 8 vertices and stops. What do you know about the other 3?</summary><div class="a">There is a cycle, and each of the 3 is on it or reachable from it: each still has an incoming edge from a vertex that never came out.</div></details>
+	<details class="recall"><summary>In the DFS method, why reverse the finishing order instead of using it directly?</summary><div class="a">For an edge <code>u → v</code>, <code>v</code> finishes before <code>u</code>. So finishing order has every edge pointing backwards; reversing it makes every edge point forwards.</div></details>
+	<details class="recall"><summary>LeetCode gives <code>[1, 0]</code> meaning “take 0 before 1”. Which edge do you add?</summary><div class="a"><code>0 → 1</code>, that is <code>adj[0] = append(adj[0], 1)</code>. The edge goes from what comes first to what comes after.</div></details>
+	<details class="recall"><summary>Why does longest path become easy on a DAG?</summary><div class="a">In topological order, all ways into <code>v</code> are processed before <code>v</code>, so <code>best[v]</code> is final when you use it. In a graph with cycles, there is no such order, and a path could loop back to improve a value you already used.</div></details>
+
+	<div class="noai"><span class="label">Drill by hand · AI off</span>
+	<p>Do these with no assistant, no autocomplete, and no peeking at the code above. Paper is fine for the traces. Tick each one as you finish; your progress is saved on this device.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="drill-1" aria-label="Drill 1 done"><div><p><strong>Trace Kahn on paper.</strong> Edges <code>5→2, 5→0, 4→0, 4→1, 2→3, 3→1</code> on vertices 0–5. Write the in-degrees, then the queue and output after each step (start by enqueueing in-degree-0 vertices in increasing order).</p>
+		<details class="recall"><summary>Check your trace</summary><div class="a">In-degrees: 0:2, 1:2, 2:1, 3:1, 4:0, 5:0. Queue [4 5]. Out 4 → 0:1, 1:1; queue [5]. Out 5 → 2:0, 0:0; queue [2 0]. Out 2 → 3:0; queue [0 3]. Out 0; queue [3]. Out 3 → 1:0; queue [1]. Out 1. Order: 4 5 2 0 3 1.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-2" aria-label="Drill 2 done"><div><p><strong>Blank file, fifteen minutes.</strong> Write <code>kahn</code> from memory. Test it on: a single vertex, a graph with no edges, a chain <code>0→1→2</code>, the drill 1 graph, and a 3-cycle.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-3" aria-label="Drill 3 done"><div><p><strong>DFS version.</strong> Write <code>topoDFS</code> from memory. Run both versions on the drill 1 graph. Are the orders the same? Check that both are valid.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-4" aria-label="Drill 4 done"><div><p><strong>Semesters.</strong> Change Kahn to process the queue one level at a time and return the number of levels: the minimum number of semesters if you can take any number of ready courses at once.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-5" aria-label="Drill 5 done"><div><p><strong>Count paths.</strong> Using a topological order, count the paths from vertex 0 to vertex <code>n−1</code> in a DAG. Test on the diamond <code>0→1, 0→2, 1→3, 2→3</code> (answer 2).</p></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 8</span>Problems</h2>
+	<p>Do them in order. Give each one 30–45 minutes of honest effort before reading any hint. If you read a solution, close it, wait a day, then solve it again from scratch.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th></th><th>Problem</th><th>Where</th><th>Level</th><th>Why it's here</th></tr></thead>
+		<tbody>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-207" aria-label="Done"></td><td><a href="https://leetcode.com/problems/course-schedule/">207. Course Schedule</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Is it a DAG? § 4.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-210" aria-label="Done"></td><td><a href="https://leetcode.com/problems/course-schedule-ii/">210. Course Schedule II</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Return the order itself.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1679" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1679">Course Schedule</a></td><td>CSES</td><td><span class="tag easy">Easy</span></td><td>Kahn with fast I/O, or IMPOSSIBLE.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-802" aria-label="Done"></td><td><a href="https://leetcode.com/problems/find-eventual-safe-states/">802. Find Eventual Safe States</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Three colours, or Kahn on the reversed graph.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-2115" aria-label="Done"></td><td><a href="https://leetcode.com/problems/find-all-possible-recipes-from-given-supplies/">2115. Find All Possible Recipes</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>The DAG has string names; map them to ints.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-dp_g" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/dp/tasks/dp_g">EDPC G. Longest Path</a></td><td>AtCoder</td><td><span class="tag medium">100 pts</span></td><td>§ 5, exactly.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1680" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1680">Longest Flight Route</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>Longest path, and print it.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1681" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1681">Game Routes</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>Count paths mod 10⁹+7.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc223_d" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc223/tasks/abc223_d">ABC223 D. Restricted Permutation</a></td><td>AtCoder</td><td><span class="tag medium">400 pts</span></td><td>Smallest order: Kahn with a min-heap.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc291_e" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc291/tasks/abc291_e">ABC291 E. Find Permutation</a></td><td>AtCoder</td><td><span class="tag medium">500 pts</span></td><td>Is the order unique? The queue never holds two.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-510C" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/510/C">510C. Fox And Names</a></td><td>Codeforces</td><td><span class="tag hard">1600</span></td><td>Build the edges from adjacent words first.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1757" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1757">Course Schedule II</a></td><td>CSES</td><td><span class="tag hard">Hard</span></td><td>A twist: why the smallest-first heap is wrong here.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-329" aria-label="Done"></td><td><a href="https://leetcode.com/problems/longest-increasing-path-in-a-matrix/">329. Longest Increasing Path in a Matrix</a></td><td>LeetCode</td><td><span class="tag hard">Hard</span></td><td>A grid is a DAG when edges go uphill.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-2050" aria-label="Done"></td><td><a href="https://leetcode.com/problems/parallel-courses-iii/">2050. Parallel Courses III</a></td><td>LeetCode</td><td><span class="tag hard">Hard</span></td><td>Longest path where vertices have durations.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-1385E" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/1385/E">1385E. Directing Edges</a></td><td>Codeforces</td><td><span class="tag hard">2000</span></td><td>Orient undirected edges along a topological order.</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 9</span>Go deeper</h2>
+	<ul>
+		<li><a href="https://cses.fi/book/book.pdf"><em>Competitive Programmer's Handbook</em></a>, Antti Laaksonen — §16.1 “Topological sorting” and §16.2 “Dynamic programming” (on DAGs).</li>
+		<li><a href="https://cp-algorithms.com/graph/topological-sort.html">cp-algorithms — Topological sorting</a>. The DFS method, with a proof.</li>
+		<li><a href="https://usaco.guide/gold/toposort">USACO Guide — Topological Sort</a>. Kahn, DFS, and DP on DAGs, with graded problems.</li>
+	</ul>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've read this lesson and done the drills.</label>
+
+	<nav class="pager" aria-label="Lessons">
+		<a class="prev" href="20-graphs.html"><small>Previous</small>20 · Graphs, BFS &amp; DFS</a>
+		<a class="next" href="22-shortest-paths.html"><small>Next</small>22 · Shortest paths</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+<script>
+(function () {
+	// line of the nth code line containing str
+	const lineIn = (code) => (str, nth = 1) => {
+		const ls = code.replace(/^\n+|\s+$/g, '').split('\n');
+		for (let i = 0, k = 0; i < ls.length; i++) if (ls[i].includes(str) && ++k === nth) return i + 1;
+		return 0;
+	};
+
+	/* ---------- input: edges u>v on vertices 0..8 ---------- */
+	const DEFAULT = '0>2 1>2 1>3 2>4 3>4 3>5 4>6 5>6 5>7';
+	const HAND = [[40, 70], [40, 200], [150, 70], [150, 200], [260, 70], [260, 200], [370, 70], [370, 200]];
+	function parseGraph(s) {
+		const toks = (s || '').trim().split(/[\s,]+/).filter(Boolean);
+		if (!toks.length || toks.length > 16) throw new Error('Give 1 to 16 edges like 0>1 1>2, on vertices 0 to 8.');
+		const edges = [], seen = new Set();
+		let n = 0;
+		for (const t of toks) {
+			const m = /^([0-8])>([0-8])$/.exec(t);
+			if (!m) throw new Error(`“${t}” is not an edge. Write u>v with u, v from 0 to 8.`);
+			const u = +m[1], v = +m[2];
+			if (u === v) throw new Error(`${u}>${v} is a self-loop: a cycle of length 1. Leave it out; the drawing can't show it.`);
+			if (seen.has(t)) throw new Error(`${t} appears twice.`);
+			seen.add(t);
+			edges.push([u, v]);
+			n = Math.max(n, u + 1, v + 1);
+		}
+		const adj = Array.from({ length: n }, () => []);
+		for (const [u, v] of edges) adj[u].push(v);
+		adj.forEach((l) => l.sort((a, b) => a - b));
+		// the default graph is hand-placed; anything else gets layers by longest path from a source
+		let pos = HAND;
+		const same = toks.slice().sort().join(' ') === DEFAULT.split(' ').sort().join(' ');
+		if (!same) {
+			const indeg = Array(n).fill(0), layer = Array(n).fill(0), q = [];
+			for (const [, v] of edges) indeg[v]++;
+			for (let v = 0; v < n; v++) if (!indeg[v]) q.push(v);
+			const done = Array(n).fill(false);
+			while (q.length) {
+				const u = q.shift(); done[u] = true;
+				for (const v of adj[u]) { layer[v] = Math.max(layer[v], layer[u] + 1); if (!--indeg[v]) q.push(v); }
+			}
+			const top = Math.max(0, ...layer.filter((_, v) => done[v]));
+			for (let v = 0; v < n; v++) if (!done[v]) layer[v] = top + 1; // on or behind a cycle
+			const cols = [];
+			for (let v = 0; v < n; v++) (cols[layer[v]] ||= []).push(v);
+			pos = [];
+			cols.forEach((col, L) => col.forEach((v, i) => (pos[v] = [40 + L * 110, 135 + (i - (col.length - 1) / 2) * 100 + (L % 2 ? 18 : 0)])));
+		}
+		return { n, edges, adj, pos };
+	}
+
+	const R = 19;
+	const NST = {
+		cur: { fill: 'mark', stroke: 'ink', sw: 2.2 },
+		front: { fill: 'amberWash', stroke: 'amber' },
+		done: { fill: 'greenWash', stroke: 'green', color: 'green' },
+		bad: { fill: 'redWash', stroke: 'red', color: 'red', sw: 2 },
+	};
+	// st.state[v], st.badge[v], st.gone (edge keys drawn faded), st.look, st.bad (edge key), st.rows [{label, items, hl}]
+	function drawDag(s, st) {
+		const { pos, edges, n } = st.G;
+		for (const [u, v] of edges) {
+			const k = `e:${u}>${v}`, look = st.look === k, bad = st.bad === k, gone = st.gone.includes(k);
+			s.edge(k, pos[u][0], pos[u][1], pos[v][0], pos[v][1], {
+				r1: R, r2: R, arrow: !gone, sw: look || bad ? 2.2 : 1.3, dash: gone ? '3 4' : null,
+				color: bad ? 'red' : look ? 'blue' : gone ? 'rule' : 'ink',
+			});
+		}
+		for (let v = 0; v < n; v++) {
+			const [x, y] = pos[v], sty = NST[st.state[v]] || {};
+			s.node('n:' + v, x, y, v, { r: R, ...sty, sw: sty.sw || 1.3 });
+			if (st.badge && st.badge[v] !== undefined) s.text('b:' + v, x, y - R - 9, st.badge[v], { size: 11, fill: st.badge[v] === 'in 0' ? 'green' : 'ink2', weight: 500 });
+		}
+		const ys = pos.slice(0, n).map((p) => p[1]);
+		let y = Math.max(...ys) + R + 36;
+		const W = 34, G = 5;
+		for (const row of st.rows) {
+			s.text('rl:' + row.label, 34 - row.label.length * 3.6, y + W / 2, row.label, { size: 12, fill: 'muted', italic: true }); // centred: CSS forces text-anchor: middle
+			row.items.forEach((v, i) => {
+				const sty = row.hl === i ? NST.cur : row.style === 'done' ? NST.done : NST.front;
+				s.cell('it:' + v, 44 + i * (W + G), y, v, { w: W, h: W, ...sty, weight: 400 });
+			});
+			if (!row.items.length) s.text('re:' + row.label, 52, y + W / 2, '—', { size: 12, fill: 'muted' });
+			y += W + 16;
+		}
+	}
+
+	/* ---------- viz 1: Kahn's algorithm ---------- */
+	const codeK = `
+indeg := make([]int, n)
+for u := range n {
+	for _, v := range adj[u] {
+		indeg[v]++
+	}
+}
+var queue []int
+for v := range n {
+	if indeg[v] == 0 {
+		queue = append(queue, v)
+	}
+}
+for len(queue) > 0 {
+	u := queue[0]
+	queue = queue[1:]
+	order = append(order, u)
+	for _, v := range adj[u] {
+		indeg[v]--
+		if indeg[v] == 0 {
+			queue = append(queue, v)
+		}
+	}
+}
+return order, len(order) == n`;
+	const LK = lineIn(codeK);
+	function traceKahn(input) {
+		const G = parseGraph(input), { n, adj, edges } = G;
+		const indeg = Array(n).fill(0), state = Array(n).fill(''), gone = [], S = [];
+		let queue = [], order = [];
+		for (const [, v] of edges) indeg[v]++;
+		const snap = (line, note, extra = {}) => S.push({
+			G, state: state.slice(), badge: indeg.map((d) => 'in ' + d), gone: gone.slice(), look: null, line, note,
+			rows: [{ label: 'queue', items: queue.slice(), hl: extra.qhl }, { label: 'order', items: order.slice(), style: 'done', hl: extra.ohl }],
+			vars: { indeg: indeg.slice() }, ...extra,
+		});
+		snap(LK('indeg[v]++'), `Count the edges into each vertex: its <b>in-degree</b>, the number of things that must come before it.`);
+		for (let v = 0; v < n; v++) if (!indeg[v]) { queue.push(v); state[v] = 'front'; }
+		snap(LK('queue = append(queue, v)'), queue.length
+			? `In-degree 0 means nothing has to come first. ${queue.length > 1 ? `Vertices ${queue.join(' and ')} are` : `Vertex ${queue[0]} is`} ready right now: enqueue.`
+			: `No vertex has in-degree 0. Everything waits on something else, so there must be a cycle, and nothing can start.`);
+		while (queue.length) {
+			const u = queue.shift();
+			order.push(u); state[u] = 'cur';
+			snap(LK('order = append(order, u)'), `Take <b>${u}</b> from the queue and output it. Everything it depends on is already in the order.`, { ohl: order.length - 1 });
+			for (const v of adj[u]) {
+				indeg[v]--;
+				gone.push(`e:${u}>${v}`);
+				if (!indeg[v]) {
+					queue.push(v); state[v] = 'front';
+					snap(LK('queue = append(queue, v)', 2), `Cross off ${u} → ${v}. In-degree of ${v} drops to <b>0</b>: its last prerequisite is done. Enqueue ${v}.`, { look: `e:${u}>${v}`, ohl: order.length - 1 });
+				} else {
+					snap(LK('indeg[v]--'), `Cross off ${u} → ${v}. In-degree of ${v} drops to ${indeg[v]}: it still waits on ${indeg[v]} more.`, { look: `e:${u}>${v}`, ohl: order.length - 1 });
+				}
+			}
+			state[u] = 'done';
+		}
+		const left = [];
+		for (let v = 0; v < n; v++) if (state[v] !== 'done') { left.push(v); state[v] = 'bad'; }
+		snap(LK('return order'), left.length
+			? `The queue is empty, but only ${order.length} of ${n} vertices came out. ${left.join(', ')} never reached in-degree 0: they are on a cycle or behind one. <b>No topological order exists.</b>`
+			: `The queue is empty and all ${n} vertices are out. <b>${order.join(' → ')}</b> is a topological order: every edge points from earlier to later.`);
+		return S;
+	}
+	Viz.player('#viz-kahn', {
+		width: 420, height: 380,
+		label: "Kahn's algorithm with in-degrees and a queue",
+		code: codeK,
+		input: { label: 'Edges u>v', value: DEFAULT },
+		build: traceKahn,
+		render: drawDag,
+	});
+
+	/* ---------- viz 2: DFS post-order ---------- */
+	const codeD = `
+dfs = func(u int) bool {
+	color[u] = grey
+	for _, v := range adj[u] {
+		if color[v] == grey {
+			return false
+		}
+		if color[v] == white && !dfs(v) {
+			return false
+		}
+	}
+	color[u] = black
+	post = append(post, u)
+	return true
+}
+for u := range adj {
+	if color[u] == white && !dfs(u) {
+		return nil, false
+	}
+}
+slices.Reverse(post)`;
+	const LD = lineIn(codeD);
+	function traceDFS(input) {
+		const G = parseGraph(input), { n, adj } = G;
+		const state = Array(n).fill(''), S = [];
+		let post = [], bad = null, failed = false;
+		const snap = (line, note, extra = {}) => S.push({
+			G, state: state.slice(), gone: [], look: null, bad, line, note,
+			rows: [{ label: 'finished', items: post.slice(), style: 'done', hl: extra.phl }], vars: { post: post.slice() }, ...extra,
+		});
+		const dfs = (u) => {
+			state[u] = 'cur';
+			snap(LD('color[u] = grey'), `Enter <b>${u}</b>: grey, on the stack.`);
+			for (const v of adj[u]) {
+				const k = `e:${u}>${v}`;
+				if (state[v] === 'front' || state[v] === 'cur') {
+					bad = k; state[v] = 'bad';
+					snap(LD('if color[v] == grey'), `Edge ${u} → ${v}, and ${v} is still on the stack: ${v} leads to ${u}, and ${u} leads back to ${v}. <b>A cycle.</b> No topological order exists.`);
+					return false;
+				}
+				if (state[v] === 'done') {
+					snap(LD('if color[v] == white'), `Edge ${u} → ${v}: ${v} is already finished, so it is already in the list. ${u} will finish later, so after reversing, ${u} lands before ${v}. Fine.`, { look: k });
+					continue;
+				}
+				state[u] = 'front';
+				snap(LD('if color[v] == white'), `Edge ${u} → ${v}: ${v} is unvisited. Go deeper.`, { look: k });
+				if (!dfs(v)) return false;
+				state[u] = 'cur';
+			}
+			state[u] = 'done'; post.push(u);
+			snap(LD('post = append(post, u)'), `Everything reachable from ${u} is finished, so ${u} finishes now. Append it: it comes <em>after</em> all of them in this list.`, { phl: post.length - 1 });
+			return true;
+		};
+		for (let u = 0; u < n && !failed; u++) {
+			if (state[u]) continue;
+			snap(LD('for u := range adj'), `Outer loop: ${u} is still unvisited. Start a DFS from it.`);
+			if (!dfs(u)) failed = true;
+		}
+		if (failed) return S;
+		snap(LD('slices.Reverse(post)'), `Every vertex is finished. In this list each edge points <em>backwards</em>, because a vertex always finishes after the ones it points to.`);
+		post = post.slice().reverse();
+		snap(LD('slices.Reverse(post)'), `Reverse it: <b>${post.join(' → ')}</b>. Every edge now points forwards. It can differ from Kahn's order; both are valid.`);
+		return S;
+	}
+	Viz.player('#viz-dfs', {
+		width: 420, height: 330,
+		label: 'Topological sort by DFS finishing order',
+		code: codeD,
+		input: { label: 'Edges u>v', value: DEFAULT },
+		build: traceDFS,
+		render: drawDag,
+	});
+})();
+</script>
+</body>
+</html>

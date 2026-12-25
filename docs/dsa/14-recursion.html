@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Recursion &amp; the call stack — Bibliotheca</title>
+<meta name="description" content="Recursion from first principles: base cases, the call stack frame by frame, the tree of calls, trusting the function, stack depth in Go, and fast power in O(log n). In Go, with step-through animations.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="dsa/14-recursion">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Data structures &amp; algorithms</a> / Part IV / Lesson 14</p>
+
+	<header class="hero">
+		<p class="kicker">Lesson 14 · Recursion</p>
+		<h1>Recursion &amp; the call stack</h1>
+		<p class="dek">A function that calls itself, what the machine actually does when it does, and how to write one without tracing it in your head.</p>
+		<div class="meta"><span>Reading ≈ 30 min</span><span>Practice ≈ 4 h</span><span>Needs: <a href="12-stacks-queues.html">Stacks &amp; queues</a>, <a href="01-complexity.html">Big-O</a></span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>The idea</h2>
+	<p>You are in a dark cinema and want to know which row you are in. You can't count the rows, but you can whisper to the person in front: <em>“which row are you in?”</em> They don't know either, so they ask the person in front of them, and so on. The person in the front row doesn't need to ask anyone: they say <em>“row 1”</em>. Each answer travels back one seat, gaining 1 each time, until it reaches you.</p>
+
+	<figure>
+		<svg class="illus draw" viewBox="0 0 640 200" aria-labelledby="fig1">
+			<title id="fig1">Four people in a row ask forward "which row?"; the front person answers 1 and answers come back 2, 3, 4</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+				<circle cx="90" cy="98" r="10"/><path d="M70 132 Q90 108 110 132"/>
+				<circle cx="230" cy="98" r="10"/><path d="M210 132 Q230 108 250 132"/>
+				<circle cx="370" cy="98" r="10"/><path d="M350 132 Q370 108 390 132"/>
+				<circle cx="510" cy="98" r="10"/><path d="M490 132 Q510 108 530 132"/>
+				<line x1="604" y1="60" x2="604" y2="140" stroke-width="2.4"/>
+				<g stroke="#0000ee">
+					<path d="M104 78 Q160 50 216 78"/><polyline points="207,72 216,78 206,81"/>
+					<path d="M244 78 Q300 50 356 78"/><polyline points="347,72 356,78 346,81"/>
+					<path d="M384 78 Q440 50 496 78"/><polyline points="487,72 496,78 486,81"/>
+				</g>
+				<g stroke="#c8102e">
+					<path d="M496 150 Q440 176 384 150"/><polyline points="393,156 384,150 394,147"/>
+					<path d="M356 150 Q300 176 244 150"/><polyline points="253,156 244,150 254,147"/>
+					<path d="M216 150 Q160 176 104 150"/><polyline points="113,156 104,150 114,147"/>
+				</g>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif" text-anchor="middle">
+				<text x="160" y="44" fill="#0000ee">which row?</text><text x="300" y="44" fill="#0000ee">which row?</text><text x="440" y="44" fill="#0000ee">which row?</text>
+				<text x="510" y="190">“row 1” — no question</text>
+				<text x="440" y="186" fill="#c8102e">1</text><text x="300" y="186" fill="#c8102e">2</text><text x="160" y="186" fill="#c8102e">3</text>
+				<text x="90" y="72">you: 4</text>
+				<text x="604" y="52">screen</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — Questions go forward (blue) until someone can answer without asking. Answers come back (red), each person adding one.</figcaption>
+	</figure>
+
+	<p>That is recursion. Each person solves “my row” by asking the <em>same question</em> about a <em>slightly smaller problem</em> (one seat closer to the screen), then doing a little work with the answer. A <strong>recursive function</strong> is a function that calls itself. It always has two parts:</p>
+	<ul>
+		<li>a <strong>base case</strong>: an input small enough to answer directly, with no further call (the front row);</li>
+		<li>a <strong>recursive case</strong>: call yourself on a smaller input, then use the answer (ask forward, add one).</li>
+	</ul>
+
+	<div class="note"><span class="label">The two rules</span>
+	<p>Every recursive function needs a base case, and every recursive call must move closer to it. Break the first rule or the second and the calls never stop, until the program runs out of memory and crashes.</p></div>
+
+	<h2><span class="section-no">§ 2</span>Watch it: the call stack</h2>
+	<p>The factorial <code>n! = n × (n−1) × … × 1</code> has a recursive definition: <code>0! = 1</code>, and <code>n! = n × (n−1)!</code>. Watch what Go does when <code>fact(4)</code> runs. Each call gets its own <strong>stack frame</strong>: a small box of memory holding that call's own <code>n</code> and the place to resume. A call that is waiting for an answer stays paused in its frame (amber). The frames form a stack, exactly the one from <a href="12-stacks-queues.html">lesson 12</a>: the newest call is on top and is the only one running; it must finish before the one below can continue.</p>
+	<div id="viz-fact"></div>
+	<p>Two things to notice. First, five frames each hold a variable called <code>n</code>, with five different values, at the same time; they never interfere, because each lives in its own frame. Second, the multiplications happen on the way <em>back</em>: nothing is multiplied until the base case answers. The height of the stack at its tallest, <code>n + 1</code> frames, is the memory recursion costs: <code>O(n)</code> here.</p>
+
+	<h2><span class="section-no">§ 3</span>The code</h2>
+<pre><code class="language-go">// factorial returns n! for n &gt;= 0.
+func factorial(n int) int {
+	if n == 0 { // base case: 0! is 1
+		return 1
+	}
+	return n * factorial(n-1) // recursive case: a smaller copy of the same problem
+}
+
+// fib returns the n-th Fibonacci number: 0, 1, 1, 2, 3, 5, 8, ...
+func fib(n int) int {
+	if n &lt; 2 { // two base cases: fib(0) = 0, fib(1) = 1
+		return n
+	}
+	return fib(n-1) + fib(n-2)
+}</code></pre>
+	<p>Three details carry the correctness:</p>
+	<ol>
+		<li><strong>The base case comes first.</strong> Check “can I answer directly?” before making any call. Written the other way round, the function calls itself before ever checking, and never stops.</li>
+		<li><strong>The argument shrinks.</strong> <code>n-1</code> and <code>n-2</code> both move toward the base case. <code>factorial(-1)</code> breaks the rule: <code>-1</code>, <code>-2</code>, … never reach 0. Decide what the function promises (here, <code>n &gt;= 0</code>) and say it in the comment.</li>
+		<li><strong>The answer is returned.</strong> <code>return n * factorial(n-1)</code>, not just <code>factorial(n-1)</code> on its own line. A call whose result is thrown away did the work for nothing. Go catches the missing <code>return</code> at compile time; Python silently returns <code>None</code>.</li>
+	</ol>
+	<p>Use <code>int</code> for factorials up to <code>20!</code>; <code>21!</code> overflows a 64-bit <code>int</code> and silently wraps around to a wrong number.</p>
+
+	<h2><span class="section-no">§ 4</span>The tree of calls</h2>
+	<p><code>fib</code> calls itself <em>twice</em>. Then each of those calls itself twice, and so on: the calls form a tree, not a line. The stack is still there; at any moment it is the path from the top of the tree down to the running call. Watch the calls for <code>fib(5)</code>, and watch the red ones.</p>
+	<div id="viz-fib"></div>
+	<p><code>fib(5)</code> makes 15 calls but there are only 6 different questions: <code>fib(0)</code> to <code>fib(5)</code>. Everything red is a question answered before, answered again from scratch. The number of calls grows like 1.6<sup>n</sup>: <code>fib(30)</code> makes about 2.7 million calls, and <code>fib(50)</code> about 40 billion. The fix is to remember each answer the first time you compute it. That is <strong>memoisation</strong>, and it is the first idea of <a href="25-dp-intro.html">dynamic programming (lesson 25)</a>.</p>
+
+	<h2><span class="section-no">§ 5</span>Thinking recursively: trust the function</h2>
+	<p>Tracing every call in your head works for <code>fact(4)</code> and fails for anything real. Experienced programmers don't trace. They follow a recipe and take one leap of faith:</p>
+	<ol>
+		<li><strong>Say what the function returns, in one sentence.</strong> “<code>sum(a)</code> returns the total of the numbers in <code>a</code>.”</li>
+		<li><strong>Answer the smallest input directly.</strong> An empty slice sums to 0.</li>
+		<li><strong>Assume the function already works on anything smaller</strong>, and use it. “If <code>sum(a[1:])</code> correctly totals everything after the first number, then the answer is <code>a[0] + sum(a[1:])</code>.”</li>
+	</ol>
+	<p>Step 3 is the leap: you don't check what happens inside the smaller call. If the base case is right and each step is right for one level, then every level is right, the same reasoning as proof by induction.</p>
+<pre><code class="language-go">// sum adds up a slice by trusting sum to handle the rest.
+func sum(a []int) int {
+	if len(a) == 0 {
+		return 0
+	}
+	return a[0] + sum(a[1:]) // a[1:] shares memory: no copy, O(1)
+}</code></pre>
+	<p>In Go, <code>a[1:]</code> is a new slice header over the same array, so it costs nothing. (In Python, <code>a[1:]</code> copies the list, which turns this into <code>O(n²)</code>.)</p>
+	<p>Where you put the work relative to the call decides <em>when</em> it happens. Work before the call happens on the way down; work after it happens on the way back up, in reverse order:</p>
+<pre><code class="language-go">func down(n int) {
+	if n == 0 {
+		return
+	}
+	fmt.Print(n, " ") // before the call: prints on the way down
+	down(n - 1)
+}
+
+func up(n int) {
+	if n == 0 {
+		return
+	}
+	up(n - 1)
+	fmt.Print(n, " ") // after the call: prints on the way back up
+}</code></pre>
+	<p><code>down(3)</code> prints <code>3 2 1</code>; <code>up(3)</code> prints <code>1 2 3</code>. Hold on to this: in <a href="16-trees.html">lesson 16</a> the same idea gives three different tree traversals from one function.</p>
+
+	<h2><span class="section-no">§ 6</span>Recursion vs iteration</h2>
+	<p>Anything written recursively can be written with a loop, and the other way round. A loop that only goes one way (factorial, sum) is simpler as a loop:</p>
+<pre><code class="language-go">func factorialLoop(n int) int {
+	res := 1
+	for i := 2; i &lt;= n; i++ {
+		res *= i
+	}
+	return res
+}</code></pre>
+	<p>Recursion earns its place when the problem <em>branches</em>: trees, every subset, every arrangement, divide-and-conquer like merge sort. A loop for those needs an explicit stack that you push and pop yourself, which is the call stack written out by hand. Rule of thumb: <strong>one way forward, use a loop; several branches to explore and come back from, use recursion.</strong></p>
+	<p>Some languages turn a call in the last position (a <strong>tail call</strong>, like <code>return f(n-1)</code>) into a jump, so it uses no stack. Go does not do this. Every call in Go takes a frame until it returns.</p>
+
+	<h2><span class="section-no">§ 7</span>How deep can you go?</h2>
+	<p>Frames take memory, so depth is limited. How much depends on the language:</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Language</th><th>Stack</th><th>Too deep means</th></tr></thead>
+		<tbody>
+			<tr><td>Go</td><td>Each goroutine's stack starts at a few kilobytes and <strong>grows</strong> when needed (the runtime copies it to a bigger block). The cap is 1 GB on 64-bit systems.</td><td><code>fatal error: stack overflow</code>. Not a panic: <code>recover</code> can't catch it.</td></tr>
+			<tr><td>Python</td><td>A recursion limit, 1000 by default (<code>sys.setrecursionlimit</code>).</td><td><code>RecursionError</code></td></tr>
+			<tr><td>C, C++</td><td>A fixed stack per thread, commonly 8 MB on Linux.</td><td>A segmentation fault, with no message.</td></tr>
+			<tr><td>Java</td><td>A fixed stack per thread, set with <code>-Xss</code>.</td><td><code>StackOverflowError</code></td></tr>
+		</tbody>
+	</table></div>
+	<p>In practice, Go is unusually forgiving: a simple function recursing ten million deep runs fine. That is why recursive DFS on a 2·10⁵-node tree, a classic crash in Python and a risk in C++, just works in Go. An infinite recursion still dies, with a message like <code>runtime: goroutine stack exceeds 1000000000-byte limit</code>. When you see that, look for a missing base case or an argument that doesn't shrink.</p>
+
+	<h2><span class="section-no">§ 8</span>Fast power: x<sup>n</sup> in O(log n)</h2>
+	<p>Computing x<sup>n</sup> by multiplying <code>n</code> times is <code>O(n)</code>. Recursion finds a shortcut. Trust the function on half the exponent:</p>
+	<ul>
+		<li>if <code>n</code> is even, x<sup>n</sup> = x<sup>n/2</sup> · x<sup>n/2</sup>;</li>
+		<li>if <code>n</code> is odd, x<sup>n</sup> = x<sup>n/2</sup> · x<sup>n/2</sup> · x (with <code>n/2</code> rounded down, as Go's integer division does).</li>
+	</ul>
+	<p>The exponent halves at every call, so there are about log₂ n calls: 2<sup>62</sup> takes 7 frames instead of 62 multiplications, and x<sup>10⁹</sup> takes about 31.</p>
+	<div id="viz-pow"></div>
+<pre><code class="language-go">// power returns x to the n, for n &gt;= 0, in O(log n) multiplications.
+func power(x, n int) int {
+	if n == 0 {
+		return 1
+	}
+	half := power(x, n/2) // call once, use twice
+	if n%2 == 0 {
+		return half * half
+	}
+	return half * half * x
+}</code></pre>
+	<p>The trap: writing <code>power(x, n/2) * power(x, n/2)</code>. It looks the same, but makes two calls per level, so the calls form a tree again, and the total is back to <code>O(n)</code>. Store the half in a variable.</p>
+	<p>Contest problems want huge powers “modulo 10⁹+7”, because the true answer has millions of digits. Take the remainder after every multiplication so no product overflows:</p>
+<pre><code class="language-go">// powMod returns x^n mod m without overflow for m up to about 3e9.
+func powMod(x, n, m int) int {
+	if n == 0 {
+		return 1 % m
+	}
+	half := powMod(x, n/2, m)
+	res := half * half % m
+	if n%2 == 1 {
+		res = res * (x % m) % m
+	}
+	return res
+}</code></pre>
+	<p>Each factor is below <code>m</code>, so each product is below <code>m²</code>, which fits in Go's 64-bit <code>int</code> while <code>m</code> is under about 3·10⁹.</p>
+
+	<h2><span class="section-no">§ 9</span>Recognising it, and the usual bugs</h2>
+	<ul>
+		<li><strong>When to think recursion:</strong> the problem is defined in terms of a smaller version of itself (“a tree is a node with two smaller trees”); you need to try every choice and come back (<a href="15-backtracking.html">lesson 15</a>); or the input can be split in half and the halves combined (merge sort, fast power).</li>
+		<li><strong>No base case, or one that is never reached.</strong> <code>fib</code> with only <code>n == 1</code> as a base case loops forever from <code>fib(2)</code>, which calls <code>fib(0)</code>, then <code>fib(-1)</code>, and so on.</li>
+		<li><strong>Calling the same thing twice.</strong> The <code>power</code> trap. If a call repeats with the same arguments, store the result.</li>
+		<li><strong>Exponential work you didn't notice.</strong> Two recursive calls on an input only 1 smaller means about 2<sup>n</sup> calls. Fine for n = 20, hopeless for n = 60.</li>
+		<li><strong>Shared state that isn't undone.</strong> A slice or map that every call modifies must be put back before the call returns. That is the whole of the next lesson.</li>
+	</ul>
+
+	<h2><span class="section-no">§ 10</span>Complexity</h2>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Function</th><th>Time</th><th>Stack space</th></tr></thead>
+		<tbody>
+			<tr><td><code>factorial(n)</code>, <code>sum(a)</code></td><td><code>O(n)</code></td><td><code>O(n)</code></td></tr>
+			<tr><td><code>fib(n)</code>, naive</td><td><code>O(1.62ⁿ)</code>, roughly <code>O(2ⁿ)</code></td><td><code>O(n)</code>: only one path is on the stack at once</td></tr>
+			<tr><td><code>power(x, n)</code></td><td><code>O(log n)</code></td><td><code>O(log n)</code></td></tr>
+			<tr><td><code>power</code> with the half computed twice</td><td><code>O(n)</code></td><td><code>O(log n)</code></td></tr>
+		</tbody>
+	</table></div>
+	<p>Recursion's space is the deepest the stack gets, not the total number of calls. <code>fib(30)</code> makes millions of calls but never has more than 31 frames at once.</p>
+
+	<h2><span class="section-no">§ 11</span>Check yourself</h2>
+	<p>Answer out loud before you open each one.</p>
+	<details class="recall"><summary><span>What two things must every recursive function have?</span></summary><div class="a">A base case it can answer without calling itself, and recursive calls whose input always moves closer to that base case.</div></details>
+	<details class="recall"><summary><span>While <code>fact(1)</code> runs, where is <code>fact(3)</code>'s <code>n</code>, and what is it?</span></summary><div class="a">Still in <code>fact(3)</code>'s own frame, lower down the stack, and still 3. Each call has its own copy of its parameters; <code>fact(3)</code> is paused at the multiplication, waiting for <code>fact(2)</code>'s answer.</div></details>
+	<details class="recall"><summary><span>How many calls does naive <code>fib(5)</code> make, and how many different questions does it answer?</span></summary><div class="a">15 calls, 6 different questions (<code>fib(0)</code> to <code>fib(5)</code>). The other 9 calls repeat work. Calls satisfy <code>c(n) = c(n−1) + c(n−2) + 1</code>, which grows like 1.6ⁿ.</div></details>
+	<details class="recall"><summary><span>Why is <code>power(x, n/2) * power(x, n/2)</code> <code>O(n)</code>, when <code>half * half</code> is <code>O(log n)</code>?</span></summary><div class="a">Two calls per level make a tree: 1 + 2 + 4 + … + 2^(log n) ≈ 2n calls. One call per level makes a line of log n calls.</div></details>
+	<details class="recall"><summary><span>Your Go program dies with “goroutine stack exceeds 1000000000-byte limit”. What do you look for?</span></summary><div class="a">Infinite recursion: a missing base case, or an argument that doesn't shrink (calling <code>f(n)</code> from <code>f(n)</code>, or going negative past the base case). Real algorithms rarely get near 1 GB of stack in Go.</div></details>
+
+	<div class="noai"><span class="label">Drill by hand · AI off</span>
+	<p>Do these with no assistant, no autocomplete, and no peeking at the code above. Paper is fine for the traces. Tick each one as you finish; your progress is saved on this device.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="drill-1" aria-label="Drill 1 done"><div><p><strong>Trace on paper.</strong> Draw the stack for <code>power(3, 5)</code>: one box per frame, with its <code>n</code>, then write the value each frame returns, in the order they return.</p>
+		<details class="recall"><summary><span>Check your trace</span></summary><div class="a">Frames, bottom to top: <code>power(3,5)</code>, <code>power(3,2)</code>, <code>power(3,1)</code>, <code>power(3,0)</code>. Returns, in order: <code>power(3,0)</code> = 1; <code>power(3,1)</code> = 1·1·3 = 3 (odd); <code>power(3,2)</code> = 3·3 = 9 (even); <code>power(3,5)</code> = 9·9·3 = 243 (odd).</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-2" aria-label="Drill 2 done"><div><p><strong>Count calls.</strong> Without running anything, how many calls does naive <code>fib(6)</code> make? How many times is <code>fib(2)</code> computed?</p>
+		<details class="recall"><summary><span>Check your count</span></summary><div class="a">25 calls: c(0)=1, c(1)=1, c(2)=3, c(3)=5, c(4)=9, c(5)=15, c(6)=15+9+1=25. <code>fib(2)</code> is computed 5 times.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-3" aria-label="Drill 3 done"><div><p><strong>Blank file, fifteen minutes.</strong> Write <code>power</code> and <code>powMod</code> from memory. Test <code>n = 0</code>, <code>n = 1</code>, an even and an odd <code>n</code>, <code>power(2, 62)</code>, and <code>powMod(2, 1000000000, 1000000007)</code> (it should print 140625001).</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-4" aria-label="Drill 4 done"><div><p><strong>Three small recursions.</strong> For each, write the one-sentence promise first, then the base case, then the code: the sum of the digits of a non-negative <code>int</code>; whether a string is a palindrome; the number of times <code>x</code> occurs in a slice. No loops allowed.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-5" aria-label="Drill 5 done"><div><p><strong>Both ways.</strong> Rewrite <code>sum</code> with a loop, and <code>fib</code> with a loop and two variables. Time <code>fib(40)</code> both ways with <code>time go run .</code> and write down the difference.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-6" aria-label="Drill 6 done"><div><p><strong>Break it on purpose.</strong> Delete the base case from <code>factorial</code>, run it, and read the whole error. Then predict, before running, what <code>down</code> and <code>up</code> print for <code>n = 4</code>.</p></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 12</span>Problems</h2>
+	<p>Do them in order. Give each one 30–45 minutes of honest effort before reading any hint. Solve every one of these recursively, even when a loop would do; the point is the habit.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th></th><th>Problem</th><th>Where</th><th>Level</th><th>Why it's here</th></tr></thead>
+		<tbody>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-509" aria-label="Done"></td><td><a href="https://leetcode.com/problems/fibonacci-number/">509. Fibonacci Number</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>§ 3 from memory.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-344" aria-label="Done"></td><td><a href="https://leetcode.com/problems/reverse-string/">344. Reverse String</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Swap the ends, trust the middle.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-231" aria-label="Done"></td><td><a href="https://leetcode.com/problems/power-of-two/">231. Power of Two</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>A base case that answers “no”.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-206" aria-label="Done"></td><td><a href="https://leetcode.com/problems/reverse-linked-list/">206. Reverse Linked List</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Do it recursively: trust it on <code>head.Next</code>.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-21" aria-label="Done"></td><td><a href="https://leetcode.com/problems/merge-two-sorted-lists/">21. Merge Two Sorted Lists</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Pick the smaller head, recurse on the rest.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1095" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1095">Exponentiation</a></td><td>CSES</td><td><span class="tag easy">Easy</span></td><td><code>powMod</code>, many queries.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc114_c" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc114/tasks/abc114_c">ABC114 C. 755</a></td><td>AtCoder</td><td><span class="tag medium">300 pts</span></td><td>Generate numbers digit by digit.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc247_c" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc247/tasks/abc247_c">ABC247 C. 1 2 1 3 1 2 1</a></td><td>AtCoder</td><td><span class="tag medium">300 pts</span></td><td>A sequence defined by itself.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-50" aria-label="Done"></td><td><a href="https://leetcode.com/problems/powx-n/">50. Pow(x, n)</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Fast power, plus negative <code>n</code>.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-24" aria-label="Done"></td><td><a href="https://leetcode.com/problems/swap-nodes-in-pairs/">24. Swap Nodes in Pairs</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Fix two nodes, trust the rest.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-779" aria-label="Done"></td><td><a href="https://leetcode.com/problems/k-th-symbol-in-grammar/">779. K-th Symbol in Grammar</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Recurse to the parent row instead of building it.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1922" aria-label="Done"></td><td><a href="https://leetcode.com/problems/count-good-numbers/">1922. Count Good Numbers</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td><code>powMod</code> with an exponent near 10¹⁵.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-2165" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/2165">Tower of Hanoi</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>The textbook recursion. Trust it with n−1 discs.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-2205" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/2205">Gray Code</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>Build the n-bit answer from the (n−1)-bit one.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-1385D" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/1385/D">1385D. a-Good String</a></td><td>Codeforces</td><td><span class="tag medium">1500</span></td><td>Try both halves, take the cheaper.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1712" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1712">Exponentiation II</a></td><td>CSES</td><td><span class="tag hard">Hard</span></td><td>A power of a power. Needs Fermat's little theorem; come back after lesson 30.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-448C" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/448/C">448C. Painting Fence</a></td><td>Codeforces</td><td><span class="tag hard">1900</span></td><td>Divide and conquer on the minimum.</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 13</span>Go deeper</h2>
+	<ul>
+		<li><a href="https://visualgo.net/en/recursion">VisuAlgo — Recursion tree</a>. Type any recurrence and watch its call tree grow; try Fibonacci, then add memoisation.</li>
+		<li><a href="https://cp-algorithms.com/algebra/binary-exp.html">cp-algorithms — Binary exponentiation</a>. Fast power, its loop form, and where else the trick applies (matrices, permutations).</li>
+		<li><a href="https://usaco.guide/bronze/complete-rec">USACO Guide — Complete search with recursion</a>. The bridge into the next lesson.</li>
+		<li><a href="https://pkg.go.dev/runtime/debug#SetMaxStack"><code>runtime/debug.SetMaxStack</code></a>. The documented stack limit, and how to change it.</li>
+	</ul>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've read this lesson and done the drills.</label>
+
+	<nav class="pager" aria-label="Lessons">
+		<a class="prev" href="13-monotonic-stack.html"><small>Previous</small>13 · Monotonic stack &amp; deque</a>
+		<a class="next" href="15-backtracking.html"><small>Next</small>15 · Backtracking</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+<script>
+(function () {
+	const short = (v) => {
+		const t = String(v);
+		return t.length > 11 ? `${t.slice(0, 4)}…(${t.length} digits)` : t;
+	};
+
+	/* ---------- shared: a call stack drawn bottom-up ---------- */
+	// st.frames: [{ id, label, status, state }] from main (bottom) to the running call (top)
+	// state: main | run (running now) | wait (paused, on the stack) | ret (returning)
+	const FW = 260, FH = 40, FG = 6, FX = 0, BASE = 400;
+	const frameY = (d) => BASE - d * (FH + FG);
+	function renderStack(s, st) {
+		st.frames.forEach((f, d) => {
+			const y = frameY(d);
+			const look = {
+				main: { fill: 'wash', stroke: 'rule' },
+				run: { fill: 'mark', stroke: 'ink', sw: 2 },
+				wait: { fill: 'amberWash', stroke: 'amber' },
+				ret: { fill: 'greenWash', stroke: 'green', sw: 2 },
+			}[f.state];
+			s.rect(`f:${f.id}`, { x: FX, y, w: FW, h: FH, ...look });
+			s.text(`f:${f.id}:l`, FX + 62, y + FH / 2, f.label, { size: 14, weight: 500, fill: f.state === 'main' ? 'muted' : 'ink' });
+			s.text(`f:${f.id}:s`, FX + 190, y + FH / 2, f.status, { size: 12, fill: f.state === 'ret' ? 'green' : f.state === 'wait' ? 'ink2' : 'muted' });
+		});
+		const top = st.frames.length - 1;
+		s.text('top', FX + FW + 32, frameY(top) + FH / 2, 'top', { size: 11, fill: 'muted' });
+		s.edge('top-l', FX + FW + 20, frameY(top) + FH / 2, FX + FW + 6, frameY(top) + FH / 2, { color: 'muted', sw: 1, arrow: true });
+		s.text('cap', FX + FW / 2, BASE + FH + 18, 'call stack (newest on top)', { size: 11, fill: 'muted' });
+		if (st.ret) s.cell('ret', FX - 72, frameY(st.ret.d) + 6, st.ret.v, { w: 64, h: 28, fill: 'greenWash', stroke: 'green', color: 'green', size: 12, weight: 600 });
+	}
+
+	/* ---------- viz 1: factorial ---------- */
+	function traceFact(input) {
+		const n = Number(String(input).trim());
+		if (!/^\s*\d+\s*$/.test(String(input)) || n > 8) throw new Error('Use a whole number from 0 to 8.');
+		const S = [];
+		const frames = [{ id: 'main', label: 'main()', status: `calls fact(${n})`, state: 'main' }];
+		const snap = (line, note, ret = null) => {
+			const top = frames[frames.length - 1];
+			S.push({ frames: frames.map((f) => ({ ...f })), ret, line, note, vars: { depth: frames.length - 1, ...(top.n !== undefined ? { n: top.n } : {}) } });
+		};
+		for (let k = n; k >= 0; k--) {
+			const below = frames[frames.length - 1];
+			if (below.state !== 'main') Object.assign(below, { state: 'wait', status: `waits for fact(${k})` });
+			frames.push({ id: k, n: k, label: `fact(${k})`, status: `n = ${k}`, state: 'run' });
+			if (k > 0) snap(5, `${k === n ? 'main calls' : `<code>fact(${k + 1})</code> paused and called`} <code>fact(${k})</code>. A new frame goes on top with its own <code>n = ${k}</code>. ${k} isn't 0, so line 5 needs <code>fact(${k - 1})</code> before it can multiply: this frame will pause and call.`);
+		}
+		let val = 1;
+		Object.assign(frames[frames.length - 1], { state: 'ret', status: 'returns 1' });
+		snap([2, 3], `<code>fact(0)</code>: <code>n == 0</code>, the base case. It returns <b>1</b> without calling anything. This is the call that stops the descent; ${n + 2} frames are on the stack, the most there will ever be.`, { d: frames.length - 1, v: 1 });
+		for (let k = 1; k <= n; k++) {
+			frames.pop();
+			const prev = val;
+			val *= k;
+			Object.assign(frames[frames.length - 1], { state: 'ret', status: `${k} × ${prev} = ${val}` });
+			snap(5, `<code>fact(${k - 1})</code> returned ${prev} and its frame is popped. <code>fact(${k})</code> resumes exactly where it paused, its <code>n</code> still ${k}: ${k} × ${prev} = <b>${val}</b>. It returns that.`, { d: frames.length - 1, v: val });
+		}
+		frames.pop();
+		Object.assign(frames[0], { status: `got ${val}` });
+		snap(null, `Back in main with <code>fact(${n}) = ${val}</code>. Every frame has been popped. The tallest the stack got was ${n + 1} frames of <code>fact</code>: that is the <code>O(n)</code> space recursion costs.`, { d: 0, v: val });
+		return S;
+	}
+
+	Viz.player('#viz-fact', {
+		width: 480, height: 440,
+		label: 'The call stack while factorial runs',
+		code: `
+func fact(n int) int {
+	if n == 0 {
+		return 1
+	}
+	return n * fact(n-1)
+}`,
+		input: { label: 'n (0 to 8)', value: '4' },
+		build: traceFact,
+		render: renderStack,
+	});
+
+	/* ---------- viz 2: the fib call tree ---------- */
+	function traceFib(input) {
+		if (!/^\s*\d+\s*$/.test(String(input)) || +input > 6) throw new Error('Use a whole number from 0 to 6.');
+		const n = +input;
+		let nextId = 0;
+		const mk = (k, parent) => {
+			const node = { id: nextId++, n: k, parent };
+			if (k >= 2) {
+				node.left = mk(k - 1, node.id);
+				node.right = mk(k - 2, node.id);
+			}
+			return node;
+		};
+		const root = mk(n, null);
+		const S = [];
+		const state = {}; // id -> { st: run | wait | done, val, rep }
+		const times = {};
+		const stack = [];
+		let calls = 0;
+		const snap = (line, note, cur) =>
+			S.push({ root, cur, state: JSON.parse(JSON.stringify(state)), line, note,
+				vars: { calls, stack: stack.map((x) => `fib(${x.n})`).join(' → ') || 'empty' } });
+		const ord = (t) => (t === 2 ? '2nd' : t === 3 ? '3rd' : `${t}th`);
+		const go = (node) => {
+			calls++;
+			times[node.n] = (times[node.n] || 0) + 1;
+			const rep = times[node.n] > 1;
+			const again = rep ? ` <b>Repeated work:</b> this is the ${ord(times[node.n])} time <code>fib(${node.n})</code> is computed.` : '';
+			if (stack.length) state[stack[stack.length - 1].id].st = 'wait';
+			stack.push(node);
+			if (node.n < 2) {
+				state[node.id] = { st: 'done', val: node.n, rep };
+				stack.pop();
+				snap([2, 3], `<code>fib(${node.n})</code> is a base case: it returns ${node.n} at once, and its frame is popped.${again}`, node.id);
+				return node.n;
+			}
+			state[node.id] = { st: 'run', rep };
+			snap(5, `<code>fib(${node.n})</code> needs <code>fib(${node.n - 1}) + fib(${node.n - 2})</code>. It calls the left one first and waits for it.${again}`);
+			const a = go(node.left);
+			const b = go(node.right);
+			state[node.id] = { st: 'done', val: a + b, rep };
+			stack.pop();
+			snap(5, `Both answers are back to <code>fib(${node.n})</code>: ${a} + ${b} = <b>${a + b}</b>. It returns and its frame is popped.`, node.id);
+			return a + b;
+		};
+		state[root.id] = {};
+		const ans = go(root);
+		const distinct = n === 0 ? 1 : n + 1;
+		S.push({ root, state: JSON.parse(JSON.stringify(state)), line: null, vars: { calls, stack: 'empty' },
+			note: `<code>fib(${n}) = ${ans}</code> after <b>${calls}</b> calls. There are only ${distinct} different questions; the other <b>${calls - distinct}</b> calls (red) recomputed something already known. Remembering answers removes them all: lesson 25.` });
+		return S;
+	}
+
+	function renderFib(s, st) {
+		const count = (function c(x) { return x ? 1 + c(x.left) + c(x.right) : 0; })(st.root);
+		const pos = s.treeLayout(st.root, { width: count * 34, top: 30, gap: 66 });
+		const walk = (x) => {
+			if (!x) return;
+			const t = st.state[x.id];
+			if (t && t.st) {
+				const p = pos.get(x.id);
+				if (x.parent !== null) {
+					const q = pos.get(x.parent);
+					s.edge(`e:${x.id}`, q.x, q.y, p.x, p.y, { r1: 15, r2: 15, color: t.st === 'done' ? 'rule' : 'amber', sw: t.st === 'done' ? 1.2 : 1.8 });
+				}
+				const look =
+					t.st === 'run' ? { fill: 'mark', stroke: 'ink', sw: 2 } :
+					t.st === 'wait' ? { fill: 'amberWash', stroke: 'amber', sw: 1.8 } :
+					t.rep ? { fill: 'redWash', stroke: 'red', color: 'red' } :
+					{ fill: 'greenWash', stroke: 'green', color: 'green' };
+				s.node(`n:${x.id}`, p.x, p.y, x.n, { r: 15, ...look, ...(st.cur === x.id && t.st === 'done' ? { sw: 2.6 } : {}) });
+				if (t.st === 'done') s.text(`v:${x.id}`, p.x, p.y + 25, `=${t.val}`, { size: 11, fill: t.rep ? 'red' : 'green', weight: 500 });
+			}
+			walk(x.left);
+			walk(x.right);
+		};
+		walk(st.root);
+	}
+
+	Viz.player('#viz-fib', {
+		width: 600, height: 340,
+		label: 'The tree of calls made by fib',
+		code: `
+func fib(n int) int {
+	if n < 2 {
+		return n
+	}
+	return fib(n-1) + fib(n-2)
+}`,
+		input: { label: 'n (0 to 6)', value: '5' },
+		build: traceFib,
+		render: renderFib,
+	});
+
+	/* ---------- viz 3: fast power, on the same stack picture ---------- */
+	function tracePow(input) {
+		const m = String(input).trim().split(/[\s,]+/);
+		const x = Number(m[0]), n = Number(m[1]);
+		if (m.length !== 2 || !Number.isInteger(x) || !Number.isInteger(n) || x < 0 || x > 99 || n < 0 || n > 1000)
+			throw new Error('Two whole numbers: x (0 to 99) and n (0 to 1000). e.g. 2 10');
+		const S = [];
+		const frames = [{ id: 'main', label: 'main()', status: `calls power(${x}, ${n})`, state: 'main' }];
+		const snap = (line, note, ret = null) => {
+			const top = frames[frames.length - 1];
+			S.push({ frames: frames.map((f) => ({ ...f })), ret, line, note, vars: { x, ...(top.n !== undefined ? { n: top.n } : {}), depth: frames.length - 1 } });
+		};
+		const ns = [];
+		for (let k = n; ; k = Math.floor(k / 2)) {
+			ns.push(k);
+			if (k === 0) break;
+		}
+		ns.forEach((k, i) => {
+			const below = frames[frames.length - 1];
+			if (below.state !== 'main') Object.assign(below, { state: 'wait', status: `waits for half` });
+			frames.push({ id: k, n: k, label: `power(${x}, ${k})`, status: `n = ${k}`, state: 'run' });
+			if (k > 0) snap(5, `<code>power(${x}, ${k})</code>: ${k} isn't 0, so it asks for <code>power(${x}, ${k}/2)</code> = <code>power(${x}, ${Math.floor(k / 2)})</code> (integer division rounds down). One call, and the exponent halves.`);
+		});
+		let half = 1n;
+		Object.assign(frames[frames.length - 1], { state: 'ret', status: 'returns 1' });
+		snap([2, 3], `<code>power(${x}, 0)</code> is the base case: anything to the 0 is <b>1</b>. The stack holds ${ns.length} calls for n = ${n}: about log₂ n, not n.`, { d: frames.length - 1, v: 1 });
+		for (let i = ns.length - 2; i >= 0; i--) {
+			const k = ns[i];
+			frames.pop();
+			const even = k % 2 === 0;
+			const v = even ? half * half : half * half * BigInt(x);
+			Object.assign(frames[frames.length - 1], { state: 'ret', status: even ? `${short(half)}² = ${short(v)}` : `${short(half)}²·${x} = ${short(v)}` });
+			snap(even ? [6, 7] : 9, `<code>half = ${short(half)}</code>. ${k} is ${even ? 'even, so the answer is <code>half × half</code>' : `odd, so one ${x} is left over: <code>half × half × ${x}</code>`} = <b>${short(v)}</b>. One or two multiplications for this whole level.`, { d: frames.length - 1, v: short(v) });
+			half = v;
+		}
+		frames.pop();
+		Object.assign(frames[0], { status: `got ${short(half)}` });
+		snap(null, `<code>power(${x}, ${n}) = ${short(half)}</code> using ${ns.length} calls. Multiplying ${x} by itself would have taken ${Math.max(0, n - 1)} multiplications.`, { d: 0, v: short(half) });
+		return S;
+	}
+
+	Viz.player('#viz-pow', {
+		width: 480, height: 440,
+		label: 'Fast power on the call stack',
+		code: `
+func power(x, n int) int {
+	if n == 0 {
+		return 1
+	}
+	half := power(x, n/2)
+	if n%2 == 0 {
+		return half * half
+	}
+	return half * half * x
+}`,
+		input: { label: 'x n', value: '2 13' },
+		build: tracePow,
+		render: renderStack,
+	});
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fenwick &amp; segment trees — Bibliotheca</title>
+<meta name="description" content="Range queries with point updates in O(log n): the segment tree as a tree over ranges, the Fenwick tree and its lowbit jumps, and lazy propagation. In Go, with step-through animations.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="dsa/31-segment-trees">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Data structures &amp; algorithms</a> / Part VIII / Lesson 31</p>
+
+	<header class="hero">
+		<p class="kicker">Lesson 31 · Contest toolkit</p>
+		<h1>Fenwick &amp; segment trees</h1>
+		<p class="dek">Sum any range and change any element, both in O(log n), by storing the sums of a few well-chosen blocks.</p>
+		<div class="meta"><span>Reading ≈ 35 min</span><span>Practice ≈ 6 h</span><span>Needs: <a href="07-prefix-sums.html">Prefix sums</a>, <a href="16-trees.html">Binary trees</a>, <a href="29-bits.html">Bit manipulation</a></span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>The idea</h2>
+	<p>A shop keeps its daily takings in an array. The owner asks two kinds of question, mixed together, 200,000 times: “what did we take from day <code>l</code> to day <code>r</code>?” and “correction: day <code>i</code> was actually <code>x</code>”. This is <strong>range queries with point updates</strong>.</p>
+	<p>The plain array answers a correction in <code>O(1)</code> but a range sum in <code>O(n)</code>. <a href="07-prefix-sums.html">Prefix sums</a> flip that: a range sum is <code>O(1)</code>, but one correction changes every prefix after it, so it costs <code>O(n)</code>. Either way, 200,000 operations on 200,000 days is about 4·10¹⁰ steps. Far too slow.</p>
+	<p>The fix sits between the two. Store the sum of the whole array, of each half, of each quarter, and so on down to single cells. Any range is then a union of a few of these blocks, and a single cell belongs to only one block per level.</p>
+
+	<figure>
+		<svg class="illus draw" viewBox="40 14 500 186" aria-labelledby="fig1">
+			<title id="fig1">Blocks over eight cells: the whole, two halves, four quarters. The range 2 to 6 is covered by the quarters [2,3] and [4,5] and the single cell 6.</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round">
+				<line x1="123" y1="30" x2="517" y2="30"/><line x1="123" y1="25" x2="123" y2="35"/><line x1="517" y1="25" x2="517" y2="35"/>
+				<line x1="123" y1="60" x2="317" y2="60"/><line x1="123" y1="55" x2="123" y2="65"/><line x1="317" y1="55" x2="317" y2="65"/>
+				<line x1="323" y1="60" x2="517" y2="60"/><line x1="323" y1="55" x2="323" y2="65"/><line x1="517" y1="55" x2="517" y2="65"/>
+				<line x1="123" y1="90" x2="217" y2="90"/><line x1="123" y1="85" x2="123" y2="95"/><line x1="217" y1="85" x2="217" y2="95"/>
+				<line x1="423" y1="90" x2="517" y2="90"/><line x1="423" y1="85" x2="423" y2="95"/><line x1="517" y1="85" x2="517" y2="95"/>
+				<rect x="123" y="110" width="44" height="30" rx="3"/><rect x="173" y="110" width="44" height="30" rx="3"/>
+				<rect x="223" y="110" width="44" height="30" rx="3"/><rect x="273" y="110" width="44" height="30" rx="3"/>
+				<rect x="323" y="110" width="44" height="30" rx="3"/><rect x="373" y="110" width="44" height="30" rx="3"/>
+				<rect x="473" y="110" width="44" height="30" rx="3"/>
+			</g>
+			<g fill="none" stroke="#0000ee" stroke-width="1.8" stroke-linecap="round">
+				<line x1="223" y1="90" x2="317" y2="90"/><line x1="223" y1="85" x2="223" y2="95"/><line x1="317" y1="85" x2="317" y2="95"/>
+				<line x1="323" y1="90" x2="417" y2="90"/><line x1="323" y1="85" x2="323" y2="95"/><line x1="417" y1="85" x2="417" y2="95"/>
+				<rect x="423" y="110" width="44" height="30" rx="3"/>
+				<line x1="223" y1="172" x2="467" y2="172"/><line x1="223" y1="166" x2="223" y2="178"/><line x1="467" y1="166" x2="467" y2="178"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif" text-anchor="middle">
+				<text x="85" y="34">whole</text><text x="85" y="64">halves</text><text x="85" y="94">quarters</text><text x="85" y="129">cells</text>
+				<text x="145" y="155">0</text><text x="195" y="155">1</text><text x="245" y="155">2</text><text x="295" y="155">3</text>
+				<text x="345" y="155">4</text><text x="395" y="155">5</text><text x="445" y="155">6</text><text x="495" y="155">7</text>
+				<text x="345" y="192" fill="#0000ee">a[2..6] = 3 stored blocks</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — Blocks over eight cells. The range 2…6 is exactly three stored blocks. Changing cell 4 changes one block per level: four in all.</figcaption>
+	</figure>
+
+	<p>Arrange the blocks as a tree: the whole array is the root, each block's two halves are its children, single cells are the leaves. That is a <strong>segment tree</strong>. Each node stores the sum of its block. With <code>n</code> cells there are <code>2n − 1</code> nodes and about <code>log₂ n</code> levels, and both operations touch only a few nodes per level.</p>
+
+	<h2><span class="section-no">§ 2</span>Watch it</h2>
+	<p><strong>A query.</strong> We want the sum of <code>a[l..r]</code>. Start at the root and ask each node how its block meets the query range. There are three answers. <strong>Fully inside</strong>, drawn green: return the stored sum and stop. <strong>Outside</strong>, drawn grey: return 0 and stop. <strong>Partly inside</strong>, drawn amber: ask both children and add their answers.</p>
+	<div id="viz-query"></div>
+	<p>Only partly-inside nodes go deeper, and on each level at most two nodes can be partly inside: the ones holding the two ends of the range. Everything between them is fully inside and stops at once. So a query visits at most about <code>4 log₂ n</code> nodes.</p>
+	<p><strong>An update.</strong> Setting <code>a[i] = x</code> changes the leaf for <code>i</code> and every block containing it, which is one node per level on the path to the root. Walk down to the leaf, set it, and recompute each parent on the way back up.</p>
+	<div id="viz-update"></div>
+
+	<h2><span class="section-no">§ 3</span>The code</h2>
+	<p>Store the tree in a slice, like a <a href="18-heaps.html">heap</a>: the root is node 1, and node <code>v</code> has children <code>2v</code> and <code>2v+1</code>. Each function carries the block <code>[lo, hi]</code> that node <code>v</code> covers, and splits it at the same <code>mid</code>.</p>
+<pre><code class="language-go">// SegTree answers range sums with point updates. Node 1 is the root;
+// node v covers a[lo..hi], its children are 2v and 2v+1.
+type SegTree struct {
+	n   int
+	sum []int
+}
+
+func NewSegTree(a []int) *SegTree {
+	t := &amp;SegTree{n: len(a), sum: make([]int, 4*len(a))}
+	t.build(a, 1, 0, t.n-1)
+	return t
+}
+
+func (t *SegTree) build(a []int, v, lo, hi int) {
+	if lo == hi {
+		t.sum[v] = a[lo]
+		return
+	}
+	mid := (lo + hi) / 2
+	t.build(a, 2*v, lo, mid)
+	t.build(a, 2*v+1, mid+1, hi)
+	t.sum[v] = t.sum[2*v] + t.sum[2*v+1]
+}
+
+// Query returns a[l] + ... + a[r].
+func (t *SegTree) Query(l, r int) int { return t.query(1, 0, t.n-1, l, r) }
+
+func (t *SegTree) query(v, lo, hi, l, r int) int {
+	if r &lt; lo || hi &lt; l { // no overlap
+		return 0
+	}
+	if l &lt;= lo &amp;&amp; hi &lt;= r { // node lies fully inside [l, r]
+		return t.sum[v]
+	}
+	mid := (lo + hi) / 2 // partial overlap: ask both children
+	return t.query(2*v, lo, mid, l, r) + t.query(2*v+1, mid+1, hi, l, r)
+}
+
+// Update sets a[i] = x.
+func (t *SegTree) Update(i, x int) { t.update(1, 0, t.n-1, i, x) }
+
+func (t *SegTree) update(v, lo, hi, i, x int) {
+	if lo == hi {
+		t.sum[v] = x
+		return
+	}
+	mid := (lo + hi) / 2
+	if i &lt;= mid {
+		t.update(2*v, lo, mid, i, x)
+	} else {
+		t.update(2*v+1, mid+1, hi, i, x)
+	}
+	t.sum[v] = t.sum[2*v] + t.sum[2*v+1] // recompute on the way back up
+}</code></pre>
+	<p>Three details carry the correctness:</p>
+	<ol>
+		<li><strong><code>4*len(a)</code> nodes.</strong> When <code>n</code> is not a power of two, the tree is lopsided and node numbers reach past <code>2n</code>. <code>4n</code> is always enough.</li>
+		<li><strong>The same split everywhere.</strong> Left child <code>[lo, mid]</code>, right child <code>[mid+1, hi]</code>, in <code>build</code>, <code>query</code> and <code>update</code>. If one function splits differently, nodes silently mean different blocks.</li>
+		<li><strong>Check “outside” and “inside” before splitting.</strong> They are what stop the recursion. A leaf is always either fully inside or outside, so the recursion never splits a single cell.</li>
+	</ol>
+	<p>To answer min instead of sum, change three things: <code>+</code> becomes <code>min</code>, the leaf stays the same, and “outside” returns something that cannot win (<code>math.MaxInt</code> instead of 0). Any operation that can be grouped freely (<code>max</code>, <code>gcd</code>, XOR, matrix product) works the same way.</p>
+
+	<h2><span class="section-no">§ 4</span>The Fenwick tree</h2>
+	<p>For sums there is a smaller structure that needs no tree at all, just one slice and the <code>x &amp; -x</code> trick from <a href="29-bits.html">lesson 29</a>. Call <code>lowbit(i) = i &amp; -i</code>, the value of <code>i</code>'s lowest 1 bit. A <strong>Fenwick tree</strong> (or binary indexed tree) is a 1-indexed slice where <code>t[i]</code> holds the sum of the <code>lowbit(i)</code> cells ending at <code>i</code>. So <code>t[6]</code> (<code>110</code>, lowbit 2) holds <code>a[5] + a[6]</code>, and <code>t[8]</code> holds <code>a[1..8]</code>.</p>
+	<p>To get <code>a[1] + … + a[i]</code>, take <code>t[i]</code>, then jump left past the cells it covered: <code>i -= lowbit(i)</code>. Each jump strips one 1 bit, so it takes at most <code>log₂ n</code> jumps. To add to <code>a[i]</code>, update every bar that covers cell <code>i</code>: <code>t[i]</code>, then <code>i += lowbit(i)</code>, repeatedly. In the animation, each bar ends at its own column <code>i</code> and is <code>lowbit(i)</code> cells wide.</p>
+	<div id="viz-fenwick"></div>
+<pre><code class="language-go">// Fenwick is 1-indexed: tree[i] holds the sum of the lowbit(i) values ending at i.
+type Fenwick []int
+
+func NewFenwick(n int) Fenwick { return make(Fenwick, n+1) }
+
+// Add does a[i] += d.
+func (f Fenwick) Add(i, d int) {
+	for ; i &lt; len(f); i += i &amp; -i {
+		f[i] += d
+	}
+}
+
+// Sum returns a[1] + ... + a[i].
+func (f Fenwick) Sum(i int) int {
+	s := 0
+	for ; i &gt; 0; i -= i &amp; -i {
+		s += f[i]
+	}
+	return s
+}</code></pre>
+	<ul>
+		<li><strong>It is 1-indexed.</strong> <code>lowbit(0) = 0</code>, so <code>Add(0, …)</code> would loop forever. Shift your 0-based indices by one.</li>
+		<li><strong>A range is two prefixes:</strong> <code>a[l..r] = Sum(r) − Sum(l−1)</code>, exactly as with prefix sums.</li>
+		<li><strong>Setting a value</strong> is an add of the difference: keep a copy of the array and call <code>Add(i, x − a[i])</code>.</li>
+		<li><strong>Build</strong> by calling <code>Add</code> for each element: <code>O(n log n)</code>, fine in practice.</li>
+	</ul>
+	<p><strong>Which one?</strong> Fenwick is ten lines and fast, but it works only for sums and other operations you can undo (XOR, counting), because it answers ranges as a difference of prefixes. Min, max and gcd can't be subtracted, so they need a segment tree. So does anything with range updates.</p>
+
+	<h2><span class="section-no">§ 5</span>Range updates: lazy propagation</h2>
+	<p>Now the corrections change ranges: “add 5 to every day from <code>l</code> to <code>r</code>”. Updating each leaf is <code>O(n)</code> again.</p>
+	<p>Think of a manager told “everyone in your department gets a 5 raise”. They do not visit every desk. They update the department's total (<code>+5 × headcount</code>) and pin a note to the door: “my team is owed +5 each”. They pass the note down to the two sub-teams only when someone later asks about one of them specifically.</p>
+	<p>That is <strong>lazy propagation</strong>. A range update uses the same three cases as a query. A node fully inside the range gets its sum increased by <code>x · (hi − lo + 1)</code> and a <strong>lazy tag</strong> <code>+x</code>, and the update stops there. Before any later operation goes <em>into</em> a node's children, it first <strong>pushes</strong> the tag down: each child's sum and tag grow by the pending amount, and the parent's tag is cleared. Each operation still visits <code>O(log n)</code> nodes. The full code is on <a href="https://cp-algorithms.com/data_structures/segment_tree.html">cp-algorithms</a>, under “Range updates (Lazy Propagation)”. Write it only after the plain tree is automatic.</p>
+	<p>A cheaper special case: range add with <em>point</em> queries needs no lazy tree. Put a Fenwick tree over the <a href="07-prefix-sums.html">difference array</a>: a range add is two point adds, and a point value is a prefix sum.</p>
+
+	<h2><span class="section-no">§ 6</span>Recognising it, and common bugs</h2>
+	<ul>
+		<li><strong>Range queries and updates, interleaved, both up to 10⁵ or more:</strong> a segment tree or Fenwick tree. If there are no updates, prefix sums (or a sparse table for min) are simpler.</li>
+		<li><strong>“count the elements smaller than x to the left”, inversions:</strong> a Fenwick tree over <em>values</em>. Walk the array; for each <code>x</code>, ask <code>Sum(x−1)</code>, then <code>Add(x, 1)</code>. Compress large values to ranks first.</li>
+		<li><strong>“find the first position where …”, “k-th remaining element”:</strong> walk down a segment tree, going left if the left child's stored value is enough, else right.</li>
+		<li><strong>“add to a range”, “set a range”:</strong> lazy propagation.</li>
+	</ul>
+	<p>The bugs: allocating <code>2n</code> instead of <code>4n</code>; a different <code>mid</code> in one function; using 0 as the “outside” value for min; calling a Fenwick tree with index 0; mixing 0- and 1-based indices between input and tree; forgetting that <code>Sum(l−1)</code> needs <code>l−1</code>, not <code>l</code>.</p>
+
+	<h2><span class="section-no">§ 7</span>Complexity</h2>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Structure</th><th>Build</th><th>Range query</th><th>Point update</th><th>Space</th></tr></thead>
+		<tbody>
+			<tr><td>Plain array</td><td><code>O(n)</code></td><td><code>O(n)</code></td><td><code>O(1)</code></td><td><code>O(n)</code></td></tr>
+			<tr><td>Prefix sums</td><td><code>O(n)</code></td><td><code>O(1)</code></td><td><code>O(n)</code></td><td><code>O(n)</code></td></tr>
+			<tr><td>Segment tree</td><td><code>O(n)</code></td><td><code>O(log n)</code></td><td><code>O(log n)</code></td><td><code>O(4n)</code></td></tr>
+			<tr><td>Fenwick tree</td><td><code>O(n log n)</code></td><td><code>O(log n)</code></td><td><code>O(log n)</code></td><td><code>O(n)</code></td></tr>
+			<tr><td>Lazy segment tree, range update</td><td><code>O(n)</code></td><td><code>O(log n)</code></td><td><code>O(log n)</code></td><td><code>O(8n)</code></td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 8</span>Check yourself</h2>
+	<p>Answer out loud before you open each one.</p>
+	<details class="recall"><summary><span>Why do prefix sums fail when there are updates?</span></summary><div class="a">Changing <code>a[i]</code> changes every prefix from <code>i</code> to the end, which is <code>O(n)</code> values to fix per update.</div></details>
+	<details class="recall"><summary><span>In a query, which nodes go deeper, and why are there few of them?</span></summary><div class="a">Only nodes partly inside the range. On each level at most two blocks can contain an end of the range; every block strictly between them is fully inside and returns at once. So <code>O(log n)</code> nodes in all.</div></details>
+	<details class="recall"><summary><span>Which cells does <code>t[12]</code> cover in a Fenwick tree?</span></summary><div class="a"><code>12 = 1100</code>, lowbit 4, so the 4 cells ending at 12: <code>a[9..12]</code>.</div></details>
+	<details class="recall"><summary><span>Which <code>t[i]</code> does <code>Sum(13)</code> read? Which does <code>Add(5, d)</code> change, with <code>n = 16</code>?</span></summary><div class="a"><code>Sum(13)</code>: 13 → 12 → 8 → 0, so <code>t[13] + t[12] + t[8]</code>. <code>Add(5, d)</code>: 5 → 6 → 8 → 16 → 32 (stop), so <code>t[5], t[6], t[8], t[16]</code>.</div></details>
+	<details class="recall"><summary><span>Why can't a Fenwick tree answer range minimum?</span></summary><div class="a">It answers <code>[l, r]</code> as <code>prefix(r)</code> minus <code>prefix(l−1)</code>. Sums can be subtracted; a minimum can't be “un-minned”.</div></details>
+
+	<div class="noai"><span class="label">Drill by hand · AI off</span>
+	<p>Do these with no assistant, no autocomplete, and no peeking at the code above. Paper is fine for the traces. Tick each one as you finish; your progress is saved on this device.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="drill-1" aria-label="Drill 1 done"><div><p><strong>Trace on paper.</strong> Draw the segment tree for <code>a = [5 8 6 3 2 7 2 6]</code> with every node's sum. Then list the nodes <code>query(1, 5)</code> visits, marking each inside, outside or partial.</p>
+		<details class="recall"><summary><span>Check your trace</span></summary><div class="a">Sums: root 39; 22, 17; 13, 9, 9, 8; then the leaves. Visits: [0,7] partial → [0,3] partial → [0,1] partial → [0,0] outside, [1,1] inside (8) → [2,3] inside (9) → [4,7] partial → [4,5] inside (9) → [6,7] outside. Answer 8 + 9 + 9 = 26.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-2" aria-label="Drill 2 done"><div><p><strong>Trace on paper.</strong> For a Fenwick tree with <code>n = 16</code>, write which cells each of <code>t[1]</code> … <code>t[16]</code> covers. Then list the indices <code>Sum(11)</code> reads and <code>Add(3, d)</code> writes.</p>
+		<details class="recall"><summary><span>Check your answer</span></summary><div class="a"><code>Sum(11)</code>: 11 → 10 → 8, reading <code>t[11]</code> (a[11]), <code>t[10]</code> (a[9..10]), <code>t[8]</code> (a[1..8]). <code>Add(3, d)</code>: 3 → 4 → 8 → 16.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-3" aria-label="Drill 3 done"><div><p><strong>Blank file, twenty minutes.</strong> Write the recursive segment tree (build, query, update) from memory. Test it against a brute-force loop on 1,000 random operations with random sizes from 1 to 13. Odd sizes find the bugs.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-4" aria-label="Drill 4 done"><div><p><strong>Blank file, ten minutes.</strong> Write the Fenwick tree from memory, then use it to count inversions (pairs <code>i &lt; j</code> with <code>a[i] &gt; a[j]</code>) in a permutation of <code>1..n</code>. Check <code>[3 1 2]</code> gives 2 and <code>[4 3 2 1]</code> gives 6.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-5" aria-label="Drill 5 done"><div><p><strong>Change the operation.</strong> Turn your segment tree into a range-minimum tree. Write down first which three lines must change, then change them, then test.</p></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 9</span>Problems</h2>
+	<p>Do them in order. Give each one 30–45 minutes of honest effort before reading any hint. If you read a solution, close it, wait a day, then solve it again from scratch.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th></th><th>Problem</th><th>Where</th><th>Level</th><th>Why it's here</th></tr></thead>
+		<tbody>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-303" aria-label="Done"></td><td><a href="https://leetcode.com/problems/range-sum-query-immutable/">303. Range Sum Query - Immutable</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>The baseline: no updates, prefix sums win.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1646" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1646">Static Range Sum Queries</a></td><td>CSES</td><td><span class="tag easy">Easy</span></td><td>Same, with contest-sized input.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1648" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1648">Dynamic Range Sum Queries</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>This lesson's problem. Solve it twice: Fenwick, then segment tree.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-307" aria-label="Done"></td><td><a href="https://leetcode.com/problems/range-sum-query-mutable/">307. Range Sum Query - Mutable</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>The same, wrapped in a class.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1647" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1647">Static Range Minimum Queries</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>Min: the operation you can't subtract.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1649" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1649">Dynamic Range Minimum Queries</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>Segment tree only.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1650" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1650">Range Xor Queries</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>XOR undoes itself, so prefixes work.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc185_f" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc185/tasks/abc185_f">ABC185 F. Range Xor Query</a></td><td>AtCoder</td><td><span class="tag medium">600 pts</span></td><td>XOR updates and queries together.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1651" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1651">Range Update Queries</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>Fenwick over the difference array.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1143" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1143">Hotel Queries</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>Walk down a max tree to the first fit.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1749" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1749">List Removals</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>Find the k-th element still present.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-339D" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/339/D">339D. Xenia and Bit Operations</a></td><td>Codeforces</td><td><span class="tag hard">1700</span></td><td>The operation depends on the level.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-315" aria-label="Done"></td><td><a href="https://leetcode.com/problems/count-of-smaller-numbers-after-self/">315. Count of Smaller Numbers After Self</a></td><td>LeetCode</td><td><span class="tag hard">Hard</span></td><td>Fenwick over compressed values.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1190" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1190">Subarray Sum Queries</a></td><td>CSES</td><td><span class="tag hard">Hard</span></td><td>Each node stores four numbers, not one.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1735" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1735">Range Updates and Sums</a></td><td>CSES</td><td><span class="tag hard">Hard</span></td><td>Full lazy propagation, two kinds of tag. Come back later.</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 10</span>Go deeper</h2>
+	<ul>
+		<li><a href="https://cses.fi/book/book.pdf"><em>Competitive Programmer's Handbook</em></a>, Antti Laaksonen — chapter 9, “Range queries” (§9.2 binary indexed tree, §9.3 segment tree), and chapter 28, “Segment trees revisited”, for lazy propagation.</li>
+		<li>cp-algorithms: <a href="https://cp-algorithms.com/data_structures/segment_tree.html">Segment Tree</a> and <a href="https://cp-algorithms.com/data_structures/fenwick.html">Fenwick Tree</a>. Every variant, with code.</li>
+		<li><a href="https://visualgo.net/en/segmenttree">VisuAlgo — Segment tree</a> and <a href="https://visualgo.net/en/fenwicktree">Fenwick tree</a>, to run your own operations.</li>
+	</ul>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've read this lesson and done the drills.</label>
+
+	<nav class="pager" aria-label="Lessons">
+		<a class="prev" href="30-number-theory.html"><small>Previous</small>30 · Number theory</a>
+		<a class="next" href="32-string-algorithms.html"><small>Next</small>32 · KMP, Z-function &amp; hashing</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+<script>
+(function () {
+	const nums = (part, msg) => {
+		const v = (part || '').trim().split(/[\s,]+/).filter(Boolean).map(Number);
+		if (!v.length || v.some((x) => !Number.isInteger(x) || Math.abs(x) > 999)) throw new Error(msg);
+		return v;
+	};
+	const rng = (lo, hi) => (lo === hi ? `[${lo}]` : `[${lo}, ${hi}]`);
+
+	/* ---------- the segment tree: nodes, layout, drawing ---------- */
+	function buildTree(a) {
+		const nodes = new Map(); // v -> { v, lo, hi, d }
+		const sums = {};
+		const rec = (v, lo, hi, d) => {
+			nodes.set(v, { v, lo, hi, d });
+			if (lo === hi) return (sums[v] = a[lo]);
+			const mid = (lo + hi) >> 1;
+			return (sums[v] = rec(2 * v, lo, mid, d + 1) + rec(2 * v + 1, mid + 1, hi, d + 1));
+		};
+		rec(1, 0, a.length - 1, 0);
+		return { nodes, sums };
+	}
+
+	const STYLE = {
+		cur: { fill: 'mark', stroke: 'ink', sw: 2 },
+		partial: { fill: 'amberWash', stroke: 'amber', sw: 1.6 },
+		in: { fill: 'greenWash', stroke: 'green', sw: 2, color: 'green' },
+		out: { fill: 'wash', stroke: 'rule', color: 'muted' },
+	};
+
+	function drawTree(s, st) {
+		const n = st.a.length;
+		const sp = Math.min(84, 690 / n), bw = Math.min(72, sp - 6), bh = 46;
+		const lx = (i) => 350 + (i - (n - 1) / 2) * sp;
+		const pos = (nd) => ({ x: (lx(nd.lo) + lx(nd.hi)) / 2, y: 20 + nd.d * 74 });
+		let maxY = 0;
+		for (const nd of st.nodes.values()) {
+			const p = pos(nd);
+			maxY = Math.max(maxY, p.y);
+			for (const c of [2 * nd.v, 2 * nd.v + 1]) {
+				if (!st.nodes.has(c)) continue;
+				const q = pos(st.nodes.get(c));
+				s.edge(`e:${c}`, p.x, p.y + bh, q.x, q.y, { color: 'muted', sw: 1 });
+			}
+			const o = STYLE[st.status[nd.v]] || {};
+			s.rect(`n:${nd.v}`, { x: p.x - bw / 2, y: p.y, w: bw, h: bh, fill: o.fill || 'paper', stroke: o.stroke || 'ink', sw: o.sw || 1 });
+			s.text(`r:${nd.v}`, p.x, p.y + 12, rng(nd.lo, nd.hi), { size: 11, fill: o.color || 'muted' });
+			s.text(`s:${nd.v}`, p.x, p.y + 31, st.sums[nd.v], { size: 18, fill: o.color || 'ink', weight: st.status[nd.v] === 'in' ? 600 : 400 });
+		}
+		return { lx, sp, maxY, bh };
+	}
+
+	function parseTree(input, what) {
+		const [ap, qp] = input.split('|');
+		const a = nums(ap, 'Up to 8 numbers, then | and ' + what);
+		if (a.length > 8) throw new Error('Use at most 8 numbers, so the tree fits.');
+		const q = nums(qp, 'After the |, give ' + what);
+		if (q.length !== 2) throw new Error('After the |, give ' + what);
+		return { a, q };
+	}
+
+	/* ---------- viz 1: a range query ---------- */
+	function traceQuery(input) {
+		const { a, q: [l, r] } = parseTree(input, 'l r, e.g. 2 6');
+		if (l < 0 || r >= a.length || l > r) throw new Error(`Need 0 ≤ l ≤ r ≤ ${a.length - 1}.`);
+		const { nodes, sums } = buildTree(a);
+		const status = {};
+		const S = [];
+		const snap = (line, note, vars = {}, done = false) => S.push({ a, nodes, sums, status: { ...status }, l, r, line, note, done, vars: { l, r, ...vars } });
+		snap(1, `Sum of <code>a[${l}..${r}]</code>. Each box is a node: its block of the array on top, the block's stored sum below. Start at the root.`);
+		const visit = (v, lo, hi) => {
+			const b = `<code>${rng(lo, hi)}</code>`;
+			if (r < lo || hi < l) {
+				status[v] = 'out';
+				snap([2, 3], `${b} lies completely outside <code>[${l}, ${r}]</code>. Nothing in it counts: return 0 without looking inside.`, { node: rng(lo, hi), returns: 0 });
+				return 0;
+			}
+			if (l <= lo && hi <= r) {
+				status[v] = 'in';
+				snap([5, 6], `${b} lies completely inside <code>[${l}, ${r}]</code>. Its stored sum <b>${sums[v]}</b> is exactly what we need from it: return it and don't go deeper.`, { node: rng(lo, hi), returns: sums[v] });
+				return sums[v];
+			}
+			status[v] = 'partial';
+			snap([8, 9, 10], `${b} overlaps <code>[${l}, ${r}]</code> only partly, so its sum ${sums[v]} includes cells we don't want. Split it: ask the left child, then the right.`, { node: rng(lo, hi) });
+			const mid = (lo + hi) >> 1;
+			const x = visit(2 * v, lo, mid);
+			const y = visit(2 * v + 1, mid + 1, hi);
+			snap([9, 10], `Back at ${b}: the left child gave ${x}, the right gave ${y}. Return <b>${x + y}</b>.`, { node: rng(lo, hi), returns: x + y });
+			return x + y;
+		};
+		const ans = visit(1, 0, a.length - 1);
+		const green = [...nodes.values()].filter((nd) => status[nd.v] === 'in');
+		snap(9, `<code>query(${l}, ${r}) = <b>${ans}</b></code>, made of ${green.length} stored block${green.length > 1 ? 's' : ''} (green): ${green.map((nd) => rng(nd.lo, nd.hi)).join(', ')}. Visited ${Object.keys(status).length} of ${nodes.size} nodes.`, { answer: ans }, true);
+		return S;
+	}
+
+	function renderQuery(s, st) {
+		const { lx, sp, maxY, bh } = drawTree(s, st);
+		const y = maxY + bh + 22;
+		const x1 = lx(st.l) - sp / 2 + 4, x2 = lx(st.r) + sp / 2 - 4;
+		s.edge('qb', x1, y, x2, y, { color: 'blue', sw: 1.6 });
+		s.edge('qb-l', x1, y - 6, x1, y + 6, { color: 'blue', sw: 1.6 });
+		s.edge('qb-r', x2, y - 6, x2, y + 6, { color: 'blue', sw: 1.6 });
+		s.text('qt', (x1 + x2) / 2, y + 18, st.done ? `answer = ${st.vars.answer}` : `query [${st.l}, ${st.r}]`, { size: 13, fill: st.done ? 'green' : 'blue', weight: 600 });
+	}
+
+	Viz.player('#viz-query', {
+		width: 700, height: 360,
+		label: 'Segment tree range query',
+		code: `
+func (t *SegTree) query(v, lo, hi, l, r int) int {
+	if r < lo || hi < l {
+		return 0
+	}
+	if l <= lo && hi <= r {
+		return t.sum[v]
+	}
+	mid := (lo + hi) / 2
+	return t.query(2*v, lo, mid, l, r) +
+		t.query(2*v+1, mid+1, hi, l, r)
+}`,
+		input: { label: 'Numbers | l r', value: '5 8 6 3 2 7 2 6 | 2 6' },
+		build: traceQuery,
+		render: renderQuery,
+	});
+
+	/* ---------- viz 2: a point update ---------- */
+	function traceUpdate(input) {
+		const { a, q: [i, x] } = parseTree(input, 'i x, e.g. 4 10');
+		if (i < 0 || i >= a.length) throw new Error(`Need 0 ≤ i ≤ ${a.length - 1}.`);
+		const { nodes, sums } = buildTree(a.slice());
+		const status = {};
+		const S = [];
+		let changed = 0;
+		const snap = (line, note, vars = {}) => S.push({ a, nodes, sums: { ...sums }, status: { ...status }, line, note, vars: { i, x, ...vars } });
+		snap(1, `Set <code>a[${i}] = ${x}</code>. Only the blocks that contain cell ${i} change: one per level. Find them by walking down from the root.`);
+		const walk = (v, lo, hi) => {
+			if (lo === hi) {
+				status[v] = 'cur';
+				const old = sums[v];
+				sums[v] = x;
+				changed++;
+				snap([2, 3], `Reached the leaf <code>[${lo}]</code>. Set it: ${old} → <b>${x}</b>. Now every block above it holds a stale sum.`);
+				status[v] = 'in';
+				return;
+			}
+			const mid = (lo + hi) >> 1;
+			const left = i <= mid;
+			status[v] = 'partial';
+			snap(left ? [7, 8] : [9, 10], `<code>${rng(lo, hi)}</code> contains ${i}. Its halves are <code>${rng(lo, mid)}</code> and <code>${rng(mid + 1, hi)}</code>; ${i} is in the ${left ? 'left' : 'right'} one, so go ${left ? 'left' : 'right'}. (Amber: waiting on the call stack.)`);
+			if (left) walk(2 * v, lo, mid);
+			else walk(2 * v + 1, mid + 1, hi);
+			const old = sums[v];
+			sums[v] = sums[2 * v] + sums[2 * v + 1];
+			changed++;
+			status[v] = 'cur';
+			snap(12, `Back at <code>${rng(lo, hi)}</code>: recompute from the children, <code>${sums[2 * v]} + ${sums[2 * v + 1]} = <b>${sums[v]}</b></code> (was ${old}). The other child was not touched.`);
+			status[v] = 'in';
+		};
+		walk(1, 0, a.length - 1);
+		snap(12, `Done. <b>${changed}</b> of ${nodes.size} nodes changed, all on one root-to-leaf path: <code>O(log n)</code>. Every other block's sum was still right.`, { changed });
+		return S;
+	}
+
+	Viz.player('#viz-update', {
+		width: 700, height: 330,
+		label: 'Segment tree point update',
+		code: `
+func (t *SegTree) update(v, lo, hi, i, x int) {
+	if lo == hi {
+		t.sum[v] = x
+		return
+	}
+	mid := (lo + hi) / 2
+	if i <= mid {
+		t.update(2*v, lo, mid, i, x)
+	} else {
+		t.update(2*v+1, mid+1, hi, i, x)
+	}
+	t.sum[v] = t.sum[2*v] + t.sum[2*v+1]
+}`,
+		input: { label: 'Numbers | i x', value: '5 8 6 3 2 7 2 6 | 4 10' },
+		build: traceUpdate,
+		render: (s, st) => drawTree(s, st),
+	});
+
+	/* ---------- viz 3: Fenwick jumps ---------- */
+	const lowbit = (i) => i & -i;
+	function traceFenwick(input) {
+		const parts = input.split('|');
+		const a = [0, ...nums(parts[0], 'Up to 12 numbers | i | j d, e.g. 5 8 6 | 3 | 1 2')];
+		const n = a.length - 1;
+		if (n > 12) throw new Error('Use at most 12 numbers, so the bars fit.');
+		const qi = nums(parts[1], 'After the first |, give i for Sum(i)');
+		const ad = nums(parts[2], 'After the second |, give j d for Add(j, d)');
+		if (qi.length !== 1 || ad.length !== 2) throw new Error('Format: numbers | i | j d, e.g. 5 8 6 3 | 3 | 1 2');
+		let [i] = qi;
+		let [j, d] = ad;
+		if (i < 1 || i > n || j < 1 || j > n) throw new Error(`Indices are 1-based: 1 to ${n}.`);
+		const t = Array(n + 1).fill(0);
+		for (let k = 1; k <= n; k++) for (let p = k; p <= n; p += lowbit(p)) t[p] += a[k];
+		const S = [];
+		const used = new Set(), touched = new Set();
+		const snap = (o) => S.push({ n, a: a.slice(), t: t.slice(), used: new Set(used), touched: new Set(touched), cur: null, ...o });
+		const b = (k) => k.toString(2).padStart(n.toString(2).length, '0');
+		const i0 = i;
+		snap({ line: 2, note: `<code>Sum(${i0})</code> = <code>a[1] + … + a[${i0}]</code>. Bar <code>t[k]</code> ends at column <code>k</code> and is <code>lowbit(k)</code> cells wide. We need bars that exactly tile columns 1 to ${i0}.`, vars: { i, s: 0 } });
+		let sum = 0;
+		while (i > 0) {
+			sum += t[i];
+			used.add(i);
+			const lb = lowbit(i);
+			snap({ cur: i, line: [3, 4], note: `<code>i = ${i} = ${b(i)}</code>, lowbit ${lb}: <code>t[${i}]</code> covers <code>a[${i - lb + 1}..${i}]</code>. Add it: <code>s = ${sum}</code>. Jump past those cells: <code>i −= ${lb}</code> → ${i - lb}, which strips the lowest 1 bit.`, vars: { i, 'lowbit(i)': lb, s: sum } });
+			i -= lb;
+		}
+		const brute = a.slice(1, i0 + 1).reduce((x, y) => x + y, 0);
+		snap({ line: 6, note: `<code>i = 0</code>: stop. The green bars tile 1..${i0} with no gaps or overlaps, one bar per 1 bit of ${i0} (<code>${b(i0)}</code>). <code>Sum(${i0}) = <b>${sum}</b></code>${sum === brute ? ', matching the plain sum' : ''}.`, vars: { s: sum } });
+		used.clear();
+		const j0 = j;
+		snap({ line: 10, note: `Now <code>Add(${j0}, ${d})</code>: <code>a[${j0}] += ${d}</code>. Every bar that covers column ${j0} must grow by ${d}. They are found by <em>adding</em> the lowest bit.`, vars: { i: j, d } });
+		a[j0] += d;
+		while (j <= n) {
+			t[j] += d;
+			touched.add(j);
+			const lb = lowbit(j);
+			snap({ cur: j, line: [10, 11], note: `<code>i = ${j} = ${b(j)}</code>: <code>t[${j}]</code> covers <code>a[${j - lb + 1}..${j}]</code>, which includes ${j0}. <code>t[${j}] += ${d}</code> → ${t[j]}. Next: <code>i += ${lb}</code> → ${j + lb}, the next bar wide enough to reach back over column ${j0}.`, vars: { i: j, 'lowbit(i)': lb, d } });
+			j += lb;
+		}
+		snap({ line: 13, note: `<code>i = ${j} &gt; n = ${n}</code>: stop. ${touched.size} of ${n} bars changed (amber): exactly the ones covering column ${j0}.`, vars: { updated: touched.size } });
+		return S;
+	}
+
+	function renderFenwick(s, st) {
+		const W = 44, G = 4, n = st.n;
+		const cx = (k) => 350 + (k - (n + 1) / 2) * (W + G) - W / 2;
+		s.text('la', cx(1) - 30, 30, 'a', { size: 13, fill: 'muted' });
+		s.text('lt', cx(1) - 30, 118, 't', { size: 13, fill: 'muted' });
+		for (let k = 1; k <= n; k++) {
+			s.cell(`a:${k}`, cx(k), 10, st.a[k], { w: W, h: 40, size: 14, ...(st.cur === k ? { fill: 'mark', sw: 2 } : {}) });
+			s.text(`i:${k}`, cx(k) + W / 2, 62, k, { size: 11, fill: 'ink' });
+			s.text(`bn:${k}`, cx(k) + W / 2, 76, k.toString(2).padStart(n.toString(2).length, '0'), { size: 9, fill: 'muted' });
+			const lb = lowbit(k), lvl = Math.log2(lb);
+			let o = { fill: 'paper', stroke: 'ink', sw: 1, color: 'ink' };
+			if (st.used.has(k)) o = { fill: 'greenWash', stroke: 'green', sw: 2, color: 'green' };
+			if (st.touched.has(k)) o = { fill: 'amberWash', stroke: 'amber', sw: 1.6, color: 'ink' };
+			if (st.cur === k) o = { ...o, fill: 'mark', stroke: 'ink', sw: 2, color: 'ink' };
+			const x = cx(k - lb + 1) + 2, y = 96 + lvl * 38;
+			s.rect(`t:${k}`, { x, y, w: cx(k) + W - 2 - x, h: 30, fill: o.fill, stroke: o.stroke, sw: o.sw });
+			s.text(`tv:${k}`, cx(k) + W / 2, y + 15, st.t[k], { size: 13, fill: o.color, weight: st.used.has(k) ? 600 : 400 });
+		}
+	}
+
+	Viz.player('#viz-fenwick', {
+		width: 700, height: 260,
+		label: 'Fenwick tree: prefix sum jumps down, add jumps up',
+		code: `
+func (f Fenwick) Sum(i int) int {
+	s := 0
+	for ; i > 0; i -= i & -i {
+		s += f[i]
+	}
+	return s
+}
+
+func (f Fenwick) Add(i, d int) {
+	for ; i < len(f); i += i & -i {
+		f[i] += d
+	}
+}`,
+		input: { label: 'Numbers | Sum(i) | Add(j, d)', value: '5 8 6 3 2 7 2 6 4 1 | 7 | 3 2' },
+		build: traceFenwick,
+		render: renderFenwick,
+	});
+})();
+</script>
+</body>
+</html>

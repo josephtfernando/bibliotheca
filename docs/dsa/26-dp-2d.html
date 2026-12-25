@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dynamic programming II: grids, LCS, knapsack — Bibliotheca</title>
+<meta name="description" content="Two-dimensional DP: grid paths, longest common subsequence with traceback, edit distance, and 0/1 knapsack, including why the 1D version loops capacity backwards. In Go, with step-through animations.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="dsa/26-dp-2d">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Data structures &amp; algorithms</a> / Part VII / Lesson 26</p>
+
+	<header class="hero">
+		<p class="kicker">Lesson 26 · DP &amp; greedy</p>
+		<h1>Dynamic programming II: grids, LCS, knapsack</h1>
+		<p class="dek">When one number isn't enough to describe a subproblem, use two. The table becomes a grid, every cell reads its neighbours, and four famous problems fall to the same recipe.</p>
+		<div class="meta"><span>Reading ≈ 35 min</span><span>Practice ≈ 7 h</span><span>Needs: <a href="25-dp-intro.html">DP I</a>, <a href="03-strings.html">Strings</a></span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>The idea</h2>
+	<p>A robot stands in the top-left corner of a grid and may only move right or down. How many routes reach the bottom-right corner?</p>
+	<p>Ask the question from Lesson 25: <em>what was the last move?</em> Into any cell, the robot came either from the cell above or from the cell to the left. So the number of routes to a cell is the routes to the cell above plus the routes to the cell on its left. Along the top row and the left column there is only one straight route.</p>
+
+	<figure>
+		<svg class="illus draw" viewBox="0 0 560 180" aria-labelledby="fig1">
+			<title id="fig1">A 3 by 4 grid of route counts: 1 1 1 1, 1 2 3 4, 1 3 6 10. The cell holding 6 receives an arrow from the 3 above and from the 3 to its left.</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round">
+				<rect x="150" y="20" width="200" height="150"/>
+				<line x1="200" y1="20" x2="200" y2="170"/><line x1="250" y1="20" x2="250" y2="170"/><line x1="300" y1="20" x2="300" y2="170"/>
+				<line x1="150" y1="70" x2="350" y2="70"/><line x1="150" y1="120" x2="350" y2="120"/>
+				<g stroke="#0000ee" stroke-width="1.4">
+					<line x1="275" y1="104" x2="275" y2="130"/><polyline points="270,124 275,131 280,124"/>
+					<line x1="234" y1="145" x2="260" y2="145"/><polyline points="254,140 261,145 254,150"/>
+				</g>
+				<circle cx="325" cy="145" r="17" stroke="#c8102e"/>
+				<path d="M140 45 L 112 45" /><polyline points="118,40 112,45 118,50"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif" text-anchor="middle">
+				<text x="175" y="49">1</text><text x="225" y="49">1</text><text x="275" y="49">1</text><text x="325" y="49">1</text>
+				<text x="175" y="99">1</text><text x="225" y="99">2</text><text x="275" y="99">3</text><text x="325" y="99">4</text>
+				<text x="175" y="149">1</text><text x="225" y="149">3</text><text x="275" y="149" fill="#0000ee">6</text><text x="325" y="149" fill="#c8102e">10</text>
+				<text x="90" y="49" text-anchor="end">start</text>
+				<text x="370" y="149" text-anchor="start" fill="#c8102e">goal: 10 routes</text>
+				<text x="370" y="99" text-anchor="start" fill="#0000ee">6 = 3 from above</text>
+				<text x="370" y="114" text-anchor="start" fill="#0000ee">    + 3 from the left</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — Route counts on a 3 × 4 grid. Every cell is the sum of the cell above it and the cell to its left.</figcaption>
+	</figure>
+
+	<p>The state now needs two numbers, a row and a column: <code>dp[r][c]</code> = number of routes to cell <code>(r, c)</code>. That is all “2D DP” means. The recipe is unchanged; only the <strong>order</strong> question gets more interesting, because a cell can now depend on cells in several directions. Fill row by row, left to right, and the cell above and the cell to the left are always ready.</p>
+	<p>The same picture solves problems that don't look like grids at all. Comparing two strings <code>a</code> and <code>b</code>? Let <code>dp[i][j]</code> describe the first <code>i</code> letters of <code>a</code> against the first <code>j</code> letters of <code>b</code>. Packing a bag? Let <code>dp[i][c]</code> describe the first <code>i</code> items with capacity <code>c</code>. In each case, a cell reads a few neighbours above and to the left.</p>
+
+	<h2><span class="section-no">§ 2</span>Watch it: longest common subsequence</h2>
+	<p>A <strong>common subsequence</strong> of two strings is a sequence of letters that appears, in order but not necessarily adjacent, in both. <code>ABCBDAB</code> and <code>BDCABA</code> share <code>BCBA</code>, length 4, and nothing longer. That is the <strong>LCS</strong>.</p>
+	<p>State: <code>dp[i][j]</code> = length of the LCS of <code>a[:i]</code> and <code>b[:j]</code>, the first <code>i</code> and <code>j</code> letters. Look at the <em>last</em> letter of each prefix, <code>a[i-1]</code> and <code>b[j-1]</code>:</p>
+	<ul>
+		<li><strong>They match.</strong> Use it: one letter, plus the best of everything before both. Read the <strong>diagonal</strong>: <code>dp[i-1][j-1] + 1</code>.</li>
+		<li><strong>They differ.</strong> At least one of them is not in the LCS. Drop <code>a</code>'s last letter (read <strong>up</strong>, <code>dp[i-1][j]</code>) or <code>b</code>'s (read <strong>left</strong>, <code>dp[i][j-1]</code>), and keep the better.</li>
+	</ul>
+	<p>Row 0 and column 0 are an empty prefix: the LCS with nothing is 0. Watch each cell light up the cells it reads, then watch the answer get traced back out of the finished table.</p>
+	<div id="viz-lcs"></div>
+	<p>The table stores lengths, not letters. The letters are recovered afterwards by asking, at each cell, <em>which case produced you?</em> A match means the letter is in the LCS and we step diagonally; otherwise we step towards whichever neighbour holds the same value. This walk back is called <strong>traceback</strong>, and it works for every DP whose table you kept.</p>
+
+	<h2><span class="section-no">§ 3</span>The code</h2>
+<pre><code class="language-go">func uniquePaths(m, n int) int {
+	dp := make([][]int, m)
+	for r := range m {
+		dp[r] = make([]int, n)
+		for c := range n {
+			if r == 0 || c == 0 {
+				dp[r][c] = 1 // one straight path along an edge
+			} else {
+				dp[r][c] = dp[r-1][c] + dp[r][c-1] // from above + from the left
+			}
+		}
+	}
+	return dp[m-1][n-1]
+}
+
+// lcs returns the length and one longest common subsequence of a and b.
+func lcs(a, b string) (int, string) {
+	n, m := len(a), len(b)
+	dp := make([][]int, n+1) // dp[i][j] = LCS of a[:i] and b[:j]
+	for i := range dp {
+		dp[i] = make([]int, m+1) // row 0 and column 0 stay 0: empty prefix
+	}
+	for i := 1; i &lt;= n; i++ {
+		for j := 1; j &lt;= m; j++ {
+			if a[i-1] == b[j-1] {
+				dp[i][j] = dp[i-1][j-1] + 1
+			} else {
+				dp[i][j] = max(dp[i-1][j], dp[i][j-1])
+			}
+		}
+	}
+	// walk back from the corner, re-asking which case produced each cell
+	var out []byte
+	for i, j := n, m; i &gt; 0 &amp;&amp; j &gt; 0; {
+		switch {
+		case a[i-1] == b[j-1]:
+			out = append(out, a[i-1])
+			i, j = i-1, j-1
+		case dp[i-1][j] &gt;= dp[i][j-1]:
+			i--
+		default:
+			j--
+		}
+	}
+	slices.Reverse(out) // collected from the end
+	return dp[n][m], string(out)
+}</code></pre>
+	<p>Three details carry the correctness:</p>
+	<ol>
+		<li><strong>The table is <code>(n+1) × (m+1)</code>.</strong> The extra row and column are the empty prefixes. They make the base case free (all zeros, which <code>make</code> gives you) and remove every <code>if i == 0</code> from the loop.</li>
+		<li><strong><code>dp[i][j]</code> compares <code>a[i-1]</code> with <code>b[j-1]</code>.</strong> Table indices count letters; string indices start at 0. This off-by-one is the single most common bug in string DP.</li>
+		<li><strong>Allocate each row.</strong> <code>make([][]int, n+1)</code> gives <code>n+1</code> nil slices. Every row needs its own <code>make([]int, m+1)</code>; writing to a nil row panics.</li>
+	</ol>
+	<p>The traceback works on bytes, which is right for ASCII input. For arbitrary Unicode, convert both strings to <code>[]rune</code> first (Lesson 03).</p>
+
+	<h2><span class="section-no">§ 4</span>Edit distance: three neighbours, three operations</h2>
+	<p>The <strong>edit distance</strong> (Levenshtein distance) between two strings is the fewest single-letter <em>insertions</em>, <em>deletions</em> and <em>replacements</em> that turn one into the other. <code>horse → ros</code> takes 3: replace h with r, delete r, delete e. Spell checkers and <code>diff</code> are built on it.</p>
+	<p>Same state shape: <code>dp[i][j]</code> = edits to turn <code>a[:i]</code> into <code>b[:j]</code>. If the last letters match, they cost nothing: <code>dp[i-1][j-1]</code>. Otherwise the last operation was one of three, and each is one neighbour:</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Last operation</th><th>Reads</th><th>Why</th></tr></thead>
+		<tbody>
+			<tr><td>replace <code>a[i-1]</code> with <code>b[j-1]</code></td><td>diagonal <code>dp[i-1][j-1]</code></td><td>both last letters are now dealt with</td></tr>
+			<tr><td>delete <code>a[i-1]</code></td><td>up <code>dp[i-1][j]</code></td><td>still must build all of <code>b[:j]</code> from the rest of <code>a</code></td></tr>
+			<tr><td>insert <code>b[j-1]</code></td><td>left <code>dp[i][j-1]</code></td><td><code>b</code>'s last letter is placed; build the rest from all of <code>a[:i]</code></td></tr>
+		</tbody>
+	</table></div>
+<pre><code class="language-go">func editDistance(a, b string) int {
+	n, m := len(a), len(b)
+	dp := make([][]int, n+1)
+	for i := range dp {
+		dp[i] = make([]int, m+1)
+		dp[i][0] = i // delete all i letters
+	}
+	for j := range m + 1 {
+		dp[0][j] = j // insert all j letters
+	}
+	for i := 1; i &lt;= n; i++ {
+		for j := 1; j &lt;= m; j++ {
+			if a[i-1] == b[j-1] {
+				dp[i][j] = dp[i-1][j-1] // free: the letters already match
+			} else {
+				dp[i][j] = 1 + min(
+					dp[i-1][j-1], // replace a[i-1] with b[j-1]
+					dp[i-1][j],   // delete a[i-1]
+					dp[i][j-1],   // insert b[j-1]
+				)
+			}
+		}
+	}
+	return dp[n][m]
+}</code></pre>
+	<p>Compare it to LCS: same table, same three neighbours, same loops. The only differences are the base cases (here the empty prefix is <em>not</em> free: turning <code>"abc"</code> into <code>""</code> costs 3) and <code>min</code> with <code>+1</code> instead of <code>max</code>. Once you see that, you have learned one algorithm, not two.</p>
+
+	<h2><span class="section-no">§ 5</span>0/1 knapsack</h2>
+	<p>You have a bag that holds weight <code>W</code> and <code>n</code> items, each with a weight and a value. Each item is taken once or not at all (that's the “0/1”). Maximise the value in the bag. This is <a href="https://atcoder.jp/contests/dp/tasks/dp_d">DP Contest D</a>, and dozens of problems are this one in disguise.</p>
+	<p>Greedy fails again: “best value per kilogram first” can leave a gap that wastes capacity. So, the recipe. State: <code>dp[i][c]</code> = the most value using only the <strong>first <code>i</code> items</strong> with capacity <strong><code>c</code></strong>. The last decision is about item <code>i</code>:</p>
+	<ul>
+		<li><strong>Skip it</strong>: <code>dp[i-1][c]</code>, the cell straight up.</li>
+		<li><strong>Take it</strong> (if it fits): its value plus the best of the first <code>i−1</code> items in the capacity that's left, <code>dp[i-1][c - w] + v</code>. That's in the row above, <code>w</code> columns to the left.</li>
+	</ul>
+	<p>Both reads are in the <em>previous row</em>. That's how the table enforces “at most once”: item <code>i</code> can only be added to a solution that didn't use item <code>i</code>.</p>
+	<div id="viz-knap"></div>
+<pre><code class="language-go">// knapsack: dp[i][c] = best value using the first i items with capacity c.
+func knapsack(w, v []int, capacity int) int {
+	n := len(w)
+	dp := make([][]int, n+1)
+	for i := range dp {
+		dp[i] = make([]int, capacity+1) // row 0: no items, value 0
+	}
+	for i := 1; i &lt;= n; i++ {
+		for c := 0; c &lt;= capacity; c++ {
+			dp[i][c] = dp[i-1][c] // skip item i-1
+			if w[i-1] &lt;= c {
+				dp[i][c] = max(dp[i][c], dp[i-1][c-w[i-1]]+v[i-1]) // take it
+			}
+		}
+	}
+	return dp[n][capacity]
+}</code></pre>
+	<p>Time and space are <code>O(n · W)</code>. That's fast when <code>W</code> is small (DP Contest D: <code>W ≤ 10⁵</code>, so 10⁷ cells). When <code>W</code> is up to 10⁹ but values are small, swap the roles: <code>dp[i][x]</code> = the <em>least weight</em> that achieves value exactly <code>x</code>, and the answer is the largest <code>x</code> whose weight fits. That's <a href="https://atcoder.jp/contests/dp/tasks/dp_e">DP Contest E</a>, and a lesson worth keeping: <strong>if one dimension is too big, make it the value of the table instead of an index</strong>.</p>
+
+	<h2><span class="section-no">§ 6</span>One row is enough, if you go backwards</h2>
+	<p>Row <code>i</code> only reads row <code>i−1</code>. So keep a single row <code>dp[c]</code> and overwrite it in place, item by item. Before item <code>i</code> is processed the row holds row <code>i−1</code>; after, row <code>i</code>. This <strong>rolling array</strong> takes the space from <code>O(n·W)</code> to <code>O(W)</code>.</p>
+	<p>But there's a trap. The “take” read, <code>dp[c - w]</code>, must still hold the <em>old</em> row's value. Loop <code>c</code> upwards and <code>dp[c - w]</code> was already overwritten in this pass, so it may already include the item. You take it again. And again. Watch, with a single item:</p>
+	<div id="viz-roll"></div>
+<pre><code class="language-go">func knapsack1D(w, v []int, capacity int) int {
+	dp := make([]int, capacity+1)
+	for i := range w {
+		for c := capacity; c &gt;= w[i]; c-- { // backwards: dp[c-w] is still last row's
+			dp[c] = max(dp[c], dp[c-w[i]]+v[i])
+		}
+	}
+	return dp[capacity]
+}</code></pre>
+	<p>Going backwards, every cell is written after the cells to its left were read, and those are still the previous row. The forward loop isn't wrong for every problem, though. It computes the <strong>unbounded knapsack</strong>, where each item may be used any number of times. That's exactly <code>countWays</code> from <a href="25-dp-intro.html">Lesson 25</a>: coins can be reused, so its inner loop goes forwards. <strong>Backwards = each item once; forwards = each item as often as you like.</strong></p>
+
+	<h2><span class="section-no">§ 7</span>Recognising 2D DP, and the usual bugs</h2>
+	<div class="table-wrap"><table>
+		<thead><tr><th>When the problem says…</th><th>Think</th></tr></thead>
+		<tbody>
+			<tr><td>a grid, moves only right/down, “how many paths” or “cheapest path”</td><td><code>dp[r][c]</code> from above and left</td></tr>
+			<tr><td>two strings or two sequences</td><td><code>dp[i][j]</code> over prefixes <code>a[:i]</code>, <code>b[:j]</code></td></tr>
+			<tr><td>choose a subset of items under a budget (weight, cost, time)</td><td>knapsack: <code>dp[i][budget]</code>, then roll it</td></tr>
+			<tr><td>“can we make exactly sum <code>S</code>?”, “split into two equal halves”</td><td>boolean knapsack: <code>dp[s] ||= dp[s - x]</code>, backwards</td></tr>
+			<tr><td>budget up to 10⁹, but values (or counts) small</td><td>swap: index by value, store the least weight</td></tr>
+			<tr><td>each day/position picks one of <code>k</code> options, not twice in a row</td><td><code>dp[i][choice]</code> (DP Contest C)</td></tr>
+		</tbody>
+	</table></div>
+	<ul>
+		<li><strong>Index mismatch</strong> between <code>dp[i]</code> (counts letters or items) and <code>a[i-1]</code> (0-based).</li>
+		<li><strong>Wrong loop order.</strong> Before you write loops, draw one cell and arrows to what it reads. The loops must visit those cells first.</li>
+		<li><strong>Forward loop in 0/1 knapsack.</strong> Items used repeatedly; sample tests often still pass. Always ask “once, or many times?”</li>
+		<li><strong>Obstacles in grids.</strong> A blocked cell has 0 routes, including in the first row and column: everything after a block on an edge is 0 too, not 1.</li>
+		<li><strong>Memory.</strong> <code>5000 × 5000</code> <code>int</code>s is 200 MB. Use <code>int32</code>, or roll the array when only the previous row is read.</li>
+	</ul>
+
+	<h2><span class="section-no">§ 8</span>Complexity</h2>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Problem</th><th>Time</th><th>Space</th><th>Rolled</th></tr></thead>
+		<tbody>
+			<tr><td>Grid paths <code>m × n</code></td><td><code>O(mn)</code></td><td><code>O(mn)</code></td><td><code>O(n)</code></td></tr>
+			<tr><td>LCS, edit distance</td><td><code>O(nm)</code></td><td><code>O(nm)</code></td><td><code>O(m)</code>, but no traceback</td></tr>
+			<tr><td>0/1 knapsack</td><td><code>O(nW)</code></td><td><code>O(nW)</code></td><td><code>O(W)</code></td></tr>
+			<tr><td>Knapsack by value (DP Contest E)</td><td><code>O(n · Σv)</code></td><td><code>O(n · Σv)</code></td><td><code>O(Σv)</code></td></tr>
+		</tbody>
+	</table></div>
+	<p><code>O(nW)</code> is called <strong>pseudo-polynomial</strong>: it's polynomial in the <em>value</em> of <code>W</code>, not in the number of digits needed to write it. With <code>W = 10¹⁸</code> the table is impossible, and no known algorithm is fast for every input.</p>
+
+	<h2><span class="section-no">§ 9</span>Check yourself</h2>
+	<p>Answer out loud before you open each one.</p>
+	<details class="recall"><summary>In LCS, which cells does <code>dp[i][j]</code> read, and when?</summary><div class="a">If <code>a[i-1] == b[j-1]</code>: only the diagonal, <code>dp[i-1][j-1] + 1</code>. Otherwise: up <code>dp[i-1][j]</code> and left <code>dp[i][j-1]</code>, taking the max.</div></details>
+	<details class="recall"><summary>Why does the LCS table have <code>n+1</code> rows and not <code>n</code>?</summary><div class="a">Row 0 stands for the empty prefix of <code>a</code>. It gives every cell in row 1 something to read, and its value (0) is the base case, so no special-casing is needed.</div></details>
+	<details class="recall"><summary>In edit distance, which neighbour corresponds to deleting <code>a[i-1]</code>, and why?</summary><div class="a">Up, <code>dp[i-1][j]</code>. After deleting <code>a</code>'s last letter we still have to turn the remaining <code>a[:i-1]</code> into the whole <code>b[:j]</code>.</div></details>
+	<details class="recall"><summary>The 1D knapsack loops capacity backwards. What problem does the forward loop solve instead?</summary><div class="a">The unbounded knapsack: each item may be taken any number of times, because <code>dp[c-w]</code> may already include the current item. Coin change counting (Lesson 25) is this.</div></details>
+	<details class="recall"><summary>DP Contest E has <code>W ≤ 10⁹</code>, <code>n ≤ 100</code>, values <code>≤ 1000</code>. Why can't you use <code>dp[c]</code>, and what do you use?</summary><div class="a">A table with 10⁹ columns is too big. Total value is at most <code>100 × 1000 = 10⁵</code>, so index by value: <code>dp[x]</code> = least weight achieving value <code>x</code>; the answer is the largest <code>x</code> with <code>dp[x] ≤ W</code>.</div></details>
+
+	<div class="noai"><span class="label">Drill by hand · AI off</span>
+	<p>Do these with no assistant, no autocomplete, and no peeking at the code above. Paper is fine for the traces. Tick each one as you finish; your progress is saved on this device.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="drill-1" aria-label="Drill 1 done"><div><p><strong>Trace on paper.</strong> Fill the edit-distance table for <code>a = "LOVE"</code>, <code>b = "MOVIE"</code>: 5 rows, 6 columns, base row and column included. Circle the cells the traceback passes through.</p>
+		<details class="recall"><summary>Check your table</summary><div class="a">Rows (∅, L, O, V, E): <code>0 1 2 3 4 5</code> / <code>1 1 2 3 4 5</code> / <code>2 2 1 2 3 4</code> / <code>3 3 2 1 2 3</code> / <code>4 4 3 2 2 2</code>. Answer <b>2</b>: replace L with M, insert I.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-2" aria-label="Drill 2 done"><div><p><strong>Trace on paper.</strong> 0/1 knapsack, capacity 8, items (weight, value) = (3, 30), (4, 50), (5, 60). Fill the 4 × 9 table. Which items does the traceback choose?</p>
+		<details class="recall"><summary>Check your table</summary><div class="a">Row 1: <code>0 0 0 30 30 30 30 30 30</code>. Row 2: <code>0 0 0 30 50 50 50 80 80</code>. Row 3: <code>0 0 0 30 50 60 60 80 90</code>. Answer <b>90</b>: items 1 and 3 (weights 3 + 5).</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-3" aria-label="Drill 3 done"><div><p><strong>Blank file, twenty minutes.</strong> Write <code>lcs</code> from memory, with the traceback. Test on <code>("ABCBDAB", "BDCABA")</code> → 4, <code>("", "abc")</code> → 0, and two identical strings.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-4" aria-label="Drill 4 done"><div><p><strong>Break it on purpose.</strong> Write <code>knapsack1D</code>, then flip the inner loop to go forwards. Find the smallest input where the two disagree, and explain the difference in one sentence.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-5" aria-label="Drill 5 done"><div><p><strong>Roll it.</strong> Rewrite <code>uniquePaths</code> with a single slice of length <code>n</code>. Which direction does the inner loop go, and why doesn't it matter here the way it did for knapsack?</p>
+		<details class="recall"><summary>Check your reasoning</summary><div class="a"><code>row[c] += row[c-1]</code>, left to right. Here you <em>want</em> the new value of <code>row[c-1]</code> (the cell to the left in the same row), and the old value of <code>row[c]</code> (the cell above). Forwards gives exactly that.</div></details></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 10</span>Problems</h2>
+	<p>The <a href="https://atcoder.jp/contests/dp">AtCoder Educational DP Contest</a> is the best DP practice set there is: 26 problems, each one technique, no story to decode. Its problems are all worth 100 points, so the level tag below is my own estimate. Write the recipe on paper first, every time.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th></th><th>Problem</th><th>Where</th><th>Level</th><th>Why it's here</th></tr></thead>
+		<tbody>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-62" aria-label="Done"></td><td><a href="https://leetcode.com/problems/unique-paths/">62. Unique Paths</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Fig. 1, as code.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-64" aria-label="Done"></td><td><a href="https://leetcode.com/problems/minimum-path-sum/">64. Minimum Path Sum</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>The same grid, with <code>min</code>.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-dp_h" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/dp/tasks/dp_h">DP Contest H. Grid 1</a></td><td>AtCoder</td><td><span class="tag easy">100 pts</span></td><td>Grid paths with walls, mod 10⁹+7.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1638" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1638">Grid Paths</a></td><td>CSES</td><td><span class="tag easy">Easy</span></td><td>The same, with traps on the edges.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-dp_c" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/dp/tasks/dp_c">DP Contest C. Vacation</a></td><td>AtCoder</td><td><span class="tag easy">100 pts</span></td><td>Second dimension = last choice made.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1143" aria-label="Done"></td><td><a href="https://leetcode.com/problems/longest-common-subsequence/">1143. Longest Common Subsequence</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>§ 2, from memory.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-dp_f" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/dp/tasks/dp_f">DP Contest F. LCS</a></td><td>AtCoder</td><td><span class="tag medium">100 pts</span></td><td>Print the string: traceback required.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-72" aria-label="Done"></td><td><a href="https://leetcode.com/problems/edit-distance/">72. Edit Distance</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Three operations, three neighbours.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1639" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1639">Edit Distance</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>The same at 5000 × 5000: mind the memory.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-dp_d" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/dp/tasks/dp_d">DP Contest D. Knapsack 1</a></td><td>AtCoder</td><td><span class="tag medium">100 pts</span></td><td>The plain 0/1 knapsack; values need <code>int64</code>.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1158" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1158">Book Shop</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>Knapsack under a tight limit: roll it.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-416" aria-label="Done"></td><td><a href="https://leetcode.com/problems/partition-equal-subset-sum/">416. Partition Equal Subset Sum</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Boolean knapsack in disguise.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1745" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1745">Money Sums</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>Every reachable sum: the whole boolean row.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-1195C" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/1195/C">1195C. Basketball Exercise</a></td><td>Codeforces</td><td><span class="tag medium">1400</span></td><td>Two rows, “which row did I pick last?”.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-dp_e" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/dp/tasks/dp_e">DP Contest E. Knapsack 2</a></td><td>AtCoder</td><td><span class="tag hard">100 pts</span></td><td>Swap the dimension: index by value.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1744" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1744">Rectangle Cutting</a></td><td>CSES</td><td><span class="tag hard">Hard</span></td><td>A 2D state whose transition tries every cut.</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 11</span>Go deeper</h2>
+	<ul>
+		<li><a href="https://cses.fi/book/book.pdf"><em>Competitive Programmer's Handbook</em></a> — §7.3 “Paths in a grid”, §7.4 “Knapsack problems”, §7.5 “Edit distance”.</li>
+		<li><a href="https://usaco.guide/gold/knapsack">USACO Guide — Knapsack DP</a> and <a href="https://usaco.guide/gold/paths-grid">Paths on Grids</a>. More problems in each shape, by difficulty.</li>
+		<li><a href="https://cp-algorithms.com/dynamic_programming/knapsack.html">cp-algorithms — Knapsack problem</a>. 0/1, unbounded and bounded knapsack side by side.</li>
+	</ul>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've read this lesson and done the drills.</label>
+
+	<nav class="pager" aria-label="Lessons">
+		<a class="prev" href="25-dp-intro.html"><small>Previous</small>25 · DP I: memo &amp; tables</a>
+		<a class="next" href="27-dp-advanced.html"><small>Next</small>27 · DP III: intervals, bitmasks, trees</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+<script>
+(function () {
+	// site.css forces text-anchor: middle on viz text, which beats the attribute; restate it inline
+	const textFn = Viz.Scene.prototype.text;
+	Viz.Scene.prototype.text = function (...a) {
+		const node = textFn.apply(this, a);
+		node.style.textAnchor = (a[4] && a[4].anchor) || 'middle';
+		return node;
+	};
+	const C = 38, G = 3; // table cell size and gap
+	const cx = (x0, j) => x0 + j * (C + G);
+	const mid = (x0, j) => cx(x0, j) + C / 2;
+
+	/* ---------- viz 1: LCS table fill, then traceback ---------- */
+	function traceLCS(input) {
+		const [p, q] = String(input).split('|').map((t) => (t || '').trim().toUpperCase());
+		if (!p || !q || p.length > 8 || q.length > 8 || /\s/.test(p + q)) throw new Error('Two words of 1 to 8 letters, separated by |. e.g. ABCBDAB | BDCABA');
+		const a = p, b = q, n = a.length, m = b.length;
+		const dp = Array.from({ length: n + 1 }, (_, i) => Array.from({ length: m + 1 }, (_, j) => (i === 0 || j === 0 ? 0 : null)));
+		const S = [];
+		const snap = (line, note, extra = {}) => S.push({ a, b, dp: dp.map((r) => r.slice()), line, note, cur: null, reads: [], win: null, path: [], ...extra });
+		snap(3, `Row 0 and column 0 are empty prefixes. The LCS of anything with nothing is 0, so they're filled before we start. Every other cell is <code>dp[i][j]</code> for <code>a[:i]</code> and <code>b[:j]</code>.`, { vars: { a, b } });
+		for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) {
+			const vars = { i, j, 'a[i-1]': a[i - 1], 'b[j-1]': b[j - 1] };
+			if (a[i - 1] === b[j - 1]) {
+				dp[i][j] = dp[i - 1][j - 1] + 1;
+				snap(7, `<code>${a[i - 1]} == ${b[j - 1]}</code>: a match. Use it, plus the best before both letters, the diagonal: <code>${dp[i - 1][j - 1]} + 1 = ${dp[i][j]}</code>.`, { cur: [i, j], reads: [[i - 1, j - 1]], win: [i - 1, j - 1], vars });
+			} else {
+				const up = dp[i - 1][j], left = dp[i][j - 1];
+				dp[i][j] = Math.max(up, left);
+				snap(9, `<code>${a[i - 1]} ≠ ${b[j - 1]}</code>: one of them isn't in the LCS. Drop <code>${a[i - 1]}</code> (up: ${up}) or drop <code>${b[j - 1]}</code> (left: ${left}). Keep the larger: <b>${dp[i][j]}</b>.`, { cur: [i, j], reads: [[i - 1, j], [i, j - 1]], win: up >= left ? [i - 1, j] : [i, j - 1], vars });
+			}
+		}
+		snap(13, `Full table. The answer is the bottom-right corner: <b>${dp[n][m]}</b>. Now walk back to find the letters.`, { done: true, vars: { 'LCS length': dp[n][m] } });
+		const path = [], letters = [];
+		let i = n, j = m;
+		while (i > 0 && j > 0) {
+			path.push([i, j]);
+			if (a[i - 1] === b[j - 1]) {
+				letters.unshift(a[i - 1]);
+				snap(15, `At (${i}, ${j}): <code>${a[i - 1]} == ${b[j - 1]}</code>, so this cell came from the diagonal. <b>${a[i - 1]}</b> is in the LCS. Step diagonally.`, { path: path.map((x) => x.slice()), matched: letters.slice(), mi: i, mj: j, done: true, vars: { LCS: letters.join('') || '…' } });
+				i--; j--;
+			} else if (dp[i - 1][j] >= dp[i][j - 1]) {
+				snap(19, `At (${i}, ${j}): letters differ, and up (${dp[i - 1][j]}) is as good as left. The value came from there, so step up.`, { path: path.map((x) => x.slice()), matched: letters.slice(), done: true, vars: { LCS: letters.join('') || '…' } });
+				i--;
+			} else {
+				snap(21, `At (${i}, ${j}): letters differ, and left (${dp[i][j - 1]}) is bigger than up. Step left.`, { path: path.map((x) => x.slice()), matched: letters.slice(), done: true, vars: { LCS: letters.join('') || '…' } });
+				j--;
+			}
+		}
+		path.push([i, j]);
+		snap(24, `We hit row or column 0: nothing more to collect. Read the circled letters in order: <b>${letters.join('') || '(empty)'}</b>, length ${letters.length}.`, { path: path.map((x) => x.slice()), matched: letters.slice(), done: true, final: true, vars: { LCS: letters.join('') || '(empty)' } });
+		return S;
+	}
+
+	function renderLCS(s, st) {
+		const n = st.a.length, m = st.b.length, x0 = 60, y0 = 60;
+		const on = (list, i, j) => list.some(([p, q]) => p === i && q === j);
+		const usedA = new Set(), usedB = new Set();
+		for (let k = 0; k + 1 < st.path.length; k++) {
+			const [i, j] = st.path[k];
+			if (st.a[i - 1] === st.b[j - 1] && i > 0 && j > 0) { usedA.add(i); usedB.add(j); }
+		}
+		for (let j = 0; j <= m; j++) {
+			s.text('hb:' + j, mid(x0, j), y0 - 26, j === 0 ? '∅' : st.b[j - 1], { size: 15, weight: usedB.has(j) ? 700 : 400, fill: usedB.has(j) ? 'green' : st.cur && st.cur[1] === j ? 'ink' : 'muted', mono: true });
+			s.text('jb:' + j, mid(x0, j), y0 - 10, j, { size: 9, fill: 'muted' });
+		}
+		for (let i = 0; i <= n; i++) {
+			s.text('ha:' + i, x0 - 26, cx(0, i) + y0 + C / 2, i === 0 ? '∅' : st.a[i - 1], { size: 15, weight: usedA.has(i) ? 700 : 400, fill: usedA.has(i) ? 'green' : st.cur && st.cur[0] === i ? 'ink' : 'muted', mono: true });
+			s.text('ia:' + i, x0 - 10, cx(0, i) + y0 + C / 2, i, { size: 9, fill: 'muted' });
+			for (let j = 0; j <= m; j++) {
+				const v = st.dp[i][j];
+				let style = {};
+				if (on(st.path, i, j)) style = { fill: 'greenWash', stroke: 'green', color: 'green', sw: 1.6, weight: 600 };
+				else if (st.cur && st.cur[0] === i && st.cur[1] === j) style = { fill: 'mark', sw: 2 };
+				else if (on(st.reads, i, j)) style = { fill: 'blueWash', stroke: 'blue' };
+				else if (v == null) style = { fill: 'wash', stroke: 'rule' };
+				else if (i === 0 || j === 0) style = { color: 'muted' };
+				if (st.done && !st.final && i === n && j === m && !on(st.path, i, j)) style = { fill: 'greenWash', stroke: 'green', color: 'green', sw: 2, weight: 600 };
+				s.cell(`c:${i}:${j}`, cx(x0, j), cx(y0, i), v == null ? '' : v, { w: C, h: C, size: 14, ...style });
+			}
+		}
+		if (st.cur) {
+			const [i, j] = st.cur;
+			st.reads.forEach(([p, q]) => {
+				const w = st.win && st.win[0] === p && st.win[1] === q;
+				s.edge(`r:${i - p}${j - q}`, mid(x0, q), mid(y0, p), mid(x0, j), mid(y0, i), { arrow: true, r1: 6, r2: 12, color: 'blue', sw: w ? 2.4 : 1.3, dash: w ? null : '3 3' });
+			});
+		}
+		for (let k = 0; k + 1 < st.path.length; k++) {
+			const [i, j] = st.path[k], [p, q] = st.path[k + 1];
+			s.edge('t:' + k, mid(x0, j), mid(y0, i), mid(x0, q), mid(y0, p), { arrow: true, r1: 10, r2: 12, color: 'green', sw: 1.8 });
+		}
+	}
+
+	Viz.player('#viz-lcs', {
+		width: 460, height: 440,
+		label: 'Longest common subsequence: filling the table, then tracing back',
+		code: `
+func lcs(a, b string) int {
+	n, m := len(a), len(b)
+	dp := table(n+1, m+1) // row 0, column 0 = 0
+	for i := 1; i <= n; i++ {
+		for j := 1; j <= m; j++ {
+			if a[i-1] == b[j-1] {
+				dp[i][j] = dp[i-1][j-1] + 1
+			} else {
+				dp[i][j] = max(dp[i-1][j], dp[i][j-1])
+			}
+		}
+	}
+	// traceback from the corner
+	for i, j := n, m; i > 0 && j > 0; {
+		if a[i-1] == b[j-1] {
+			// letter a[i-1] is in the LCS
+			i, j = i-1, j-1
+		} else if dp[i-1][j] >= dp[i][j-1] {
+			i--
+		} else {
+			j--
+		}
+	}
+	// stopped at row 0 or column 0
+}`,
+		input: { label: 'Word a | word b (up to 8 letters each)', value: 'ABCBDAB | BDCABA' },
+		build: traceLCS,
+		render: renderLCS,
+	});
+
+	/* ---------- shared parser for knapsack inputs ---------- */
+	function parseItems(input, maxItems, maxCap) {
+		const [itemsPart, capPart] = String(input).split('|');
+		const items = (itemsPart || '').split(',').map((t) => t.trim()).filter(Boolean).map((t) => t.split(/\s+/).map(Number));
+		const cap = Number((capPart || '').trim());
+		if (!items.length || items.length > maxItems || items.some((it) => it.length !== 2 || !it.every((x) => Number.isInteger(x) && x >= 1 && x <= 99)) || !Number.isInteger(cap) || cap < 1 || cap > maxCap)
+			throw new Error(maxItems === 1 ? `One item as "weight value" (1 to 99), then | and a capacity from 1 to ${maxCap}. e.g. 2 3 | 8` : `Up to ${maxItems} items as "weight value" (1 to 99), separated by commas, then | and a capacity from 1 to ${maxCap}. e.g. 3 30, 4 50 | 8`);
+		return { items: items.map(([w, v]) => ({ w, v })), cap };
+	}
+
+	/* ---------- viz 2: 0/1 knapsack table ---------- */
+	function traceKnap(input) {
+		const { items, cap } = parseItems(input, 4, 10);
+		const n = items.length;
+		const dp = Array.from({ length: n + 1 }, (_, i) => Array(cap + 1).fill(i === 0 ? 0 : null));
+		const S = [];
+		const snap = (line, note, extra = {}) => S.push({ items, cap, dp: dp.map((r) => r.slice()), line, note, cur: null, reads: [], win: null, path: [], taken: [], ...extra });
+		snap(4, `Row 0 is “no items yet”: value 0 at every capacity. Row <code>i</code> will allow the first <code>i</code> items. Column <code>c</code> is the capacity.`, { vars: { capacity: cap } });
+		for (let i = 1; i <= n; i++) {
+			const { w, v } = items[i - 1];
+			for (let c = 0; c <= cap; c++) {
+				const skip = dp[i - 1][c];
+				const vars = { i, c, w, v };
+				if (w > c) {
+					dp[i][c] = skip;
+					snap(8, `Item ${i} weighs ${w}, capacity is ${c}: it doesn't fit. Only choice: skip it and copy from above, <b>${skip}</b>.`, { cur: [i, c], reads: [[i - 1, c]], win: [i - 1, c], vars });
+				} else {
+					const take = dp[i - 1][c - w] + v;
+					dp[i][c] = Math.max(skip, take);
+					snap(10, `Skip item ${i}: ${skip} (straight up). Take it: ${v} + the best of the earlier items in the ${c - w} left over, <code>dp[${i - 1}][${c - w}] = ${dp[i - 1][c - w]}</code>, so ${take}. ${take > skip ? '<b>Take</b>' : '<b>Skip</b>'}: ${dp[i][c]}.`, { cur: [i, c], reads: [[i - 1, c], [i - 1, c - w]], win: take > skip ? [i - 1, c - w] : [i - 1, c], vars });
+				}
+			}
+		}
+		const path = [], taken = [];
+		let c = cap;
+		for (let i = n; i >= 1; i--) {
+			path.push([i, c]);
+			if (dp[i][c] !== dp[i - 1][c]) { taken.push(i); c -= items[i - 1].w; }
+		}
+		path.push([0, c]);
+		snap(14, `Answer: <b>${dp[n][cap]}</b>. Traceback: wherever a cell differs from the one above it, that item was taken and we jump left by its weight. Items taken: <b>${taken.length ? taken.reverse().join(', ') : 'none'}</b>.`, { path, taken, vars: { best: dp[n][cap] } });
+		return S;
+	}
+
+	function renderKnap(s, st) {
+		const n = st.items.length, x0 = 150, y0 = 50, w = 34;
+		const X = (c) => x0 + c * (w + G), Y = (i) => y0 + i * (w + G);
+		const on = (list, i, j) => list.some(([p, q]) => p === i && q === j);
+		for (let c = 0; c <= st.cap; c++) s.text('hc:' + c, X(c) + w / 2, y0 - 12, c, { size: 11, fill: st.cur && st.cur[1] === c ? 'ink' : 'muted' });
+		s.text('cap', X(0) - 8, y0 - 12, 'capacity →', { size: 11, fill: 'muted', anchor: 'end' });
+		for (let i = 0; i <= n; i++) {
+			const lbl = i === 0 ? 'no items' : `item ${i}: w${st.items[i - 1].w} v${st.items[i - 1].v}`;
+			const tk = st.taken.includes(i);
+			s.text('hi:' + i, X(0) - 8, Y(i) + w / 2, lbl, { size: 11, anchor: 'end', fill: tk ? 'green' : st.cur && st.cur[0] === i ? 'ink' : 'muted', weight: tk ? 700 : 400 });
+			for (let c = 0; c <= st.cap; c++) {
+				const v = st.dp[i][c];
+				let style = {};
+				if (on(st.path, i, c)) style = { fill: 'greenWash', stroke: 'green', color: 'green', sw: 1.6, weight: 600 };
+				else if (st.cur && st.cur[0] === i && st.cur[1] === c) style = { fill: 'mark', sw: 2 };
+				else if (on(st.reads, i, c)) style = { fill: 'blueWash', stroke: 'blue' };
+				else if (v == null) style = { fill: 'wash', stroke: 'rule' };
+				s.cell(`k:${i}:${c}`, X(c), Y(i), v == null ? '' : v, { w, h: w, size: 12, ...style });
+			}
+		}
+		if (st.cur) {
+			const [i, c] = st.cur;
+			st.reads.forEach(([p, q]) => {
+				const win = st.win[0] === p && st.win[1] === q;
+				s.edge(q === c ? 'r:up' : 'r:take', X(q) + w / 2, Y(p) + w / 2, X(c) + w / 2, Y(i) + w / 2, { arrow: true, r1: 8, r2: 12, color: 'blue', sw: win ? 2 : 1.1, dash: win ? null : '3 3', label: q === c ? undefined : '+v', labelColor: 'blue' });
+			});
+		}
+	}
+
+	Viz.player('#viz-knap', {
+		width: 560, height: 260,
+		label: '0/1 knapsack: each cell chooses between skip (up) and take (up and left)',
+		code: `
+func knapsack(w, v []int, capacity int) int {
+	n := len(w)
+	dp := table(n+1, capacity+1)
+	// row 0 = 0: no items
+	for i := 1; i <= n; i++ {
+		for c := 0; c <= capacity; c++ {
+			if w[i-1] > c {
+				dp[i][c] = dp[i-1][c] // can't fit
+			} else {
+				dp[i][c] = max(dp[i-1][c], dp[i-1][c-w[i-1]]+v[i-1])
+			}
+		}
+	}
+	return dp[n][capacity]
+}`,
+		input: { label: 'Items "weight value", … | capacity', value: '3 30, 4 50, 5 60 | 8' },
+		build: traceKnap,
+		render: renderKnap,
+	});
+
+	/* ---------- viz 3: rolling array, forwards (bug) vs backwards ---------- */
+	function traceRoll(input) {
+		const { items, cap } = parseItems(input, 1, 10);
+		const { w, v } = items[0];
+		if (w > cap) throw new Error('Make the weight at most the capacity, or nothing happens.');
+		const S = [];
+		const f = Array(cap + 1).fill(0), fc = Array(cap + 1).fill(0), fdone = Array(cap + 1).fill(false);
+		const b = Array(cap + 1).fill(0), bc = Array(cap + 1).fill(0), bdone = Array(cap + 1).fill(false);
+		const snap = (line, note, extra = {}) => S.push({ cap, w, v, f: f.slice(), fc: fc.slice(), fdone: fdone.slice(), b: b.slice(), bc: bc.slice(), bdone: bdone.slice(), line, note, row: null, cur: null, read: null, ...extra });
+		snap(null, `One item: weight ${w}, value ${v}. The row starts as “no items”: all zeros. The small number under each cell counts how many copies of the item it uses. 0/1 means that must never exceed 1.`, { vars: { w, v, capacity: cap } });
+		for (let c = w; c <= cap; c++) {
+			const stale = fdone[c - w];
+			const take = f[c - w] + v;
+			if (take > f[c]) { f[c] = take; fc[c] = fc[c - w] + 1; }
+			fdone[c] = true;
+			snap(3, stale
+				? `Forwards, <code>c = ${c}</code>: reads <code>dp[${c - w}] = ${f[c - w]}</code>, but we <b>already overwrote it this pass</b> — it includes the item. ${f[c - w]} + ${v} = ${take}: the item is now used <b>${fc[c]} times</b>.`
+				: `Forwards, <code>c = ${c}</code>: reads <code>dp[${c - w}] = ${f[c - w]}</code>, still the old row. Take the item: <code>dp[${c}] = ${f[c]}</code>. Fine so far.`,
+			{ row: 'f', cur: c, read: c - w, stale, vars: { c, 'c-w': c - w } });
+		}
+		snap(3, `Forwards gives <b>${f[cap]}</b> for capacity ${cap}: ${fc[cap]} copies of an item we own once. Wrong. Now the same pass, backwards.`, { row: 'f', vars: { 'forwards answer': f[cap] } });
+		for (let c = cap; c >= w; c--) {
+			const take = b[c - w] + v;
+			if (take > b[c]) { b[c] = take; bc[c] = bc[c - w] + 1; }
+			bdone[c] = true;
+			snap(8, `Backwards, <code>c = ${c}</code>: reads <code>dp[${c - w}] = ${b[c - w]}</code>. It's to the <em>left</em>, and we haven't reached it yet this pass, so it's still the old row. <code>dp[${c}] = ${b[c]}</code>, one copy.`, { row: 'b', cur: c, read: c - w, stale: false, vars: { c, 'c-w': c - w } });
+		}
+		snap(8, `Backwards gives <b>${b[cap]}</b>: the item once, as it should be. Every read happened before that cell was overwritten.`, { row: 'b', final: true, vars: { 'forwards': f[cap], 'backwards': b[cap] } });
+		return S;
+	}
+
+	function renderRoll(s, st) {
+		const w = 40, x0 = 120;
+		const X = (c) => x0 + c * (w + 5);
+		const rows = [['f', 60, 'forwards', st.f, st.fc, st.fdone], ['b', 190, 'backwards', st.b, st.bc, st.bdone]];
+		for (const [r, y, name, vals, copies, done] of rows) {
+			const active = st.row === r;
+			s.text('name:' + r, X(0) - 14, y + w / 2, name, { size: 13, anchor: 'end', fill: active ? 'ink' : 'muted', weight: active ? 600 : 400 });
+			for (let c = 0; c <= st.cap; c++) {
+				let style = {};
+				if (active && st.cur === c) style = { fill: 'mark', sw: 2 };
+				else if (active && st.read === c) style = st.stale ? { fill: 'redWash', stroke: 'red', color: 'red', sw: 2 } : { fill: 'blueWash', stroke: 'blue' };
+				else if (r === 'f' && copies[c] > 1) style = { fill: 'redWash', stroke: 'red', color: 'red' };
+				else if (r === 'b' && st.final && c === st.cap) style = { fill: 'greenWash', stroke: 'green', color: 'green', sw: 2, weight: 600 };
+				else if (done[c]) style = { fill: 'amberWash', stroke: 'amber' };
+				s.cell(`${r}:${c}`, X(c), y, vals[c], { w, h: w, size: 14, ...style });
+				s.text(`${r}:i:${c}`, X(c) + w / 2, y - 8, c, { size: 10, fill: 'muted' });
+				s.text(`${r}:n:${c}`, X(c) + w / 2, y + w + 14, '×' + copies[c], { size: 11, fill: copies[c] > 1 ? 'red' : 'muted', weight: copies[c] > 1 ? 600 : 400 });
+			}
+			if (active && st.cur != null) {
+				const x1 = X(st.read) + w / 2, x2 = X(st.cur) + w / 2;
+				const h = 18 + 8 * (st.cur - st.read);
+				s.el('arc:' + r, 'path', {
+					d: `M${x1},${y + w + 22} Q${(x1 + x2) / 2},${y + w + 22 + h} ${x2},${y + w + 22}`,
+					fill: 'none', stroke: s.color(st.stale ? 'red' : 'blue'), 'stroke-width': 1.8,
+					'marker-end': `url(#${s.id}-arrow-${st.stale ? 'red' : 'blue'})`,
+				});
+			}
+		}
+	}
+
+	Viz.player('#viz-roll', {
+		width: 600, height: 300,
+		label: 'One-row knapsack: the forward loop reuses the item, the backward loop does not',
+		code: `
+// BUG: forwards
+for c := w; c <= capacity; c++ {
+	dp[c] = max(dp[c], dp[c-w]+v)
+}
+
+// correct: backwards
+for c := capacity; c >= w; c-- {
+	dp[c] = max(dp[c], dp[c-w]+v)
+}`,
+		input: { label: 'One item "weight value" | capacity', value: '2 3 | 8' },
+		build: traceRoll,
+		render: renderRoll,
+	});
+})();
+</script>
+</body>
+</html>

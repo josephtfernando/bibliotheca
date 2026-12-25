@@ -1,0 +1,498 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Prefix sums &amp; difference arrays — Bibliotheca</title>
+<meta name="description" content="Prefix sums from first principles: range sums in O(1), 2D prefix sums, counting subarrays with a hash map, and difference arrays for range updates. In Go, with step-through animations.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="dsa/07-prefix-sums">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Data structures &amp; algorithms</a> / Part II / Lesson 07</p>
+
+	<header class="hero">
+		<p class="kicker">Lesson 07 · Array patterns</p>
+		<h1>Prefix sums &amp; difference arrays</h1>
+		<p class="dek">Pay O(n) once, then answer any “sum from here to there” with one subtraction, and apply any “add this to that range” with two writes.</p>
+		<div class="meta"><span>Reading ≈ 25 min</span><span>Practice ≈ 4 h</span><span>Needs: <a href="02-arrays.html">Arrays</a>, <a href="04-hashing.html">Hash maps</a></span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>The idea</h2>
+	<p>A car's odometer shows the total distance driven since it was built. You don't need to remember each trip to know how far you drove today: read it this morning, read it tonight, subtract. Two readings answer the question, however long the day was.</p>
+	<p>Do the same for an array. Write down a running total as you walk it: after 0 elements, after 1, after 2, and so on. The sum of any stretch is then <em>the total at its end minus the total at its start</em>.</p>
+
+	<figure>
+		<svg class="illus draw" viewBox="0 0 460 178" aria-labelledby="fig1">
+			<title id="fig1">The sum of a[2..5] is the running total after six elements minus the running total after two</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+				<rect x="60" y="18" width="50" height="36" rx="3"/><rect x="116" y="18" width="50" height="36" rx="3"/><rect x="172" y="18" width="50" height="36" rx="3"/>
+				<rect x="228" y="18" width="50" height="36" rx="3"/><rect x="284" y="18" width="50" height="36" rx="3"/><rect x="340" y="18" width="50" height="36" rx="3"/>
+				<path d="M60 78 L390 78"/><path d="M60 72 L60 84"/><path d="M390 72 L390 84"/>
+				<path d="M60 104 L166 104" stroke="#c8102e"/><path d="M60 98 L60 110" stroke="#c8102e"/><path d="M166 98 L166 110" stroke="#c8102e"/>
+				<path d="M172 124 L172 130 L390 130 L390 124" stroke="#0000ee"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif">
+				<text x="85" y="40" text-anchor="middle">a[0]</text><text x="141" y="40" text-anchor="middle">a[1]</text><text x="197" y="40" text-anchor="middle">a[2]</text>
+				<text x="253" y="40" text-anchor="middle">a[3]</text><text x="309" y="40" text-anchor="middle">a[4]</text><text x="365" y="40" text-anchor="middle">a[5]</text>
+				<text x="52" y="82" text-anchor="end">p[6]</text><text x="398" y="82">total of six</text>
+				<text x="52" y="108" text-anchor="end" fill="#c8102e">p[2]</text><text x="174" y="108" fill="#c8102e">total of two</text>
+				<text x="281" y="150" text-anchor="middle" fill="#0000ee">a[2] + … + a[5] = p[6] − p[2]</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — The long total minus the short total leaves exactly the stretch you asked about.</figcaption>
+	</figure>
+
+	<p>That running-total array is the <strong>prefix sum</strong> array, <code>p</code>. We define <code>p[i]</code> as the sum of the first <code>i</code> elements, <code>a[0] + … + a[i-1]</code>. So <code>p[0] = 0</code> (the sum of nothing), and <code>p</code> is one longer than <code>a</code>. Then</p>
+	<p style="font-family:var(--mono);font-size:.95rem;text-align:center">sum of a[l..r] = p[r+1] − p[l]</p>
+	<p>The brute force adds up the range every time: <code>O(n)</code> per question. With <code>q</code> questions that is <code>O(n·q)</code>, which for <code>n = q = 200,000</code> is 40 billion additions. Prefix sums make it <code>O(n + q)</code>.</p>
+
+	<div class="note"><span class="label">The one requirement</span>
+	<p>The array must not change between questions. One update to <code>a[i]</code> changes every <code>p[j]</code> with <code>j &gt; i</code>, which costs <code>O(n)</code>. Changing arrays need a Fenwick or segment tree (<a href="31-segment-trees.html">lesson 31</a>).</p></div>
+
+	<h2><span class="section-no">§ 2</span>Watch it</h2>
+	<p>Top row: <code>a</code>. Bottom row: <code>p</code>, with each <code>p[i]</code> drawn on the boundary <em>before</em> <code>a[i]</code>, because it is the total of everything to its left. First we build <code>p</code>, then answer one query with two lookups.</p>
+	<div id="viz-prefix"></div>
+	<p>Notice that the query never touches <code>a</code>. Once <code>p</code> exists, a range of length 2 and a range of length 200,000 cost the same.</p>
+
+	<h2><span class="section-no">§ 3</span>The code</h2>
+<pre><code class="language-go">// prefix returns p with p[i] = a[0] + ... + a[i-1], so p[0] = 0 and len(p) = len(a)+1.
+func prefix(a []int) []int {
+	p := make([]int, len(a)+1)
+	for i, x := range a {
+		p[i+1] = p[i] + x
+	}
+	return p
+}
+
+// rangeSum is the sum of a[l..r], both ends included.
+func rangeSum(p []int, l, r int) int {
+	return p[r+1] - p[l]
+}</code></pre>
+	<p>Three details carry the correctness:</p>
+	<ol>
+		<li><strong><code>p</code> has <code>n + 1</code> cells, and <code>p[0] = 0</code>.</strong> Then a range starting at 0 needs no special case: its sum is <code>p[r+1] − p[0]</code>. The off-by-one lives in one place, the formula, instead of in every caller.</li>
+		<li><strong><code>p[r+1]</code>, not <code>p[r]</code>.</strong> <code>p[r]</code> stops just before <code>a[r]</code>. Say it as “up to and including <code>r</code> is the total <em>after</em> <code>r + 1</code> elements”.</li>
+		<li><strong>Overflow.</strong> Totals grow. A Go <code>int</code> is 64-bit on every machine you will use, which holds about 9 × 10¹⁸; that covers 200,000 values up to 10⁹ easily. In a language with 32-bit <code>int</code> this is the classic bug.</li>
+	</ol>
+
+	<h2><span class="section-no">§ 4</span>In two dimensions</h2>
+	<p>A grid works the same way. Let <code>P[i][j]</code> be the sum of the rectangle from the top-left corner down to row <code>i-1</code>, column <code>j-1</code>. To fill it, take the cell itself, add the rectangle above and the rectangle to the left, then subtract their overlap, which you added twice. To query a rectangle, take the big one ending at its bottom-right corner, cut off the strip above it and the strip left of it, and add back the corner piece you cut off twice. This bookkeeping is called <strong>inclusion–exclusion</strong>.</p>
+<pre><code class="language-go">// prefix2D returns P with P[i][j] = sum of the rectangle g[0..i-1][0..j-1].
+func prefix2D(g [][]int) [][]int {
+	n, m := len(g), len(g[0])
+	P := make([][]int, n+1)
+	for i := range P {
+		P[i] = make([]int, m+1)
+	}
+	for i := range n {
+		for j := range m {
+			P[i+1][j+1] = g[i][j] + P[i][j+1] + P[i+1][j] - P[i][j]
+		}
+	}
+	return P
+}
+
+// rectSum is the sum of g[r1..r2][c1..c2], all ends included.
+func rectSum(P [][]int, r1, c1, r2, c2 int) int {
+	return P[r2+1][c2+1] - P[r1][c2+1] - P[r2+1][c1] + P[r1][c1]
+}</code></pre>
+	<p>Check it on <code>g = [[1 2 3] [4 5 6] [7 8 9]]</code>: the bottom-right 2×2 block is <code>rectSum(P, 1, 1, 2, 2) = 45 − 6 − 12 + 1 = 28</code>, and indeed 5 + 6 + 8 + 9 = 28. Draw the four rectangles once on paper and the formula stops being something to memorise.</p>
+
+	<h2><span class="section-no">§ 5</span>Counting subarrays: prefix sums plus a hash map</h2>
+	<p>The question “how many subarrays sum to exactly <code>k</code>?” defeats the sliding window when values can be negative (<a href="06-sliding-window.html">lesson 06</a>). Prefix sums turn it into a lookup. A subarray <code>a[l..r]</code> sums to <code>k</code> exactly when</p>
+	<p style="font-family:var(--mono);font-size:.95rem;text-align:center">p[r+1] − p[l] = k<br>⇔ p[l] = p[r+1] − k</p>
+	<p>So walk left to right keeping the running total <code>sum</code>. At each step, the number of subarrays ending here that sum to <code>k</code> is the number of <em>earlier</em> prefixes equal to <code>sum − k</code>. Keep those counts in a map. The map starts with <code>{0: 1}</code>: the empty prefix, so that subarrays starting at index 0 are counted.</p>
+	<div id="viz-count"></div>
+<pre><code class="language-go">func subarraySum(a []int, k int) int {
+	seen := map[int]int{0: 1} // the empty prefix has sum 0
+	count, sum := 0, 0
+	for _, x := range a {
+		sum += x
+		count += seen[sum-k] // each earlier prefix with sum-k starts a subarray ending here
+		seen[sum]++
+	}
+	return count
+}</code></pre>
+	<p>The order of the last two lines matters. Look up first, then record. If you record first and <code>k = 0</code>, the current prefix matches itself and counts an empty subarray. Reading a missing key from a Go map returns 0, which is exactly the count we want, so no <code>ok</code> check is needed.</p>
+	<p>The same trick answers “divisible by <code>k</code>” (store <code>sum % k</code>, fixed to be non-negative), “longest subarray with sum <code>k</code>” (store the <em>first</em> index of each prefix instead of a count), and “equal numbers of 0s and 1s” (count a 0 as −1, then look for sum 0).</p>
+
+	<h2><span class="section-no">§ 6</span>Difference arrays: the reverse trick</h2>
+	<p>Now the opposite problem. You get many updates “add <code>v</code> to every element of <code>a[l..r]</code>”, and only at the end do you need the array. Doing each update directly costs the length of the range.</p>
+	<p>Instead, think of a row of people passing a running total from left to right. To raise everyone from <code>l</code> to <code>r</code> by <code>v</code>, whisper “+v” to person <code>l</code> and “−v” to person <code>r + 1</code>. The running total picks up the +v at <code>l</code>, carries it along, and drops it at <code>r + 1</code>. The array of whispers is the <strong>difference array</strong> <code>d</code>; the final array is its prefix sum.</p>
+	<div id="viz-diff"></div>
+<pre><code class="language-go">// update is one range update: add v to a[l..r].
+type update struct{ l, r, v int }
+
+func applyUpdates(n int, ups []update) []int {
+	d := make([]int, n+1) // one spare slot so r+1 never goes out of range
+	for _, u := range ups {
+		d[u.l] += u.v
+		d[u.r+1] -= u.v
+	}
+	a := make([]int, n)
+	run := 0
+	for i := range n {
+		run += d[i]
+		a[i] = run
+	}
+	return a
+}</code></pre>
+	<p>Prefix sums and difference arrays undo each other: the prefix sum of <code>d</code> is <code>a</code>, and the differences of <code>p</code> (<code>p[i+1] − p[i]</code>) are <code>a</code>. If the array starts non-zero, set <code>d[0] = a[0]</code> and <code>d[i] = a[i] − a[i-1]</code> first. The same idea works in 2D with four corner writes.</p>
+
+	<h2><span class="section-no">§ 7</span>Recognising it</h2>
+	<ul>
+		<li><strong>“q queries: sum of a[l..r]”</strong> on an array that doesn't change → prefix sums. In 2D, “sum of the rectangle…” → 2D prefix sums.</li>
+		<li><strong>“Number of subarrays with sum k / divisible by k”</strong>, especially with negatives → prefix sums + hash map.</li>
+		<li><strong>“Apply m range additions, then report”</strong> → difference array. Flights booked on days <code>l..r</code>, passengers on a trip from stop <code>l</code> to <code>r</code>, recipes for temperatures <code>l..r</code>.</li>
+		<li><strong>“Product of all except self”</strong> → prefix and suffix products, same idea with <code>×</code>.</li>
+		<li><strong>Counts instead of sums</strong>: “how many vowels / primes / 1s between <code>l</code> and <code>r</code>” → prefix sum of a 0/1 array.</li>
+	</ul>
+
+	<h2><span class="section-no">§ 8</span>Common bugs</h2>
+	<ul>
+		<li><strong>Mixing conventions.</strong> Some code uses <code>p[i] = a[0] + … + a[i]</code> (same length as <code>a</code>). Then the formula is <code>p[r] − p[l-1]</code>, with a special case for <code>l = 0</code>. Pick the <code>n + 1</code> version and never mix.</li>
+		<li><strong>Forgetting <code>seen[0] = 1</code></strong> in the counting trick: every subarray starting at index 0 is missed.</li>
+		<li><strong>A difference array of length <code>n</code>.</strong> <code>d[r+1]</code> with <code>r = n − 1</code> panics. Allocate <code>n + 1</code>.</li>
+		<li><strong>Negative remainders.</strong> In Go, <code>-7 % 3</code> is <code>-1</code>, not 2. Use <code>((sum % k) + k) % k</code>.</li>
+	</ul>
+
+	<h2><span class="section-no">§ 9</span>Complexity</h2>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Operation</th><th>Time</th><th>Space</th></tr></thead>
+		<tbody>
+			<tr><td>Build prefix sums</td><td><code>O(n)</code></td><td><code>O(n)</code></td></tr>
+			<tr><td>One range-sum query</td><td><code>O(1)</code></td><td>—</td></tr>
+			<tr><td>Build 2D prefix sums; one rectangle query</td><td><code>O(n·m)</code>; <code>O(1)</code></td><td><code>O(n·m)</code></td></tr>
+			<tr><td>Count subarrays with sum <code>k</code></td><td><code>O(n)</code> expected</td><td><code>O(n)</code> for the map</td></tr>
+			<tr><td><code>m</code> range updates, then read all</td><td><code>O(n + m)</code></td><td><code>O(n)</code></td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 10</span>Check yourself</h2>
+	<p>Answer out loud before you open each one.</p>
+	<details class="recall"><summary><span>Write the sum of <code>a[l..r]</code> in terms of <code>p</code>, and say why <code>p</code> has one more cell than <code>a</code>.</span></summary><div class="a"><code>p[r+1] − p[l]</code>. The extra cell is <code>p[0] = 0</code>, the sum of no elements, so ranges starting at 0 need no special case.</div></details>
+	<details class="recall"><summary><span>In <code>subarraySum</code>, why must <code>seen</code> start as <code>{0: 1}</code>?</span></summary><div class="a">A subarray <code>a[0..r]</code> has sum <code>p[r+1] − p[0]</code>, and <code>p[0] = 0</code> is a prefix too. Without it, every subarray starting at index 0 is missed.</div></details>
+	<details class="recall"><summary><span>Why look up <code>seen[sum-k]</code> <em>before</em> doing <code>seen[sum]++</code>?</span></summary><div class="a">The lookup must see only prefixes that end strictly before the current position. Recording first would let the current prefix pair with itself, an empty subarray, which counts wrongly when <code>k = 0</code>.</div></details>
+	<details class="recall"><summary><span>To add 5 to <code>a[2..6]</code> with a difference array, which two cells change and how?</span></summary><div class="a"><code>d[2] += 5</code> and <code>d[7] -= 5</code>.</div></details>
+	<details class="recall"><summary><span>In the 2D query, why is <code>P[r1][c1]</code> added back?</span></summary><div class="a">The corner rectangle above and left of the query lies inside both strips you subtracted, so it was removed twice. Adding it once fixes the count.</div></details>
+
+	<div class="noai"><span class="label">Drill by hand · AI off</span>
+	<p>Do these with no assistant, no autocomplete, and no peeking at the code above. Paper is fine for the traces. Tick each one as you finish; your progress is saved on this device.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="drill-1" aria-label="Drill 1 done"><div><p><strong>Trace on paper.</strong> <code>a = [2 −1 3 0 4]</code>. Write <code>p</code>, then answer <code>sum(1, 3)</code> and <code>sum(0, 4)</code> using only <code>p</code>.</p>
+		<details class="recall"><summary><span>Check your trace</span></summary><div class="a"><code>p = [0 2 1 4 4 8]</code>. sum(1, 3) = p[4] − p[1] = 4 − 2 = 2. sum(0, 4) = p[5] − p[0] = 8.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-2" aria-label="Drill 2 done"><div><p><strong>Trace the counting trick.</strong> <code>a = [1 1 1]</code>, <code>k = 2</code>. Write <code>sum</code>, <code>seen</code>, and <code>count</code> after each element.</p>
+		<details class="recall"><summary><span>Check your trace</span></summary><div class="a">x=1: sum 1, seen[−1]=0, count 0, seen {0:1, 1:1}. x=1: sum 2, seen[0]=1, count 1, seen {0:1, 1:1, 2:1}. x=1: sum 3, seen[1]=1, count 2. Answer 2.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-3" aria-label="Drill 3 done"><div><p><strong>Blank file, timed: fifteen minutes.</strong> Write <code>prefix</code>, <code>rangeSum</code>, <code>subarraySum</code> and <code>applyUpdates</code> from memory. Test with an empty slice, one element, negative values, and a range update that ends at the last index.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-4" aria-label="Drill 4 done"><div><p><strong>2D by hand.</strong> For <code>g = [[1 2] [3 4]]</code> build the 3×3 <code>P</code> table on paper, then compute <code>rectSum(P, 1, 0, 1, 1)</code> with the formula.</p>
+		<details class="recall"><summary><span>Check your trace</span></summary><div class="a">P = [[0 0 0] [0 1 3] [0 4 10]]. rectSum = P[2][2] − P[1][2] − P[2][0] + P[1][0] = 10 − 3 − 0 + 0 = 7 = 3 + 4.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-5" aria-label="Drill 5 done"><div><p><strong>Explain it.</strong> In five sentences, explain why the difference array gives the right final values, using the people-passing-a-total picture.</p></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 11</span>Problems</h2>
+	<p>Do them in order. Give each one 30–45 minutes of honest effort before reading any hint. If you read a solution, close it, wait a day, then solve it again from scratch.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th></th><th>Problem</th><th>Where</th><th>Level</th><th>Why it's here</th></tr></thead>
+		<tbody>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1480" aria-label="Done"></td><td><a href="https://leetcode.com/problems/running-sum-of-1d-array/">1480. Running Sum of 1d Array</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Build <code>p</code>, nothing else.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-303" aria-label="Done"></td><td><a href="https://leetcode.com/problems/range-sum-query-immutable/">303. Range Sum Query – Immutable</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>§ 3, exactly.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-724" aria-label="Done"></td><td><a href="https://leetcode.com/problems/find-pivot-index/">724. Find Pivot Index</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Left sum vs right sum from one total.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1646" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1646">Static Range Sum Queries</a></td><td>CSES</td><td><span class="tag easy">Easy</span></td><td>The template with real input sizes and fast I/O.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-313B" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/313/B">313B. Ilya and Queries</a></td><td>Codeforces</td><td><span class="tag easy">1100</span></td><td>Prefix sum of a 0/1 array.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc122_c" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc122/tasks/abc122_c">ABC122 C. GeT AC</a></td><td>AtCoder</td><td><span class="tag easy">300 pts</span></td><td>Count a pattern in many ranges.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-433B" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/433/B">433B. Kuriyama Mirai's Stones</a></td><td>Codeforces</td><td><span class="tag easy">1200</span></td><td>Two prefix arrays: original and sorted.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-238" aria-label="Done"></td><td><a href="https://leetcode.com/problems/product-of-array-except-self/">238. Product of Array Except Self</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Prefix and suffix, with products.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-560" aria-label="Done"></td><td><a href="https://leetcode.com/problems/subarray-sum-equals-k/">560. Subarray Sum Equals K</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>§ 5, now alone.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1661" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1661">Subarray Sums II</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>The same, with negatives and big input.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-974" aria-label="Done"></td><td><a href="https://leetcode.com/problems/subarray-sums-divisible-by-k/">974. Subarray Sums Divisible by K</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Store remainders; watch the sign.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1662" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1662">Subarray Divisibility</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>The same idea, contest-sized.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-304" aria-label="Done"></td><td><a href="https://leetcode.com/problems/range-sum-query-2d-immutable/">304. Range Sum Query 2D – Immutable</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>§ 4, exactly.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1652" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1652">Forest Queries</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>2D prefix sums on a character grid.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1109" aria-label="Done"></td><td><a href="https://leetcode.com/problems/corporate-flight-bookings/">1109. Corporate Flight Bookings</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>§ 6, exactly.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-816B" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/816/B">816B. Karen and Coffee</a></td><td>Codeforces</td><td><span class="tag medium">1400</span></td><td>Difference array, then prefix sums on top.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-295A" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/295/A">295A. Greg and Array</a></td><td>Codeforces</td><td><span class="tag medium">1400</span></td><td>A difference array of difference arrays.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-1398C" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/1398/C">1398C. Good Subarrays</a></td><td>Codeforces</td><td><span class="tag hard">1600</span></td><td>Rewrite the condition until it becomes § 5.</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 12</span>Go deeper</h2>
+	<ul>
+		<li><a href="https://cses.fi/book/book.pdf"><em>Competitive Programmer's Handbook</em></a>, Antti Laaksonen — §9.1, “Static array queries” (prefix sums, including 2D), and §9.4, “Additional techniques”, for range updates with a difference array.</li>
+		<li><a href="https://usaco.guide/silver/prefix-sums">USACO Guide — Prefix Sums</a>, then its “More on Prefix Sums” page for 2D and difference arrays.</li>
+		<li><a href="https://pkg.go.dev/builtin#make">pkg.go.dev — <code>make</code></a>. Why <code>make([]int, n+1)</code> gives you zeroed cells, which both <code>p[0]</code> and <code>d</code> rely on.</li>
+	</ul>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've read this lesson and done the drills.</label>
+
+	<nav class="pager" aria-label="Lessons">
+		<a class="prev" href="06-sliding-window.html"><small>Previous</small>06 · Sliding window</a>
+		<a class="next" href="08-binary-search.html"><small>Next</small>08 · Binary search</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+<script>
+(function () {
+	const W = 40, G = 5, X0 = 60;
+	const cx = (i) => X0 + i * (W + G);          // left edge of a[i]
+	const bx = (i) => cx(i) - G / 2;              // boundary before a[i]
+	const DEAD = { fill: 'wash', stroke: 'rule', color: 'muted' };
+	const par = (x) => (x < 0 ? `(${x})` : x); // 3 − (−1), not 3 − -1
+	const ints = (s) => s.trim().split(/[\s,]+/).filter(Boolean).map(Number);
+	// a horizontal bracket over cells l..r (by left-edge function f)
+	const bracket = (s, key, x1, x2, y, color, label, up = true) => {
+		const d = up ? 6 : -6;
+		s.edge(key + 'm', x1, y, x2, y, { color, sw: 1.4 });
+		s.edge(key + 'l', x1, y, x1, y + d, { color, sw: 1.4 });
+		s.edge(key + 'r', x2, y, x2, y + d, { color, sw: 1.4 });
+		if (label !== undefined) s.text(key + 't', (x1 + x2) / 2, y - (up ? 10 : -12), label, { size: 11, fill: color, weight: 500 });
+	};
+
+	/* ---------- viz 1: build prefix sums, then answer a query ---------- */
+	function tracePrefix(input) {
+		const [arrPart, qPart] = input.split('|');
+		const a = ints(arrPart || '');
+		const q = ints(qPart || '');
+		if (!a.length || a.length > 10 || a.some((x) => !Number.isInteger(x)) || q.length !== 2 || q.some((x) => !Number.isInteger(x))) throw new Error('Use 1 to 10 whole numbers, then | and a query l r. e.g. 3 1 4 1 5 | 1 3');
+		const [l, r] = q;
+		if (l < 0 || r >= a.length || l > r) throw new Error(`Need 0 ≤ l ≤ r ≤ ${a.length - 1}.`);
+		const n = a.length;
+		const p = Array(n + 1).fill(null);
+		p[0] = 0;
+		const S = [];
+		const snap = (line, note, extra = {}) => S.push({ a, p: p.slice(), l, r, line, note, phase: 'build', i: null, ...extra });
+		snap(2, `<code>p[0] = 0</code>: the total of no elements. It sits before <code>a[0]</code>.`, { vars: { 'p[0]': 0 } });
+		for (let i = 0; i < n; i++) {
+			p[i + 1] = p[i] + a[i];
+			snap(4, `<code>p[${i + 1}] = p[${i}] + a[${i}] = ${p[i]} + ${par(a[i])} = ${p[i + 1]}</code>. One addition: the total so far, plus the next element.`, { i, vars: { i, [`p[${i + 1}]`]: p[i + 1] } });
+		}
+		snap(6, `Built in ${n} additions. Each <code>p[i]</code> is the total of everything to its left. Now a query: the sum of <code>a[${l}..${r}]</code>.`, { phase: 'ask', vars: { l, r } });
+		snap(12, `<code>p[${r + 1}] = ${p[r + 1]}</code> is the total of <code>a[0..${r}]</code>: everything up to and including <code>a[${r}]</code>. Too much: it includes the part before <code>l</code>.`, { phase: 'big', vars: { l, r, [`p[${r + 1}]`]: p[r + 1] } });
+		snap(12, l === 0
+			? `<code>p[0] = 0</code>: there is nothing before <code>a[0]</code> to remove. That is why <code>p[0]</code> exists.`
+			: `<code>p[${l}] = ${p[l]}</code> is the total of <code>a[0..${l - 1}]</code>: exactly the part we don't want.`, { phase: 'small', vars: { l, r, [`p[${r + 1}]`]: p[r + 1], [`p[${l}]`]: p[l] } });
+		snap(12, `<code>p[${r + 1}] − p[${l}] = ${p[r + 1]} − ${par(p[l])} = <b>${p[r + 1] - p[l]}</b></code>. Two lookups and one subtraction, whatever the length of the range.`, { phase: 'done', vars: { l, r, sum: p[r + 1] - p[l] } });
+		return S;
+	}
+	function renderPrefix(s, st) {
+		const n = st.a.length, ya = 50, yp = 190;
+		const q = st.phase !== 'build' && st.phase !== 'ask' ? st.phase : null;
+		const inQ = (i) => i >= st.l && i <= st.r;
+		s.text('a-lbl', X0 - 36, ya + W / 2, 'a', { size: 13, fill: 'muted', mono: true });
+		s.text('p-lbl', X0 - 36, yp + W / 2, 'p', { size: 13, fill: 'muted', mono: true });
+		s.array('a', st.a, {
+			x: X0, y: ya, w: W, h: W, gap: G,
+			style: (v, i) => {
+				if (st.phase === 'build') return i === st.i ? { fill: 'mark', sw: 2 } : st.i !== null && i < st.i ? DEAD : {};
+				if (st.phase === 'done') return inQ(i) ? { fill: 'greenWash', stroke: 'green', color: 'green', weight: 600 } : DEAD;
+				if (st.phase === 'small' && i < st.l) return { fill: 'redWash', stroke: 'red', color: 'red' };
+				return inQ(i) ? { fill: 'mark' } : {};
+			},
+		});
+		st.p.forEach((v, i) => {
+			let sty = {};
+			if (v === null) sty = { stroke: 'rule', color: 'muted' };
+			else if (st.phase === 'build' && st.i !== null && i === st.i + 1) sty = { fill: 'greenWash', stroke: 'green', color: 'green', sw: 2, weight: 600 };
+			else if (st.phase === 'build' && st.i !== null && i === st.i) sty = { fill: 'blueWash', stroke: 'blue', color: 'blue' };
+			else if (q && i === st.r + 1) sty = { fill: 'mark', sw: 2, weight: 600 };
+			else if (q && q !== 'big' && i === st.l) sty = { fill: 'redWash', stroke: 'red', color: 'red', sw: 2, weight: 600 };
+			s.cell(`p:${i}`, bx(i) - W / 2, yp, v === null ? '' : v, { w: W, h: W, ...sty });
+			s.text(`pi:${i}`, bx(i), yp + W + 14, i, { size: 10, fill: 'muted' });
+		});
+		if (st.phase === 'build' && st.i !== null) {
+			s.edge('in-a', cx(st.i) + W / 2, ya + W + 22, bx(st.i + 1), yp - 4, { color: 'green', arrow: true, sw: 1.4 });
+		}
+		if (st.phase !== 'build') bracket(s, 'q', cx(st.l), cx(st.r) + W, ya - 12, st.phase === 'done' ? 'green' : 'ink', st.phase === 'done' ? `sum ${st.p[st.r + 1] - st.p[st.l]}` : `a[${st.l}..${st.r}] = ?`);
+		if (q) bracket(s, 'big', cx(0), cx(st.r) + W, ya + W + 30, 'ink', `p[${st.r + 1}] covers this`, false);
+		if (q && q !== 'big' && st.l > 0) bracket(s, 'small', cx(0), cx(st.l - 1) + W, ya + W + 52, 'red', `p[${st.l}]`, false);
+	}
+	Viz.player('#viz-prefix', {
+		width: 560, height: 260,
+		label: 'Building a prefix sum array, then answering a range query with two lookups',
+		code: `
+func prefix(a []int) []int {
+	p := make([]int, len(a)+1)
+	for i, x := range a {
+		p[i+1] = p[i] + x
+	}
+	return p
+}
+
+// sum of a[l..r], both ends included
+func rangeSum(p []int, l, r int) int {
+	// everything up to r, minus everything before l
+	return p[r+1] - p[l]
+}`,
+		input: { label: 'Numbers | l r', value: '3 1 4 1 5 9 2 6 | 2 5' },
+		build: tracePrefix,
+		render: renderPrefix,
+	});
+
+	/* ---------- viz 2: count subarrays with sum k (prefix sums + hash map) ---------- */
+	function traceCount(input) {
+		const [arrPart, kPart] = input.split('|');
+		const a = ints(arrPart || '');
+		const k = Number((kPart || '').trim());
+		if (!a.length || a.length > 9 || a.some((x) => !Number.isInteger(x)) || !(kPart || '').trim() || !Number.isInteger(k)) throw new Error('Use 1 to 9 whole numbers, then | and k. e.g. 1 2 1 -1 2 | 3');
+		const S = [];
+		const seen = new Map([[0, [0]]]); // prefix value -> list of prefix indices with that value
+		let sum = 0, count = 0;
+		const mapView = () => [...seen].sort((x, y) => x[0] - y[0]).map(([v, idx]) => [v, idx.length]);
+		const snap = (line, note, extra = {}) => S.push({ a, seen: mapView(), line, note, cur: null, look: null, hits: [], rec: null, vars: { k, sum, count }, ...extra });
+		snap(2, `Before any element, the empty prefix has sum 0: <code>seen = {0: 1}</code>. It lets subarrays that start at index 0 be counted.`);
+		a.forEach((x, r) => {
+			sum += x;
+			const want = sum - k;
+			const starts = seen.get(want) || [];
+			count += starts.length;
+			const hits = starts.map((i) => [i, r]);
+			snap([5, 6], starts.length
+				? `<code>sum = ${sum}</code>. A subarray ending at ${r} sums to ${k} if it starts after a prefix with sum <code>${sum} − ${par(k)} = ${want}</code>. <code>seen[${want}] = ${starts.length}</code>, so ${starts.length === 1 ? 'one subarray' : starts.length + ' subarrays'} found: ${hits.map(([i, j]) => `<code>a[${i}..${j}]</code>`).join(', ')}. count = ${count}.`
+				: `<code>sum = ${sum}</code>. We need an earlier prefix with sum <code>${sum} − ${par(k)} = ${want}</code>. <code>seen[${want}] = 0</code>: no subarray ending at ${r} works.`,
+				{ cur: r, look: want, hits });
+			const list = seen.get(sum) || [];
+			list.push(r + 1);
+			seen.set(sum, list);
+			snap(7, `Now record this prefix: <code>seen[${sum}]++</code> → ${list.length}. Later elements can start their subarrays after it.`, { cur: r, rec: sum });
+		});
+		snap(9, `Done: <b>${count}</b> subarray${count === 1 ? '' : 's'} sum to ${k}. One pass, one map lookup per element, and negative numbers were no problem.`);
+		return S;
+	}
+	function renderCount(s, st) {
+		const ya = 70;
+		s.array('a', st.a, {
+			x: X0, y: ya, w: W, h: W, gap: G,
+			style: (v, i) => (i === st.cur ? { fill: 'mark', sw: 2 } : st.cur !== null && i > st.cur ? { color: 'muted', stroke: 'rule' } : {}),
+		});
+		st.hits.forEach(([i, j], h) => bracket(s, `hit${h}`, cx(i), cx(j) + W, ya - 12 - h * 18, 'green', h === st.hits.length - 1 ? `sum ${st.vars.k}` : undefined));
+		// the map, keyed by prefix value so new keys slide into place
+		const my = ya + W + 76;
+		s.text('m-t', X0 + 90, my - 36, 'seen: prefix sum → count', { size: 11, fill: 'muted' });
+		st.seen.forEach(([v, c], k) => {
+			const x = X0 + k * (W + G);
+			let sty = { fill: 'blueWash', stroke: 'blue', color: 'blue' };
+			if (st.look === v) sty = { fill: 'greenWash', stroke: 'green', color: 'green', sw: 2, weight: 600 };
+			if (st.rec === v) sty = { fill: 'mark', sw: 2, weight: 600 };
+			s.text(`mk:${v}`, x + W / 2, my - 12, v, { size: 12, fill: 'ink', mono: true });
+			s.cell(`m:${v}`, x, my, c, { w: W, h: 34, ...sty });
+		});
+		if (st.look !== null && !st.seen.some(([v]) => v === st.look)) {
+			const x = X0 + st.seen.length * (W + G);
+			s.text('miss-k', x + W / 2, my - 12, st.look, { size: 12, fill: 'red', mono: true });
+			s.cell('miss', x, my, 0, { w: W, h: 34, fill: 'redWash', stroke: 'red', color: 'red', sw: 2 });
+		}
+	}
+	Viz.player('#viz-count', {
+		width: 560, height: 240,
+		label: 'Counting subarrays with sum k using prefix sums and a hash map',
+		code: `
+func subarraySum(a []int, k int) int {
+	seen := map[int]int{0: 1}
+	count, sum := 0, 0
+	for _, x := range a {
+		sum += x
+		count += seen[sum-k]
+		seen[sum]++
+	}
+	return count
+}`,
+		input: { label: 'Numbers | k', value: '1 2 1 -1 2 | 3' },
+		build: traceCount,
+		render: renderCount,
+	});
+
+	/* ---------- viz 3: difference array range updates ---------- */
+	function traceDiff(input) {
+		const [nPart, uPart] = input.split('|');
+		const n = Number((nPart || '').trim());
+		if (!Number.isInteger(n) || n < 1 || n > 10) throw new Error('Start with n from 1 to 10, then | and updates "l r v" separated by commas. e.g. 6 | 1 3 2, 2 5 -1');
+		const ups = (uPart || '').split(',').map((u) => ints(u)).filter((u) => u.length);
+		if (!ups.length || ups.length > 4 || ups.some((u) => u.length !== 3 || u.some((x) => !Number.isInteger(x)))) throw new Error('Give 1 to 4 updates, each "l r v", separated by commas. e.g. 6 | 1 3 2, 2 5 -1');
+		for (const [l, r] of ups) if (l < 0 || r >= n || l > r) throw new Error(`Each update needs 0 ≤ l ≤ r ≤ ${n - 1}.`);
+		const d = Array(n + 1).fill(0);
+		const out = Array(n).fill(null);
+		const S = [];
+		const snap = (line, note, extra = {}) => S.push({ n, d: d.slice(), out: out.slice(), line, note, up: null, i: null, done: false, ...extra });
+		snap(2, `<code>d</code> starts as ${n + 1} zeros: one cell per element, plus a spare at index ${n} so <code>r + 1</code> never falls off the end.`, { vars: { n } });
+		ups.forEach(([l, r, v], u) => {
+			d[l] += v;
+			d[r + 1] -= v;
+			snap([4, 5], `Update ${u + 1}: add ${v} to <code>a[${l}..${r}]</code>. Write <code>d[${l}] += ${v}</code> (the running total picks it up at ${l}) and <code>d[${r + 1}] −= ${v}</code> (and drops it after ${r}). Two writes, whatever the range length.`, { up: [l, r, v], vars: { l, r, v } });
+		});
+		let run = 0;
+		for (let i = 0; i < n; i++) {
+			run += d[i];
+			out[i] = run;
+			snap([10, 11], `Sweep: <code>run += d[${i}]</code> → ${run}, so <code>a[${i}] = ${run}</code>. ${d[i] > 0 ? `A range starts here (+${d[i]}).` : d[i] < 0 ? `A range ends just before here (${d[i]}).` : d[i] === 0 && i > 0 ? 'Nothing starts or ends here, so the total carries over.' : ''}`, { i, vars: { i, run } });
+		}
+		snap(13, `Done. ${ups.length > 1 ? `${ups.length} updates cost two writes each` : 'The update cost two writes'}, and one <code>O(n)</code> sweep produced the whole array.`, { done: true });
+		return S;
+	}
+	function renderDiff(s, st) {
+		const yd = 60, yo = 170;
+		s.text('d-lbl', X0 - 36, yd + W / 2, 'd', { size: 13, fill: 'muted', mono: true });
+		s.text('o-lbl', X0 - 36, yo + W / 2, 'a', { size: 13, fill: 'muted', mono: true });
+		s.array('d', st.d, {
+			x: X0, y: yd, w: W, h: W, gap: G,
+			style: (v, i) => {
+				if (st.up && i === st.up[0]) return { fill: 'greenWash', stroke: 'green', color: 'green', sw: 2, weight: 600 };
+				if (st.up && i === st.up[1] + 1) return { fill: 'redWash', stroke: 'red', color: 'red', sw: 2, weight: 600 };
+				if (st.i !== null && i === st.i) return { fill: 'mark', sw: 2 };
+				if (st.i !== null && i < st.i) return DEAD;
+				if (i === st.n) return { stroke: 'rule', color: st.done || st.i !== null ? 'muted' : 'ink' };
+				return {};
+			},
+		});
+		s.text('spare', cx(st.n) + W / 2, yd + W + 28, 'spare', { size: 10, fill: 'muted' });
+		if (st.up) {
+			const [l, r, v] = st.up;
+			bracket(s, 'up', cx(l), cx(r) + W, yd - 12, 'blue', `add ${v} to ${l}..${r}`);
+		}
+		st.out.forEach((v, i) => {
+			const sty = v === null ? { stroke: 'rule', color: 'muted' } : st.done ? { fill: 'greenWash', stroke: 'green', color: 'green', weight: 600 } : i === st.i ? { fill: 'greenWash', stroke: 'green', color: 'green', sw: 2, weight: 600 } : {};
+			s.cell(`o:${i}`, cx(i), yo, v === null ? '' : v, { w: W, h: W, ...sty });
+		});
+		if (st.i !== null && !st.done) s.edge('flow', cx(st.i) + W / 2, yd + W + 38, cx(st.i) + W / 2, yo - 4, { color: 'green', arrow: true, sw: 1.4 });
+	}
+	Viz.player('#viz-diff', {
+		width: 560, height: 230,
+		label: 'Difference array: range updates with two writes, then one sweep',
+		code: `
+func applyUpdates(n int, ups []update) []int {
+	d := make([]int, n+1)
+	for _, u := range ups {
+		d[u.l] += u.v
+		d[u.r+1] -= u.v
+	}
+	a := make([]int, n)
+	run := 0
+	for i := range n {
+		run += d[i]
+		a[i] = run
+	}
+	return a
+}`,
+		input: { label: 'n | updates l r v', value: '8 | 1 4 3, 2 6 -1, 0 2 2' },
+		build: traceDiff,
+		render: renderDiff,
+	});
+})();
+</script>
+</body>
+</html>

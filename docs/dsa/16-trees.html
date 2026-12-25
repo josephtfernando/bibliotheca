@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Binary trees &amp; traversals — Bibliotheca</title>
+<meta name="description" content="Binary trees from first principles: vocabulary, a TreeNode in Go, pre/in/post-order DFS with the recursion stack, level-order BFS with the queue, and the height, diameter and path-sum patterns. With step-through animations.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="dsa/16-trees">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Data structures &amp; algorithms</a> / Part V / Lesson 16</p>
+
+	<header class="hero">
+		<p class="kicker">Lesson 16 · Trees</p>
+		<h1>Binary trees &amp; traversals</h1>
+		<p class="dek">The shape behind file systems, parsers and half of all interview questions, and the four ways to walk it that solve most of them.</p>
+		<div class="meta"><span>Reading ≈ 30 min</span><span>Practice ≈ 5 h</span><span>Needs: <a href="14-recursion.html">Recursion</a>, <a href="12-stacks-queues.html">Stacks &amp; queues</a></span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>The idea</h2>
+	<p>Open the folders on your computer. One folder at the top holds a few folders, each of those holds a few more, and so on down to folders with nothing inside. Each folder has exactly one folder it sits in, and you can't go round in a circle. That shape is a <strong>tree</strong>.</p>
+
+	<figure>
+		<svg class="illus draw" viewBox="0 0 640 230" aria-labelledby="fig1">
+			<title id="fig1">A binary tree of seven nodes labelled with root, leaf, depth and height, and one subtree circled</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round">
+				<line x1="243" y1="40" x2="177" y2="90"/><line x1="257" y1="40" x2="323" y2="90"/>
+				<line x1="164" y1="104" x2="126" y2="150"/><line x1="176" y1="104" x2="214" y2="150"/>
+				<line x1="336" y1="104" x2="374" y2="150"/>
+				<line x1="380" y1="164" x2="380" y2="200"/>
+				<circle cx="250" cy="32" r="11"/>
+				<circle cx="170" cy="97" r="11"/><circle cx="330" cy="97" r="11"/>
+				<circle cx="120" cy="157" r="11"/><circle cx="220" cy="157" r="11"/><circle cx="380" cy="157" r="11"/>
+				<circle cx="380" cy="211" r="11" stroke="#0000ee"/>
+				<ellipse cx="358" cy="150" rx="52" ry="76" stroke="#0000ee"/>
+				<line x1="470" y1="32" x2="470" y2="211" stroke="#c8102e"/><polyline points="464,40 470,32 476,40" stroke="#c8102e"/><polyline points="464,203 470,211 476,203" stroke="#c8102e"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif" text-anchor="middle">
+				<text x="250" y="36">1</text><text x="170" y="101">2</text><text x="330" y="101">3</text><text x="120" y="161">4</text><text x="220" y="161">5</text><text x="380" y="161">6</text><text x="380" y="215">7</text>
+				<text x="300" y="20">root</text>
+				<text x="120" y="190">leaf</text><text x="220" y="190">leaf</text>
+				<text x="430" y="104" fill="#0000ee">subtree of 3</text>
+				<text x="520" y="126" fill="#c8102e">height 3</text>
+				<text x="40" y="36">depth 0</text><text x="40" y="101">depth 1</text><text x="40" y="161">depth 2</text><text x="40" y="215">depth 3</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — Depth counts edges down from the root. Height counts edges on the longest path down to a leaf. Every node is the root of its own subtree.</figcaption>
+	</figure>
+
+	<p>In a <strong>binary tree</strong> each node has at most two children, called <em>left</em> and <em>right</em>. The words you need:</p>
+	<ul>
+		<li><strong>root</strong>: the one node with no parent, at the top. <strong>leaf</strong>: a node with no children.</li>
+		<li><strong>parent</strong>, <strong>child</strong>: the node directly above, the nodes directly below.</li>
+		<li><strong>subtree</strong>: a node together with everything below it. Every subtree is itself a binary tree; that is why recursion fits trees so well.</li>
+		<li><strong>depth</strong> of a node: how many edges from the root down to it. <strong>height</strong> of a tree: how many edges on the longest path from the root down to a leaf.</li>
+	</ul>
+	<div class="note"><span class="label">Watch the convention</span>
+	<p>LeetCode's “maximum depth” counts <em>nodes</em> on the longest path, not edges: the tree in Fig. 1 has max depth 4 and height 3. Read each problem's definition and check it against the first example.</p></div>
+	<p>In Go a node is a struct with two pointers. A <code>nil</code> pointer means “no child here”, and a <code>nil</code> root is the empty tree:</p>
+<pre><code class="language-go">type TreeNode struct {
+	Val         int
+	Left, Right *TreeNode
+}</code></pre>
+
+	<h2><span class="section-no">§ 2</span>Watch it: one walk, three orders</h2>
+	<p>A <strong>traversal</strong> visits every node once. The depth-first one is three lines of recursion: handle this node, walk the left subtree, walk the right subtree. The only question is <em>when</em> you handle the node, and that gives the three orders (recall <code>down</code> and <code>up</code> from <a href="14-recursion.html">lesson 14</a>):</p>
+	<ul>
+		<li><strong>pre-order</strong>: the node <em>before</em> its children (on the way down);</li>
+		<li><strong>in-order</strong>: <em>between</em> left and right;</li>
+		<li><strong>post-order</strong>: <em>after</em> both children (on the way back up).</li>
+	</ul>
+	<p>Below, one walk fills all three lists at once. The amber nodes are the recursion stack: the path of calls waiting for a child to finish.</p>
+	<div id="viz-dfs"></div>
+	<p>Two things to notice. In-order output reads the nodes left to right, exactly as they sit across the page; in a binary search tree (<a href="17-bst.html">next lesson</a>) that means sorted order. And a node finishes (green) only after its whole subtree has; post-order is the order in which subtrees finish, which is when you can combine the answers of both children.</p>
+
+	<h2><span class="section-no">§ 3</span>The code</h2>
+<pre><code class="language-go">func dfs(n *TreeNode, pre, in, post *[]int) {
+	if n == nil {
+		return
+	}
+	*pre = append(*pre, n.Val) // pre-order: before the children
+	dfs(n.Left, pre, in, post)
+	*in = append(*in, n.Val) // in-order: between them
+	dfs(n.Right, pre, in, post)
+	*post = append(*post, n.Val) // post-order: after both
+}</code></pre>
+	<p>In practice you write one order at a time, usually with a closure so the result slice needs no pointer:</p>
+<pre><code class="language-go">func inorder(root *TreeNode) []int {
+	var out []int
+	var walk func(n *TreeNode)
+	walk = func(n *TreeNode) {
+		if n == nil {
+			return
+		}
+		walk(n.Left)
+		out = append(out, n.Val)
+		walk(n.Right)
+	}
+	walk(root)
+	return out
+}</code></pre>
+	<p>Three details carry the correctness:</p>
+	<ol>
+		<li><strong>The base case is the empty tree, <code>n == nil</code>.</strong> Then leaves need no special case: they just call on two <code>nil</code> children, which return at once. Checking <code>n.Left != nil</code> before every call works too, but is more code and more bugs.</li>
+		<li><strong>Pass a pointer, or close over the slice.</strong> <code>append</code> may return a new slice header. If <code>dfs</code> took <code>[]int</code> by value, the caller would never see the appended values.</li>
+		<li><strong>Space is the height, not the size.</strong> The stack holds one root-to-node path: <code>O(h)</code>. That is <code>O(log n)</code> for a bushy tree and <code>O(n)</code> for a tree that is one long chain.</li>
+	</ol>
+	<p>For <code>[1 2 3 4 5 null 6]</code> (the default above) the orders are pre <code>1 2 4 5 3 6</code>, in <code>4 2 5 1 3 6</code>, post <code>4 5 2 6 3 1</code>.</p>
+
+	<h2><span class="section-no">§ 4</span>Level order: breadth-first with a queue</h2>
+	<p>Sometimes you need the tree <em>row by row</em>: the nodes at depth 0, then depth 1, and so on. Recursion goes deep first, so it can't do this directly. A queue (<a href="12-stacks-queues.html">lesson 12</a>) can: take a node from the front, put its children at the back. Children always join behind everyone already waiting, so a whole level leaves the queue before any of the next level does. This is <strong>breadth-first search</strong> (BFS).</p>
+	<div id="viz-bfs"></div>
+<pre><code class="language-go">func levelOrder(root *TreeNode) [][]int {
+	var levels [][]int
+	if root == nil {
+		return levels
+	}
+	queue := []*TreeNode{root}
+	for len(queue) &gt; 0 {
+		var level []int
+		for range len(queue) { // exactly the nodes that were queued before this level began
+			n := queue[0]
+			queue = queue[1:]
+			level = append(level, n.Val)
+			if n.Left != nil {
+				queue = append(queue, n.Left)
+			}
+			if n.Right != nil {
+				queue = append(queue, n.Right)
+			}
+		}
+		levels = append(levels, level)
+	}
+	return levels
+}</code></pre>
+	<p>The trick is <code>for range len(queue)</code>: the length is read <em>once</em>, when the level starts, so the loop takes exactly the nodes of this level and leaves the children it adds for the next round. The queue holds at most one level plus part of the next, so space is <code>O(w)</code>, where <code>w</code> is the widest level.</p>
+
+	<h2><span class="section-no">§ 5</span>Three patterns that solve most tree problems</h2>
+	<p>Almost every tree problem is one of two moves, or both. Ask: does a node need information from its <em>children</em> (return it up), or from its <em>ancestors</em> (pass it down)?</p>
+	<p><strong>Return up: height.</strong> A tree's height is one more than its taller subtree. The node can't answer until both children have, so this is post-order. Trust the function (lesson 14) on each child:</p>
+<pre><code class="language-go">// height counts nodes on the longest root-to-leaf path (LeetCode's "max depth").
+func height(n *TreeNode) int {
+	if n == nil {
+		return 0
+	}
+	return 1 + max(height(n.Left), height(n.Right))
+}</code></pre>
+	<p><strong>Pass down: path sum.</strong> Is there a root-to-leaf path whose values add up to <code>target</code>? Each node subtracts its own value and hands what is left to its children. The information flows from ancestors, so the work happens before the calls: pre-order.</p>
+<pre><code class="language-go">func hasPathSum(n *TreeNode, target int) bool {
+	if n == nil {
+		return false
+	}
+	target -= n.Val // pass what is left down to the children
+	if n.Left == nil &amp;&amp; n.Right == nil {
+		return target == 0
+	}
+	return hasPathSum(n.Left, target) || hasPathSum(n.Right, target)
+}</code></pre>
+	<p><strong>Return one thing, record another: diameter.</strong> The <strong>diameter</strong> is the number of edges on the longest path between any two nodes. That path bends at some highest node, and its length there is (height of left) + (height of right). So compute heights as before, and at every node, on the side, update the best bend seen so far. The function returns what the <em>parent</em> needs (a height), while the answer the <em>problem</em> needs goes into a variable outside.</p>
+<pre><code class="language-go">func diameter(root *TreeNode) int {
+	best := 0
+	var h func(n *TreeNode) int
+	h = func(n *TreeNode) int {
+		if n == nil {
+			return 0
+		}
+		l, r := h(n.Left), h(n.Right)
+		best = max(best, l+r) // the longest path that bends at n
+		return 1 + max(l, r)  // what the parent needs: my height
+	}
+	h(root)
+	return best
+}</code></pre>
+	<p>This “return one thing, record another” shape is behind balanced-tree checks, the maximum path sum, and many tree DP problems. Learn it now.</p>
+
+	<h2><span class="section-no">§ 6</span>Building a tree to test with</h2>
+	<p>LeetCode writes trees as a level-order list with <code>null</code> for missing children: <code>[1,2,3,null,5]</code> is 1 with children 2 and 3, and 5 as 2's right child. To run your solutions locally, you need the same builder. It is BFS again: a queue of nodes waiting for their children, and an index into the values.</p>
+<pre><code class="language-go">const null = math.MinInt // marks a missing child in level-order input
+
+// build makes a tree from level-order values, LeetCode style:
+// [1, 2, 3, null, 5] is 1 with children 2 and 3, and 5 as 2's right child.
+func build(vals []int) *TreeNode {
+	if len(vals) == 0 || vals[0] == null {
+		return nil
+	}
+	root := &amp;TreeNode{Val: vals[0]}
+	queue := []*TreeNode{root}
+	i := 1
+	for len(queue) &gt; 0 &amp;&amp; i &lt; len(vals) {
+		n := queue[0]
+		queue = queue[1:]
+		if i &lt; len(vals) &amp;&amp; vals[i] != null {
+			n.Left = &amp;TreeNode{Val: vals[i]}
+			queue = append(queue, n.Left)
+		}
+		i++
+		if i &lt; len(vals) &amp;&amp; vals[i] != null {
+			n.Right = &amp;TreeNode{Val: vals[i]}
+			queue = append(queue, n.Right)
+		}
+		i++
+	}
+	return root
+}</code></pre>
+	<p>Note that a <code>null</code> doesn't get children of its own listed: only real nodes join the queue. Keep this in a file you copy into every tree exercise, and test each solution on <code>nil</code>, a single node, a chain, and the problem's examples.</p>
+	<p>The recursion can be replaced with an explicit stack. The iterative in-order walk is worth knowing, because it lets you stop early (the k-th smallest) and is asked in interviews:</p>
+<pre><code class="language-go">func inorderIter(root *TreeNode) []int {
+	var out []int
+	var stack []*TreeNode
+	n := root
+	for n != nil || len(stack) &gt; 0 {
+		for n != nil { // go as far left as possible, remembering the way back
+			stack = append(stack, n)
+			n = n.Left
+		}
+		n = stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		out = append(out, n.Val)
+		n = n.Right
+	}
+	return out
+}</code></pre>
+
+	<h2><span class="section-no">§ 7</span>Recognising it, and the usual bugs</h2>
+	<ul>
+		<li><strong>“Per level”, “right side view”, “minimum depth”, “nearest”</strong>: BFS. <strong>Anything about subtrees, heights, paths, or comparing two trees</strong>: DFS, usually post-order.</li>
+		<li><strong>“Is the tree balanced / symmetric / the same as another?”</strong>: a recursive function that returns a value for each subtree and combines both.</li>
+		<li><strong>Bug: dereferencing nil.</strong> <code>n.Left.Val</code> panics when there is no left child. Make <code>nil</code> the base case and let the recursion handle it.</li>
+		<li><strong>Bug: leaf test wrong.</strong> A path must end at a leaf, where <em>both</em> children are <code>nil</code>. Checking <code>n == nil</code> instead counts a path that stops at a node with one child.</li>
+		<li><strong>Bug: a global that leaks between test cases.</strong> On LeetCode, a package-level <code>best</code> keeps its value from the previous test. Declare it inside the function, as in <code>diameter</code>.</li>
+		<li><strong>Bug: edges vs nodes</strong> in height and diameter. Decide which one the problem counts before writing <code>return 0</code> or <code>return -1</code>.</li>
+	</ul>
+
+	<h2><span class="section-no">§ 8</span>Complexity</h2>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Operation</th><th>Time</th><th>Extra space</th></tr></thead>
+		<tbody>
+			<tr><td>Any DFS traversal, height, diameter, path sum</td><td><code>O(n)</code></td><td><code>O(h)</code> stack</td></tr>
+			<tr><td>Level-order BFS</td><td><code>O(n)</code></td><td><code>O(w)</code> queue</td></tr>
+			<tr><td>Build from a level-order list</td><td><code>O(n)</code></td><td><code>O(w)</code></td></tr>
+		</tbody>
+	</table></div>
+	<p><code>h</code> is between about log₂ n (balanced) and <code>n − 1</code> (a chain); <code>w</code> can be up to about <code>n/2</code> (the bottom row of a full tree). Every node is visited a constant number of times, so all of these are linear.</p>
+
+	<h2><span class="section-no">§ 9</span>Check yourself</h2>
+	<p>Answer out loud before you open each one.</p>
+	<details class="recall"><summary><span>Which traversal outputs a node after both its subtrees, and why is it the one for height?</span></summary><div class="a">Post-order. A node's height depends on its children's heights, so it can only be computed once both children are finished.</div></details>
+	<details class="recall"><summary><span>Pre-order is <code>1 2 4 5 3 6</code> and in-order is <code>4 2 5 1 3 6</code>. What is the root, and what is in its left subtree?</span></summary><div class="a">Pre-order starts with the root: 1. In in-order, everything left of the 1 is in the left subtree: <code>4 2 5</code>. That is how LeetCode 105 rebuilds a tree.</div></details>
+	<details class="recall"><summary><span>Why does <code>levelOrder</code> read <code>len(queue)</code> before the inner loop rather than checking it each time?</span></summary><div class="a">Children are appended during the loop. Reading the length once fixes how many nodes belong to the current level; otherwise the loop would run on into the next level and the levels would merge.</div></details>
+	<details class="recall"><summary><span>In <code>diameter</code>, why does the function return a height and not the diameter?</span></summary><div class="a">The parent needs heights to compute its own bend. The diameter is a different quantity, recorded in <code>best</code> as each node is finished.</div></details>
+	<details class="recall"><summary><span>What is the stack depth of a recursive traversal on a chain of 10⁵ nodes, and is that a problem in Go?</span></summary><div class="a">About 10⁵ frames. Fine in Go, whose stacks grow up to 1 GB; a classic crash in Python's default limit of 1000.</div></details>
+
+	<div class="noai"><span class="label">Drill by hand · AI off</span>
+	<p>Do these with no assistant, no autocomplete, and no peeking at the code above. Paper is fine for the traces. Tick each one as you finish; your progress is saved on this device.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="drill-1" aria-label="Drill 1 done"><div><p><strong>Trace on paper.</strong> Draw the tree <code>[5, 4, 8, 11, null, 13, 4, 7, 2, null, null, null, 1]</code>. Write its pre-, in- and post-order, and its levels.</p>
+		<details class="recall"><summary><span>Check your trace</span></summary><div class="a">5 has children 4 and 8; 4's left is 11; 8 has 13 and 4; 11 has 7 and 2; the lower 4 has right child 1. Pre <code>5 4 11 7 2 8 13 4 1</code>; in <code>7 11 2 4 5 13 8 4 1</code>; post <code>7 2 11 4 13 1 4 8 5</code>; levels <code>[5] [4 8] [11 13 4] [7 2 1]</code>.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-2" aria-label="Drill 2 done"><div><p><strong>Blank file, twenty minutes.</strong> Write <code>TreeNode</code>, <code>build</code>, and the three recursive traversals from memory. Check your output against drill 1, then against <code>nil</code> and a single node.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-3" aria-label="Drill 3 done"><div><p><strong>BFS from memory.</strong> Write <code>levelOrder</code>. Then change two lines to get the right side view: the last value of each level.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-4" aria-label="Drill 4 done"><div><p><strong>Down and up.</strong> Write <code>height</code>, <code>hasPathSum</code> and <code>diameter</code>. On the tree from drill 1, the answers should be 4, <code>true</code> for target 22, and 6.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-5" aria-label="Drill 5 done"><div><p><strong>Without recursion.</strong> Write <code>inorderIter</code> from memory, then a pre-order version with an explicit stack (push right before left: why?).</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-6" aria-label="Drill 6 done"><div><p><strong>Explain it.</strong> In five sentences, explain the difference between passing information down and returning it up, with one example of each.</p></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 10</span>Problems</h2>
+	<p>Do them in order. Give each one 30–45 minutes of honest effort before reading any hint. Before coding, say which order you'll use and whether information flows up or down.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th></th><th>Problem</th><th>Where</th><th>Level</th><th>Why it's here</th></tr></thead>
+		<tbody>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-104" aria-label="Done"></td><td><a href="https://leetcode.com/problems/maximum-depth-of-binary-tree/">104. Maximum Depth of Binary Tree</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Return up, in one line.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-94" aria-label="Done"></td><td><a href="https://leetcode.com/problems/binary-tree-inorder-traversal/">94. Binary Tree Inorder Traversal</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Recursive, then iterative.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-226" aria-label="Done"></td><td><a href="https://leetcode.com/problems/invert-binary-tree/">226. Invert Binary Tree</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Swap, and trust the function.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-100" aria-label="Done"></td><td><a href="https://leetcode.com/problems/same-tree/">100. Same Tree</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Walk two trees at once.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-101" aria-label="Done"></td><td><a href="https://leetcode.com/problems/symmetric-tree/">101. Symmetric Tree</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Two trees again, mirrored.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-112" aria-label="Done"></td><td><a href="https://leetcode.com/problems/path-sum/">112. Path Sum</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Pass down, and the leaf test.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-543" aria-label="Done"></td><td><a href="https://leetcode.com/problems/diameter-of-binary-tree/">543. Diameter of Binary Tree</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Return one thing, record another.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-110" aria-label="Done"></td><td><a href="https://leetcode.com/problems/balanced-binary-tree/">110. Balanced Binary Tree</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>The same shape, with an early “no”.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-102" aria-label="Done"></td><td><a href="https://leetcode.com/problems/binary-tree-level-order-traversal/">102. Binary Tree Level Order Traversal</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>§ 4 from memory.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-199" aria-label="Done"></td><td><a href="https://leetcode.com/problems/binary-tree-right-side-view/">199. Binary Tree Right Side View</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>BFS, keeping one value per level.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1448" aria-label="Done"></td><td><a href="https://leetcode.com/problems/count-good-nodes-in-binary-tree/">1448. Count Good Nodes in Binary Tree</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Pass the path maximum down.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-236" aria-label="Done"></td><td><a href="https://leetcode.com/problems/lowest-common-ancestor-of-a-binary-tree/">236. Lowest Common Ancestor of a Binary Tree</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Return up “found something here”.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-105" aria-label="Done"></td><td><a href="https://leetcode.com/problems/construct-binary-tree-from-preorder-and-inorder-traversal/">105. Construct Binary Tree from Preorder and Inorder</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>What each order tells you.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc138_d" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc138/tasks/abc138_d">ABC138 D. Ki</a></td><td>AtCoder</td><td><span class="tag medium">400 pts</span></td><td>Pass a running total down a general tree.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1674" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1674">Subordinates</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>Subtree sizes, returned up.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-580C" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/580/C">580C. Kefa and Park</a></td><td>Codeforces</td><td><span class="tag medium">1500</span></td><td>Pass a streak down, count leaves.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1131" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1131">Tree Diameter</a></td><td>CSES</td><td><span class="tag hard">Hard</span></td><td>§ 5's diameter on a general tree, n = 2·10⁵.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-124" aria-label="Done"></td><td><a href="https://leetcode.com/problems/binary-tree-maximum-path-sum/">124. Binary Tree Maximum Path Sum</a></td><td>LeetCode</td><td><span class="tag hard">Hard</span></td><td>Diameter's shape with weights and negatives.</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 11</span>Go deeper</h2>
+	<ul>
+		<li><a href="https://cses.fi/book/book.pdf"><em>Competitive Programmer's Handbook</em></a>, Antti Laaksonen — chapter 14, “Tree algorithms”: traversal (§14.1), the diameter (§14.2), and binary-tree orders (§14.4).</li>
+		<li><a href="https://usaco.guide/silver/intro-tree">USACO Guide — Introduction to Tree Algorithms</a>. Trees given as edge lists, the way contests give them.</li>
+		<li><a href="https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/">MIT 6.006 (Spring 2020)</a> — the lecture “Binary Trees, Part 1”. Traversal order, subtrees and heights, done carefully.</li>
+	</ul>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've read this lesson and done the drills.</label>
+
+	<nav class="pager" aria-label="Lessons">
+		<a class="prev" href="15-backtracking.html"><small>Previous</small>15 · Backtracking</a>
+		<a class="next" href="17-bst.html"><small>Next</small>17 · Binary search trees</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+<script>
+(function () {
+	/* ---------- shared: build a tree from a LeetCode-style level-order list ---------- */
+	function parseTree(input) {
+		const tok = String(input).trim().replace(/^\[|\]$/g, '').split(/[\s,]+/).filter(Boolean);
+		const vals = tok.map((t) => (/^(null|_|-)$/i.test(t) ? null : Number(t)));
+		if (!vals.length || vals[0] === null || vals.some((v) => v !== null && (!Number.isInteger(v) || Math.abs(v) > 99)))
+			throw new Error('Level order, null or _ for a gap, values −99 to 99. e.g. 1 2 3 4 5 _ 6');
+		let id = 0;
+		const root = { id: id++, v: vals[0], left: null, right: null };
+		const q = [root];
+		let i = 1;
+		while (q.length && i < vals.length) {
+			const n = q.shift();
+			if (i < vals.length && vals[i] !== null) q.push((n.left = { id: id++, v: vals[i], left: null, right: null }));
+			i++;
+			if (i < vals.length && vals[i] !== null) q.push((n.right = { id: id++, v: vals[i], left: null, right: null }));
+			i++;
+		}
+		if (id > 10) throw new Error('Keep it to 10 nodes or fewer so it fits on a phone.');
+		return root;
+	}
+	const depthOf = (n) => (n ? 1 + Math.max(depthOf(n.left), depthOf(n.right)) : 0);
+	const GAP = 62;
+	// draws the tree; look(node) returns the style for each node
+	function drawTree(s, root, look) {
+		const count = (function c(x) { return x ? 1 + c(x.left) + c(x.right) : 0; })(root);
+		const pos = s.treeLayout(root, { width: Math.max(count, 3) * 50, top: 20, gap: GAP });
+		const walk = (x) => {
+			if (!x) return;
+			const p = pos.get(x.id);
+			for (const ch of [x.left, x.right]) if (ch) {
+				const q = pos.get(ch.id);
+				s.edge(`e:${ch.id}`, p.x, p.y, q.x, q.y, { r1: 18, r2: 18, color: 'rule', sw: 1.4 });
+			}
+			s.node(`n:${x.id}`, p.x, p.y, x.v, { r: 18, ...look(x) });
+			walk(x.left);
+			walk(x.right);
+		};
+		walk(root);
+		return { pos, width: Math.max(count, 3) * 50, bottom: 20 + (depthOf(root) - 1) * GAP + 18 };
+	}
+	function row(s, key, label, vals, x0, y, hot, style) {
+		s.text(`${key}-l`, x0 - 30, y + 15, label, { size: 12, fill: 'muted' });
+		s.array(key, vals, { x: x0, y, w: 30, h: 30, gap: 4, index: false, size: 13, keys: style.keys,
+			style: (v, k) => (k === hot ? { fill: 'mark', stroke: 'ink', sw: 2 } : style.cell || {}) });
+	}
+
+	/* ---------- viz 1: DFS, three orders at once ---------- */
+	function traceDFS(input) {
+		const root = parseTree(input);
+		const S = [];
+		const pre = [], ino = [], post = [], stack = [], done = new Set();
+		let hot = null;
+		const snap = (line, note, cur) =>
+			S.push({ root, pre: pre.slice(), ino: ino.slice(), post: post.slice(), stack: stack.map((n) => n.id), done: new Set(done), cur, hot, line, note,
+				vars: { stack: stack.map((n) => n.v).join(' → ') || 'empty' } });
+		const nil = (side, n) => (n ? '' : ` (Its ${side} child is <code>nil</code>, so that call returns at once.)`);
+		const dfs = (n) => {
+			stack.push(n);
+			pre.push(n.v);
+			hot = ['pre', pre.length - 1];
+			snap(5, `<code>dfs(${n.v})</code> starts. <b>Pre-order</b> writes ${n.v} now, before either child. Then it walks the left subtree.${nil('left', n.left)}`, n.id);
+			if (n.left) dfs(n.left);
+			ino.push(n.v);
+			hot = ['in', ino.length - 1];
+			snap(7, `Back at ${n.v}: its left subtree is finished. <b>In-order</b> writes ${n.v} now, between the two sides. Next, the right subtree.${nil('right', n.right)}`, n.id);
+			if (n.right) dfs(n.right);
+			post.push(n.v);
+			done.add(n.id);
+			hot = ['post', post.length - 1];
+			snap(9, `Both subtrees of ${n.v} are finished. <b>Post-order</b> writes ${n.v} last, and the call returns: ${n.v} leaves the stack.`, n.id);
+			stack.pop();
+		};
+		dfs(root);
+		hot = null;
+		snap(null, `Every node was reached once, on one walk. Pre-order lists each parent before its children; in-order reads left to right across the picture; post-order lists children before their parent.`, null);
+		return S;
+	}
+	function renderDFS(s, st) {
+		const onStack = new Set(st.stack);
+		const t = drawTree(s, st.root, (x) =>
+			x.id === st.cur ? { fill: 'mark', stroke: 'ink', sw: 2 } :
+			st.done.has(x.id) ? { fill: 'greenWash', stroke: 'green', color: 'green' } :
+			onStack.has(x.id) ? { fill: 'amberWash', stroke: 'amber', sw: 1.6 } : {});
+		const x0 = t.width / 2 - 5 * 34 + 20, y = t.bottom + 30;
+		const h = (k) => (st.hot && st.hot[0] === k ? st.hot[1] : -1);
+		row(s, 'pre', 'pre', st.pre, x0, y, h('pre'), {});
+		row(s, 'in', 'in', st.ino, x0, y + 40, h('in'), {});
+		row(s, 'post', 'post', st.post, x0, y + 80, h('post'), {});
+	}
+	Viz.player('#viz-dfs', {
+		width: 520, height: 360,
+		label: 'Depth-first traversal producing pre-, in- and post-order',
+		code: `
+func dfs(n *TreeNode) {
+	if n == nil {
+		return
+	}
+	pre = append(pre, n.Val)
+	dfs(n.Left)
+	in = append(in, n.Val)
+	dfs(n.Right)
+	post = append(post, n.Val)
+}`,
+		input: { label: 'Tree, level order', value: '1 2 3 4 5 _ 6' },
+		build: traceDFS,
+		render: renderDFS,
+	});
+
+	/* ---------- viz 2: level order with the queue ---------- */
+	function traceBFS(input) {
+		const root = parseTree(input);
+		const S = [];
+		let queue = [root];
+		const levels = [];
+		const seen = new Set([root.id]), done = new Set();
+		const snap = (line, note, cur, extra = {}) =>
+			S.push({ root, queue: queue.map((n) => ({ id: n.id, v: n.v })), levels: levels.map((l) => l.slice()), seen: new Set(seen), done: new Set(done), cur, line, note,
+				vars: { level: levels.length, ...(extra.size !== undefined ? { size: extra.size } : {}) } });
+		snap(6, `Start with only the root in the queue.`, null);
+		while (queue.length) {
+			const size = queue.length;
+			levels.push([]);
+			snap(9, `Level ${levels.length - 1} begins. The queue holds <b>${size}</b> node${size > 1 ? 's' : ''}: exactly this level. Read <code>size = ${size}</code> now; children added during the loop wait for the next round.`, null, { size });
+			for (let k = 0; k < size; k++) {
+				const n = queue.shift();
+				levels[levels.length - 1].push(n.v);
+				done.add(n.id);
+				const kids = [n.left, n.right].filter(Boolean);
+				kids.forEach((c) => { queue.push(c); seen.add(c.id); });
+				snap([10, 11, 12], `Take ${n.v} from the front and add it to level ${levels.length - 1}. ${kids.length ? `Its child${kids.length > 1 ? 'ren' : ''} ${kids.map((c) => c.v).join(' and ')} join${kids.length > 1 ? '' : 's'} the <em>back</em> of the queue, behind the rest of this level.` : 'It has no children to add.'}`, n.id, { size });
+			}
+		}
+		snap(22, `The queue is empty: every level is done. Each node entered and left the queue once, so this is <code>O(n)</code>.`, null);
+		return S;
+	}
+	function renderBFS(s, st) {
+		const inQ = new Set(st.queue.map((q) => q.id));
+		const t = drawTree(s, st.root, (x) =>
+			x.id === st.cur ? { fill: 'mark', stroke: 'ink', sw: 2 } :
+			st.done.has(x.id) ? { fill: 'greenWash', stroke: 'green', color: 'green' } :
+			inQ.has(x.id) ? { fill: 'amberWash', stroke: 'amber', sw: 1.6 } :
+			{ fill: 'paper', stroke: 'rule', color: 'muted' });
+		const x0 = t.width / 2 - 5 * 34 + 20, y = t.bottom + 30;
+		s.text('q-front', x0 + 15, y - 12, 'front', { size: 10, fill: 'muted' });
+		row(s, 'q', 'queue', st.queue, x0, y, -1, { keys: (v) => v.id, cell: { fill: 'amberWash', stroke: 'amber' } });
+		if (!st.queue.length) s.text('q-empty', x0 + 15, y + 15, 'empty', { size: 12, fill: 'muted' });
+		st.levels.forEach((l, k) => s.text(`lv:${k}`, x0 + 120, y + 56 + k * 22, `level ${k}:  ${l.join('  ')}`, { size: 13, fill: 'green' }));
+		// reserve the space the levels will take, so the picture doesn't jump
+		s.text('lv-pad', x0 + 120, y + 56 + (depthOf(st.root) - 1) * 22, '', { size: 13 });
+	}
+	Viz.player('#viz-bfs', {
+		width: 520, height: 400,
+		label: 'Level-order traversal with a queue',
+		code: `
+func levelOrder(root *TreeNode) [][]int {
+	var levels [][]int
+	if root == nil {
+		return levels
+	}
+	queue := []*TreeNode{root}
+	for len(queue) > 0 {
+		var level []int
+		for range len(queue) {
+			n := queue[0]
+			queue = queue[1:]
+			level = append(level, n.Val)
+			if n.Left != nil {
+				queue = append(queue, n.Left)
+			}
+			if n.Right != nil {
+				queue = append(queue, n.Right)
+			}
+		}
+		levels = append(levels, level)
+	}
+	return levels
+}`,
+		input: { label: 'Tree, level order', value: '3 9 20 _ _ 15 7 1' },
+		build: traceBFS,
+		render: renderBFS,
+	});
+})();
+</script>
+</body>
+</html>

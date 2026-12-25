@@ -1,0 +1,634 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Graphs, BFS &amp; DFS — Bibliotheca</title>
+<meta name="description" content="Graphs from first principles: vertices and edges, adjacency lists and matrices in Go, breadth-first search for shortest paths, depth-first search, connected components, grid flood fill and cycle detection. With step-through animations.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="dsa/20-graphs">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Data structures &amp; algorithms</a> / Part VI / Lesson 20</p>
+
+	<header class="hero">
+		<p class="kicker">Lesson 20 · Graphs</p>
+		<h1>Graphs, BFS &amp; DFS</h1>
+		<p class="dek">Two ways to explore anything made of things and connections: in rings outward, or as deep as you can go before backing up.</p>
+		<div class="meta"><span>Reading ≈ 35 min</span><span>Practice ≈ 6 h</span><span>Needs: <a href="12-stacks-queues.html">Stacks &amp; queues</a>, <a href="14-recursion.html">Recursion</a>, <a href="16-trees.html">Binary trees</a></span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>The idea</h2>
+	<p>A metro map, your Discord server's friend list, the links between web pages, the squares of a maze: each is a set of things and a set of connections between pairs of them. That is a <strong>graph</strong>. The things are <strong>vertices</strong> (or nodes), and the connections are <strong>edges</strong>. Two vertices joined by an edge are <strong>neighbours</strong>, and a vertex's number of neighbours is its <strong>degree</strong>. A tree is just a graph with no cycles; a graph is allowed loops, dead ends and islands.</p>
+	<p>Edges come in three flavours you must tell apart when you read a problem:</p>
+	<ul>
+		<li><strong>Undirected</strong>: friendship. If A knows B, B knows A.</li>
+		<li><strong>Directed</strong>: following on social media, or “course A must come before course B”. An edge <code>u → v</code> does not give you <code>v → u</code>.</li>
+		<li><strong>Weighted</strong>: each edge carries a number: a distance, a cost, a time. Without weights, every edge counts as 1.</li>
+	</ul>
+
+	<figure>
+		<svg class="illus draw" viewBox="0 0 600 170" aria-labelledby="fig1">
+			<title id="fig1">The same three vertices joined undirected, directed and weighted</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round">
+				<circle cx="50" cy="40" r="14"/><circle cx="150" cy="40" r="14"/><circle cx="100" cy="120" r="14"/>
+				<line x1="64" y1="40" x2="136" y2="40"/><line x1="57" y1="52" x2="93" y2="108"/><line x1="143" y1="52" x2="107" y2="108"/>
+				<circle cx="250" cy="40" r="14"/><circle cx="350" cy="40" r="14"/><circle cx="300" cy="120" r="14"/>
+				<line x1="264" y1="40" x2="334" y2="40" stroke="#0000ee"/><path d="M327 35 L335 40 L327 45" stroke="#0000ee"/>
+				<line x1="343" y1="52" x2="309" y2="106" stroke="#0000ee"/><path d="M308 98 L308 107 L316 103" stroke="#0000ee"/>
+				<line x1="257" y1="52" x2="291" y2="106"/><path d="M284 103 L292 107 L292 98"/>
+				<circle cx="450" cy="40" r="14"/><circle cx="550" cy="40" r="14"/><circle cx="500" cy="120" r="14"/>
+				<line x1="464" y1="40" x2="536" y2="40"/><line x1="457" y1="52" x2="493" y2="108"/><line x1="543" y1="52" x2="507" y2="108"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif" text-anchor="middle">
+				<text x="50" y="44">A</text><text x="150" y="44">B</text><text x="100" y="124">C</text>
+				<text x="250" y="44">A</text><text x="350" y="44">B</text><text x="300" y="124">C</text>
+				<text x="450" y="44">A</text><text x="550" y="44">B</text><text x="500" y="124">C</text>
+				<text x="500" y="32" fill="#c8102e">4</text><text x="464" y="88" fill="#c8102e">7</text><text x="536" y="88" fill="#c8102e">2</text>
+				<text x="100" y="160">undirected</text><text x="300" y="160">directed</text><text x="500" y="160">weighted</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — Three vertices, three edges, three meanings. In the directed graph you can go A → B → C, but never back.</figcaption>
+	</figure>
+
+	<h3>Storing a graph in Go</h3>
+	<p>Problems almost always number the vertices <code>0</code> to <code>n−1</code> (or 1 to n: subtract one as you read). Then a graph is just a slice indexed by vertex. The <strong>adjacency list</strong> stores, for each vertex, the slice of its neighbours:</p>
+<pre><code class="language-go">// build turns an undirected edge list into adjacency lists.
+func build(n int, edges [][2]int) [][]int {
+	adj := make([][]int, n)
+	for _, e := range edges {
+		u, v := e[0], e[1]
+		adj[u] = append(adj[u], v)
+		adj[v] = append(adj[v], u) // undirected: store both directions
+	}
+	return adj
+}
+
+// buildMatrix is the same graph as an n×n matrix.
+func buildMatrix(n int, edges [][2]int) [][]bool {
+	m := make([][]bool, n)
+	for i := range m {
+		m[i] = make([]bool, n)
+	}
+	for _, e := range edges {
+		m[e[0]][e[1]] = true
+		m[e[1]][e[0]] = true
+	}
+	return m
+}
+
+// Edge is one weighted, directed edge.
+type Edge struct{ to, w int }
+
+func buildWeighted(n int, edges [][3]int) [][]Edge {
+	adj := make([][]Edge, n)
+	for _, e := range edges {
+		adj[e[0]] = append(adj[e[0]], Edge{e[1], e[2]})
+	}
+	return adj
+}</code></pre>
+	<div class="table-wrap"><table>
+		<thead><tr><th></th><th>Adjacency list <code>[][]int</code></th><th>Adjacency matrix <code>[][]bool</code></th></tr></thead>
+		<tbody>
+			<tr><td>Memory</td><td><code>O(V + E)</code></td><td><code>O(V²)</code></td></tr>
+			<tr><td>Is there an edge u–v?</td><td>scan <code>adj[u]</code>: <code>O(deg u)</code></td><td><code>O(1)</code></td></tr>
+			<tr><td>Visit all neighbours of u</td><td><code>O(deg u)</code></td><td><code>O(V)</code></td></tr>
+			<tr><td>Use when</td><td>almost always (sparse graphs, V up to 10⁶)</td><td>V ≤ ~2000 and you need fast edge checks</td></tr>
+		</tbody>
+	</table></div>
+	<p>For a directed graph, drop the second <code>append</code>. For a <strong>grid</strong>, don't build anything: the cell <code>(r, c)</code> is a vertex and its neighbours are the four cells next to it, computed on the fly (§ 5).</p>
+
+	<h2><span class="section-no">§ 2</span>Breadth-first search</h2>
+	<p>Drop a stone in a pond. The ripple reaches everything one step away, then everything two steps away, and so on. <strong>Breadth-first search (BFS)</strong> explores a graph the same way, using a <strong>queue</strong>: take the vertex that has waited longest, and add all of its not-yet-seen neighbours to the back. Because the queue is first-in, first-out, every vertex at distance <code>d</code> leaves the queue before any vertex at distance <code>d+1</code>. So BFS visits the graph in <strong>layers</strong>, and the layer a vertex lands in is its shortest distance from the start, counted in edges.</p>
+	<p>Amber vertices are in the queue (seen, not yet processed); green ones are done. The label beside each vertex is its distance. Change the start vertex (0–8).</p>
+	<div id="viz-bfs"></div>
+	<p>Notice the thick edges: each records the edge through which a vertex was first discovered. They form a tree, the <strong>BFS tree</strong>, and the tree path from any vertex back to the start is a shortest path. Vertices 7 and 8 are never reached from 0, because no edge leads to them: their distance stays −1.</p>
+<pre><code class="language-go">// bfs returns the fewest edges from s to every vertex, or -1 if unreachable.
+func bfs(adj [][]int, s int) []int {
+	dist := make([]int, len(adj))
+	for i := range dist {
+		dist[i] = -1 // -1 doubles as "not seen yet"
+	}
+	dist[s] = 0
+	queue := []int{s}
+	for len(queue) &gt; 0 {
+		u := queue[0]
+		queue = queue[1:]
+		for _, v := range adj[u] {
+			if dist[v] == -1 {
+				dist[v] = dist[u] + 1
+				queue = append(queue, v)
+			}
+		}
+	}
+	return dist
+}</code></pre>
+	<p>Three details carry the correctness:</p>
+	<ol>
+		<li><strong>Mark a vertex when you enqueue it, not when you dequeue it.</strong> Setting <code>dist[v]</code> at push time means no vertex can enter the queue twice. Mark on pop and a vertex with many neighbours can be pushed many times: still correct, but the queue can grow to <code>O(E)</code> and the work explodes on dense graphs.</li>
+		<li><strong>The first distance assigned is final.</strong> When <code>v</code> is first seen from <code>u</code>, every vertex still to be processed is at distance ≥ <code>dist[u]</code>, so no later route can be shorter. This is why BFS needs no “relaxing”, and why it only works when every edge counts as 1. Weighted edges need <a href="22-shortest-paths.html">Dijkstra</a>.</li>
+		<li><strong><code>queue = queue[1:]</code> is fine.</strong> Re-slicing moves the start forward in <code>O(1)</code>; the old elements are dropped when <code>append</code> reallocates. For a ring buffer you would track a head index instead, but you never need to.</li>
+	</ol>
+
+	<h2><span class="section-no">§ 3</span>Depth-first search</h2>
+	<p>Explore a maze with one rule: always take an unexplored corridor if there is one; when there isn't, walk back to the last junction that still has one. <strong>Depth-first search (DFS)</strong> is that rule. It is recursion: to explore <code>u</code>, mark it, then explore each unseen neighbour fully before trying the next. The call stack remembers the way back.</p>
+	<p>Amber vertices are on the call stack: entered, not yet finished. Green ones have returned. The <code>#</code> label is the <strong>discovery order</strong>.</p>
+	<div id="viz-dfs"></div>
+	<p>DFS does <em>not</em> find shortest paths: from 0 it reaches 3 by going 0 → 1 → 3 and later finds 2 through 3, at depth 3, though 2 is right next to 0. What DFS gives you instead is structure. A vertex is finished only after everything reachable through it is finished. That ordering is what makes cycle detection (§ 6) and topological sort (<a href="21-topo-sort.html">next lesson</a>) work.</p>
+<pre><code class="language-go">// dfsOrder returns the vertices reachable from s, in the order DFS discovers them.
+func dfsOrder(adj [][]int, s int) []int {
+	seen := make([]bool, len(adj))
+	var order []int
+	var dfs func(u int)
+	dfs = func(u int) {
+		seen[u] = true
+		order = append(order, u)
+		for _, v := range adj[u] {
+			if !seen[v] {
+				dfs(v)
+			}
+		}
+	}
+	dfs(s)
+	return order
+}</code></pre>
+	<p>In Go, declare <code>var dfs func(u int)</code> first, then assign it: a closure cannot refer to itself in its own <code>:=</code> line. Recursion depth equals the longest path DFS walks, up to <code>V</code>. Go's stacks grow on demand (up to 1 GB by default), so 10⁶ deep recursion is fine in Go, unlike in C++ or Python. If you ever do need it, an explicit stack works too:</p>
+<pre><code class="language-go">// dfsIter is DFS with an explicit stack, for graphs deep enough to worry about.
+// It marks a vertex when it is popped, so the order can differ from the recursive one.
+func dfsIter(adj [][]int, s int) []int {
+	seen := make([]bool, len(adj))
+	var order []int
+	stack := []int{s}
+	for len(stack) &gt; 0 {
+		u := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		if seen[u] {
+			continue
+		}
+		seen[u] = true
+		order = append(order, u)
+		for i := len(adj[u]) - 1; i &gt;= 0; i-- { // reversed, so the smallest neighbour pops first
+			if !seen[adj[u][i]] {
+				stack = append(stack, adj[u][i])
+			}
+		}
+	}
+	return order
+}</code></pre>
+
+	<h2><span class="section-no">§ 4</span>Connected components</h2>
+	<p>A <strong>connected component</strong> is a maximal group of vertices that can all reach each other. The graph in the animations has two: {0…6} and {7, 8}. To find them all, loop over every vertex; whenever one is still unlabelled, start a BFS (or DFS) from it and give everything it reaches the next label. Each vertex and edge is touched once over the whole loop, so it is still <code>O(V + E)</code>.</p>
+<pre><code class="language-go">// components labels every vertex with its component number and returns the count.
+func components(adj [][]int) ([]int, int) {
+	comp := make([]int, len(adj))
+	for i := range comp {
+		comp[i] = -1
+	}
+	count := 0
+	for s := range adj {
+		if comp[s] != -1 {
+			continue
+		}
+		comp[s] = count
+		queue := []int{s}
+		for len(queue) &gt; 0 {
+			u := queue[0]
+			queue = queue[1:]
+			for _, v := range adj[u] {
+				if comp[v] == -1 {
+					comp[v] = count
+					queue = append(queue, v)
+				}
+			}
+		}
+		count++
+	}
+	return comp, count
+}</code></pre>
+
+	<h2><span class="section-no">§ 5</span>Grids are graphs</h2>
+	<p>A huge share of graph problems never say “graph”. They give you a grid: a map of land and water, a maze of walls, a board of rotting oranges. Each cell is a vertex; its neighbours are up, down, left and right (sometimes the four diagonals too). <strong>Flood fill</strong> is BFS or DFS from one cell, spreading to every connected cell of the same kind. <strong>Number of islands</strong> is connected components on a grid: scan every cell, and each time you meet unvisited land, count an island and flood it.</p>
+	<p>Each row of the input is a string of 0s (water) and 1s (land), up to 6 rows of 8.</p>
+	<div id="viz-grid"></div>
+<pre><code class="language-go">func numIslands(grid [][]byte) int {
+	rows, cols := len(grid), len(grid[0])
+	dirs := [4][2]int{{-1, 0}, {1, 0}, {0, -1}, {0, 1}}
+	count := 0
+	for r := range rows {
+		for c := range cols {
+			if grid[r][c] != '1' {
+				continue
+			}
+			count++
+			grid[r][c] = '0' // sink it on push, so nothing enters the queue twice
+			queue := [][2]int{{r, c}}
+			for len(queue) &gt; 0 {
+				cur := queue[0]
+				queue = queue[1:]
+				for _, d := range dirs {
+					nr, nc := cur[0]+d[0], cur[1]+d[1]
+					if nr &gt;= 0 &amp;&amp; nr &lt; rows &amp;&amp; nc &gt;= 0 &amp;&amp; nc &lt; cols &amp;&amp; grid[nr][nc] == '1' {
+						grid[nr][nc] = '0'
+						queue = append(queue, [2]int{nr, nc})
+					}
+				}
+			}
+		}
+	}
+	return count
+}</code></pre>
+	<p>The <code>dirs</code> array replaces four copies of the same <code>if</code>. The bounds check comes first in the condition, so <code>grid[nr][nc]</code> is only read when the indices are valid (<code>&amp;&amp;</code> short-circuits). Overwriting land with <code>'0'</code> reuses the grid as the visited set; if you must not modify the input, keep a separate <code>[][]bool</code>.</p>
+
+	<h2><span class="section-no">§ 6</span>Cycle detection</h2>
+	<p><strong>Undirected:</strong> during DFS, every edge leads either to an unseen vertex (explore it) or to one already seen. Seen vertices are fine in exactly one case: the parent you just came from, since an undirected edge is stored in both directions. Any other seen vertex means two different routes reach it: a cycle.</p>
+<pre><code class="language-go">// hasCycleUndirected: reaching a seen vertex that isn't the one we came from closes a cycle.
+func hasCycleUndirected(adj [][]int) bool {
+	seen := make([]bool, len(adj))
+	var dfs func(u, parent int) bool
+	dfs = func(u, parent int) bool {
+		seen[u] = true
+		for _, v := range adj[u] {
+			if v == parent {
+				continue
+			}
+			if seen[v] || dfs(v, u) {
+				return true
+			}
+		}
+		return false
+	}
+	for s := range adj {
+		if !seen[s] &amp;&amp; dfs(s, -1) {
+			return true
+		}
+	}
+	return false
+}</code></pre>
+	<p><strong>Directed:</strong> “seen” is not enough. In <code>0 → 1, 0 → 2, 1 → 2</code>, DFS reaches 2 twice but there is no cycle: you can never get back to where you started. A directed cycle exists exactly when DFS finds an edge to a vertex that is still <em>on the stack</em>, an ancestor in the current path. So each vertex needs three states, the same three colours as the animation: <strong>white</strong> (unvisited), <strong>grey</strong> (on the stack, amber in the animation), <strong>black</strong> (finished, green).</p>
+<pre><code class="language-go">// hasCycleDirected: an edge to a vertex still on the stack (grey) is a back edge.
+func hasCycleDirected(adj [][]int) bool {
+	const (
+		white = iota // not visited
+		grey         // on the current DFS path
+		black        // finished
+	)
+	color := make([]int, len(adj))
+	var dfs func(u int) bool
+	dfs = func(u int) bool {
+		color[u] = grey
+		for _, v := range adj[u] {
+			if color[v] == grey {
+				return true
+			}
+			if color[v] == white &amp;&amp; dfs(v) {
+				return true
+			}
+		}
+		color[u] = black
+		return false
+	}
+	for s := range adj {
+		if color[s] == white &amp;&amp; dfs(s) {
+			return true
+		}
+	}
+	return false
+}</code></pre>
+	<p>The undirected version skips the parent by vertex, so it misses a cycle made of two parallel edges between the same pair. If the input can have those, skip the parent <em>edge</em> by its index instead.</p>
+
+	<h3>BFS or DFS?</h3>
+	<ul>
+		<li><strong>“fewest steps”, “minimum moves”, “shortest path” with no weights</strong> → BFS. Nothing else gives it to you.</li>
+		<li><strong>“how many groups / islands / regions”, “can A reach B”, flood fill</strong> → either; DFS is shorter to write.</li>
+		<li><strong>“spreads one step per minute”</strong> (rotting oranges, fire, infection) → BFS from all sources at once: put every source in the queue at distance 0. This is <strong>multi-source BFS</strong>.</li>
+		<li><strong>cycles, dependencies, “order the tasks”</strong> → DFS with colours, or <a href="21-topo-sort.html">Kahn's algorithm</a>.</li>
+		<li><strong>“split into two groups with no edge inside a group”</strong> → BFS or DFS 2-colouring (bipartite check).</li>
+	</ul>
+
+	<h2><span class="section-no">§ 7</span>Complexity</h2>
+	<p><code>V</code> vertices, <code>E</code> edges. With an adjacency list, each vertex is processed once and each edge is looked at once per direction.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Operation</th><th>Time</th><th>Space</th></tr></thead>
+		<tbody>
+			<tr><td>BFS or DFS, adjacency list</td><td><code>O(V + E)</code></td><td><code>O(V)</code></td></tr>
+			<tr><td>BFS or DFS, adjacency matrix</td><td><code>O(V²)</code></td><td><code>O(V²)</code> for the matrix</td></tr>
+			<tr><td>All connected components</td><td><code>O(V + E)</code></td><td><code>O(V)</code></td></tr>
+			<tr><td>Grid of <code>R × C</code> cells</td><td><code>O(R · C)</code></td><td><code>O(R · C)</code></td></tr>
+			<tr><td>Cycle detection (either kind)</td><td><code>O(V + E)</code></td><td><code>O(V)</code></td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 8</span>Check yourself</h2>
+	<p>Answer out loud before you open each one.</p>
+	<details class="recall"><summary>Why does BFS find shortest paths in an unweighted graph, but DFS doesn't?</summary><div class="a">BFS's queue releases vertices in order of distance: all of layer d before any of layer d+1. So the first time a vertex is reached, it is reached by a shortest route. DFS follows one path as deep as possible and can reach a vertex by a long detour first.</div></details>
+	<details class="recall"><summary>A graph has 10⁵ vertices and 2·10⁵ edges. Adjacency list or matrix?</summary><div class="a">List. A matrix needs 10¹⁰ cells, about 10 GB as bools. The list needs about 4·10⁵ entries.</div></details>
+	<details class="recall"><summary>In the directed cycle check, why isn't “reached a vertex already seen” enough?</summary><div class="a">A black (finished) vertex can be reached by two different paths without any cycle, as in 0→1, 0→2, 1→2. Only an edge back to a grey vertex, one still on the current path, closes a loop to an ancestor.</div></details>
+	<details class="recall"><summary>Rotting oranges: every minute, rot spreads from each rotten orange to its neighbours. How do you get the time for all of them?</summary><div class="a">Multi-source BFS: put every initially rotten orange in the queue at distance 0, run BFS, and the answer is the largest distance assigned (or −1 if some fresh orange is never reached).</div></details>
+	<details class="recall"><summary>What is the total work of the components loop, which starts a BFS from many vertices?</summary><div class="a"><code>O(V + E)</code>. A BFS only starts from an unlabelled vertex, and labels everything it touches, so each vertex is enqueued once and each edge scanned once in total across all the BFS runs.</div></details>
+
+	<div class="noai"><span class="label">Drill by hand · AI off</span>
+	<p>Do these with no assistant, no autocomplete, and no peeking at the code above. Paper is fine for the traces. Tick each one as you finish; your progress is saved on this device.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="drill-1" aria-label="Drill 1 done"><div><p><strong>Trace on paper.</strong> Using the animation's graph (edges 0–1, 0–2, 1–3, 2–3, 3–4, 3–5, 4–6, 5–6, 7–8, neighbours in increasing order), run BFS from 6. Write the queue after each dequeue and the final <code>dist</code> slice. Then run recursive DFS from 6 and write the discovery order.</p>
+		<details class="recall"><summary>Check your trace</summary><div class="a">BFS queue: [6] → [4 5] → [5 3] → [3] → [1 2] → [2 0] → [0] → []. dist = [4 3 3 2 1 1 0 −1 −1]. DFS order: 6, 4, 3, 1, 0, 2, 5.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-2" aria-label="Drill 2 done"><div><p><strong>Blank file, fifteen minutes.</strong> Read <code>n</code>, <code>m</code> and <code>m</code> edges from standard input, build the adjacency list, and print BFS distances from vertex 0. Test with a disconnected graph and a graph with one vertex.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-3" aria-label="Drill 3 done"><div><p><strong>Number of islands from memory.</strong> Write it with DFS this time (recursive), then with BFS. Test on an all-water grid, an all-land grid and a 1×1 grid.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-4" aria-label="Drill 4 done"><div><p><strong>Path, not just distance.</strong> Extend <code>bfs</code> to record <code>parent[v]</code> when <code>v</code> is discovered, then rebuild the actual shortest path from <code>s</code> to any <code>t</code> by walking parents back and reversing.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-5" aria-label="Drill 5 done"><div><p><strong>Three colours.</strong> Write <code>hasCycleDirected</code> from memory. Test it on a self-loop <code>0 → 0</code>, a diamond <code>0→1, 0→2, 1→3, 2→3</code> (no cycle), and <code>0→1→2→0</code>.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-6" aria-label="Drill 6 done"><div><p><strong>Explain it.</strong> In five sentences, explain why marking at enqueue time keeps BFS at <code>O(V + E)</code>.</p></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 9</span>Problems</h2>
+	<p>Do them in order. Give each one 30–45 minutes of honest effort before reading any hint. If you read a solution, close it, wait a day, then solve it again from scratch.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th></th><th>Problem</th><th>Where</th><th>Level</th><th>Why it's here</th></tr></thead>
+		<tbody>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-733" aria-label="Done"></td><td><a href="https://leetcode.com/problems/flood-fill/">733. Flood Fill</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>The smallest grid DFS.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1971" aria-label="Done"></td><td><a href="https://leetcode.com/problems/find-if-path-exists-in-graph/">1971. Find if Path Exists in Graph</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Build the list, then one traversal.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc284_c" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc284/tasks/abc284_c">ABC284 C. Count Connected Components</a></td><td>AtCoder</td><td><span class="tag easy">300 pts</span></td><td>§ 4, with stdin parsing.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-200" aria-label="Done"></td><td><a href="https://leetcode.com/problems/number-of-islands/">200. Number of Islands</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>§ 5, exactly.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1192" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1192">Counting Rooms</a></td><td>CSES</td><td><span class="tag easy">Easy</span></td><td>Islands with fast input, 1000 × 1000.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-994" aria-label="Done"></td><td><a href="https://leetcode.com/problems/rotting-oranges/">994. Rotting Oranges</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Multi-source BFS.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc007_3" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc007/tasks/abc007_3">ABC007 C. Breadth-First Search</a></td><td>AtCoder</td><td><span class="tag easy">Classic</span></td><td>Shortest path in a maze, the textbook case.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1666" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1666">Building Roads</a></td><td>CSES</td><td><span class="tag easy">Easy</span></td><td>Count components, link their representatives.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1667" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1667">Message Route</a></td><td>CSES</td><td><span class="tag easy">Easy</span></td><td>BFS with parents: print the path.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-785" aria-label="Done"></td><td><a href="https://leetcode.com/problems/is-graph-bipartite/">785. Is Graph Bipartite?</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>2-colouring with BFS.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1668" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1668">Building Teams</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>Bipartite on every component.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc151_d" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc151/tasks/abc151_d">ABC151 D. Maze Master</a></td><td>AtCoder</td><td><span class="tag medium">400 pts</span></td><td>BFS from every cell; the grid is tiny.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-580C" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/580/C">580C. Kefa and Park</a></td><td>Codeforces</td><td><span class="tag medium">1500</span></td><td>DFS carrying state down a tree.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1193" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1193">Labyrinth</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>Grid BFS and path reconstruction as letters.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1669" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1669">Round Trip</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>Find an undirected cycle and print it.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-377A" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/377/A">377A. Maze</a></td><td>Codeforces</td><td><span class="tag hard">1600</span></td><td>Use DFS finishing order to keep the rest connected.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-127" aria-label="Done"></td><td><a href="https://leetcode.com/problems/word-ladder/">127. Word Ladder</a></td><td>LeetCode</td><td><span class="tag hard">Hard</span></td><td>BFS on a graph you never build.</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 10</span>Go deeper</h2>
+	<ul>
+		<li><a href="https://cses.fi/book/book.pdf"><em>Competitive Programmer's Handbook</em></a>, Antti Laaksonen — chapters 11 (“Basics of graphs”) and 12 (“Graph traversal”).</li>
+		<li><a href="https://usaco.guide/silver/graph-traversal">USACO Guide — Graph Traversal</a> and <a href="https://usaco.guide/silver/flood-fill">Flood Fill</a>. Many more problems, sorted by difficulty.</li>
+		<li><a href="https://visualgo.net/en/dfsbfs">VisuAlgo — Graph Traversal</a>. Draw your own graph and watch BFS and DFS on it.</li>
+	</ul>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've read this lesson and done the drills.</label>
+
+	<nav class="pager" aria-label="Lessons">
+		<a class="prev" href="19-tries.html"><small>Previous</small>19 · Tries</a>
+		<a class="next" href="21-topo-sort.html"><small>Next</small>21 · Topological sort</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+<script>
+(function () {
+	const lineIn = (code) => (str) => code.replace(/^\n+|\s+$/g, '').split('\n').findIndex((l) => l.includes(str)) + 1;
+
+	/* ---------- the graph shared by both players: hand-placed, two components ---------- */
+	const P = [[40, 130], [130, 50], [130, 210], [230, 130], [330, 50], [330, 210], [420, 130], [510, 50], [510, 210]];
+	const E = [[0, 1], [0, 2], [1, 3], [2, 3], [3, 4], [3, 5], [4, 6], [5, 6], [7, 8]];
+	const N = P.length, R = 20;
+	const adj = P.map(() => []);
+	for (const [u, v] of E) { adj[u].push(v); adj[v].push(u); }
+	adj.forEach((l) => l.sort((a, b) => a - b));
+	const ek = (u, v) => 'e:' + Math.min(u, v) + '-' + Math.max(u, v);
+	const parseStart = (s) => {
+		const v = Number((s || '').trim());
+		if (!Number.isInteger(v) || v < 0 || v >= N) throw new Error(`Give a start vertex from 0 to ${N - 1}.`);
+		return v;
+	};
+	const NS = {
+		cur: { fill: 'mark', stroke: 'ink', sw: 2.2 },
+		front: { fill: 'amberWash', stroke: 'amber' },
+		done: { fill: 'greenWash', stroke: 'green', color: 'green' },
+	};
+	// st.state[v], st.lab[v], st.tree (edge keys), st.look (edge key being examined), st.row (queue or stack)
+	function drawGraph(s, st, rowLabel) {
+		for (const [u, v] of E) {
+			const k = ek(u, v), tree = st.tree.includes(k), look = st.look === k;
+			s.edge(k, P[u][0], P[u][1], P[v][0], P[v][1], { r1: R, r2: R, color: look ? 'blue' : tree ? 'ink' : 'rule', sw: look ? 2.4 : tree ? 2.4 : 1.4 });
+		}
+		P.forEach(([x, y], v) => {
+			const sty = NS[st.state[v]] || {};
+			s.node('n:' + v, x, y, v, { r: R, ...sty, sw: sty.sw || 1.3 });
+			if (st.lab[v] !== undefined) s.text('l:' + v, x, y - R - 9, st.lab[v], { size: 12, fill: st.state[v] === 'done' ? 'green' : 'ink2', weight: 500 });
+		});
+		const y = 268, W = 40, G = 5;
+		s.text('rowlabel', 30 - rowLabel.length * 3.6, y + W / 2, rowLabel, { size: 12, fill: 'muted', italic: true }); // centred: CSS forces text-anchor: middle
+		s.array('row', st.row.map((v) => ({ id: v, v })), {
+			x: 40, y, w: W, h: W, gap: G, keys: (o) => o.id, index: false,
+			style: (o, i) => (st.rowHl === i ? NS.cur : NS.front),
+		});
+		if (!st.row.length) s.text('rowempty', 58, y + W / 2, 'empty', { size: 12, fill: 'muted' });
+	}
+
+	/* ---------- viz 1: BFS ---------- */
+	const codeB = `
+func bfs(adj [][]int, s int) []int {
+	dist := make([]int, len(adj))
+	for i := range dist {
+		dist[i] = -1
+	}
+	dist[s] = 0
+	queue := []int{s}
+	for len(queue) > 0 {
+		u := queue[0]
+		queue = queue[1:]
+		for _, v := range adj[u] {
+			if dist[v] == -1 {
+				dist[v] = dist[u] + 1
+				queue = append(queue, v)
+			}
+		}
+	}
+	return dist
+}`;
+	const LB = lineIn(codeB);
+	function traceBFS(input) {
+		const s0 = parseStart(input);
+		const dist = Array(N).fill(-1), state = Array(N).fill(''), tree = [], S = [];
+		let queue = [];
+		const snap = (line, note, extra = {}) => S.push({
+			state: state.slice(), tree: tree.slice(), row: queue.slice(), look: null, line, note,
+			lab: dist.map((d) => (d >= 0 ? 'd=' + d : undefined)), vars: { dist: dist.map((d) => (d < 0 ? '−' : d)) }, ...extra,
+		});
+		dist[s0] = 0; state[s0] = 'front'; queue = [s0];
+		snap(LB('queue := []int{s}'), `Start at <b>${s0}</b>: distance 0. It is the only vertex in the queue. Every other distance is −1, meaning “not seen yet”.`);
+		while (queue.length) {
+			const u = queue.shift();
+			state[u] = 'cur';
+			snap(LB('queue = queue[1:]'), `Dequeue <b>${u}</b> (d = ${dist[u]}). The queue hands out vertices in order of distance, so any unseen neighbour of ${u} is exactly ${dist[u] + 1} step${dist[u] ? 's' : ''} from ${s0}.`);
+			for (const v of adj[u]) {
+				if (dist[v] === -1) {
+					dist[v] = dist[u] + 1; state[v] = 'front'; queue.push(v); tree.push(ek(u, v));
+					snap(LB('dist[v] = dist[u] + 1'), `Edge ${u}–${v}: <b>${v}</b> is unseen. Set <code>dist[${v}] = ${dist[v]}</code> and enqueue it now, so no other vertex can enqueue it again.`, { look: ek(u, v) });
+				} else {
+					snap(LB('if dist[v] == -1'), `Edge ${u}–${v}: ${v} was already seen with d = ${dist[v]}. Skip: the first distance found is never beaten.`, { look: ek(u, v) });
+				}
+			}
+			state[u] = 'done';
+		}
+		const unreached = dist.map((d, v) => (d < 0 ? v : -1)).filter((v) => v >= 0);
+		const layers = [];
+		dist.forEach((d, v) => { if (d >= 0) (layers[d] ||= []).push(v); });
+		snap(LB('return dist'), `Queue empty. Layers: ${layers.map((l, d) => `d=${d}: {${l.join(', ')}}`).join('; ')}.${unreached.length ? ` Vertices ${unreached.join(', ')} were never reached: no path from ${s0}, so their distance stays −1.` : ''}`);
+		return S;
+	}
+	Viz.player('#viz-bfs', {
+		width: 560, height: 330,
+		label: 'Breadth-first search with the queue and distance labels',
+		code: codeB,
+		input: { label: 'Start vertex', value: '0' },
+		build: traceBFS,
+		render: (s, st) => drawGraph(s, st, 'queue'),
+	});
+
+	/* ---------- viz 2: DFS ---------- */
+	const codeD = `
+var dfs func(u int)
+dfs = func(u int) {
+	seen[u] = true
+	order = append(order, u)
+	for _, v := range adj[u] {
+		if !seen[v] {
+			dfs(v)
+		}
+	}
+	// all neighbours done: return
+}
+dfs(s)`;
+	const LD = lineIn(codeD);
+	function traceDFS(input) {
+		const s0 = parseStart(input);
+		const seen = Array(N).fill(false), state = Array(N).fill(''), lab = Array(N).fill(undefined), tree = [], stack = [], order = [], S = [];
+		const snap = (line, note, extra = {}) => S.push({ state: state.slice(), lab: lab.slice(), tree: tree.slice(), row: stack.slice(), rowHl: stack.length - 1, look: null, line, note, vars: { order: order.slice(), stack: stack.slice() }, ...extra });
+		const go = (u, from) => {
+			seen[u] = true; order.push(u); stack.push(u); lab[u] = '#' + order.length;
+			if (from !== undefined) { tree.push(ek(from, u)); state[from] = 'front'; }
+			state[u] = 'cur';
+			snap(LD('order = append'), from === undefined
+				? `Call <code>dfs(${u})</code>. Mark it seen: discovery <b>#1</b>. It is the only frame on the call stack.`
+				: `Call <code>dfs(${u})</code>: discovery <b>#${order.length}</b>. ${from} waits on the stack, paused mid-loop, until ${u} is completely explored.`);
+			for (const v of adj[u]) {
+				if (!seen[v]) {
+					snap(LD('if !seen[v]'), `${u}'s neighbour <b>${v}</b> is unseen. Go deeper right away, before looking at ${u}'s other neighbours.`, { look: ek(u, v) });
+					go(v, u);
+					state[u] = 'cur';
+					snap(LD('dfs(v)'), `Back in <code>dfs(${u})</code>, which resumes its loop after ${v}.`, { look: ek(u, v) });
+				} else {
+					snap(LD('if !seen[v]'), `${u}'s neighbour ${v} is already seen (${state[v] === 'done' ? 'finished' : 'still on the stack'}). Skip it.`, { look: ek(u, v) });
+				}
+			}
+			state[u] = 'done';
+			snap(LD('all neighbours done'), `Every neighbour of <b>${u}</b> is seen: <code>dfs(${u})</code> returns. ${u} is finished and its frame leaves the stack.`);
+			stack.pop();
+		};
+		go(s0);
+		const missed = state.map((x, v) => (x ? -1 : v)).filter((v) => v >= 0);
+		snap(LD('dfs(s)'), `The stack is empty. Discovery order: <b>${order.join(', ')}</b>.${missed.length ? ` ${missed.join(', ')} ${missed.length > 1 ? 'are' : 'is'} in another component and never seen.` : ''}`);
+		return S;
+	}
+	Viz.player('#viz-dfs', {
+		width: 560, height: 330,
+		label: 'Depth-first search with the call stack and discovery order',
+		code: codeD,
+		input: { label: 'Start vertex', value: '0' },
+		build: traceDFS,
+		render: (s, st) => drawGraph(s, st, 'stack'),
+	});
+
+	/* ---------- viz 3: number of islands on a grid ---------- */
+	const codeG = `
+for r := range rows {
+	for c := range cols {
+		if grid[r][c] != '1' {
+			continue
+		}
+		count++
+		grid[r][c] = '0'
+		queue := [][2]int{{r, c}}
+		for len(queue) > 0 {
+			cur := queue[0]
+			queue = queue[1:]
+			for _, d := range dirs {
+				nr, nc := cur[0]+d[0], cur[1]+d[1]
+				if inside(nr, nc) && grid[nr][nc] == '1' {
+					grid[nr][nc] = '0'
+					queue = append(queue, [2]int{nr, nc})
+				}
+			}
+		}
+	}
+}`;
+	const LG = lineIn(codeG);
+	function traceGrid(input) {
+		const rows = (input || '').trim().split(/[\s,|]+/).filter(Boolean);
+		if (!rows.length || rows.length > 6 || rows.some((r) => !/^[01]{1,8}$/.test(r) || r.length !== rows[0].length))
+			throw new Error('Give 1 to 6 rows of equal length (1 to 8), each a string of 0s and 1s. e.g. 1100 0110 0001');
+		const g = rows.map((r) => [...r].map(Number));
+		const H = g.length, Wd = g[0].length;
+		const state = g.map((r) => r.map(() => '')), isl = g.map((r) => r.map(() => 0)), S = [];
+		let count = 0, queue = [];
+		const snap = (line, note, cur = null) => S.push({ g, state: state.map((r) => r.slice()), isl: isl.map((r) => r.slice()), cur, line, note, vars: { islands: count, queue: queue.map(([r, c]) => `(${r},${c})`) } });
+		snap(0, `Scan the cells row by row, looking for land (1) that no flood has reached yet.`);
+		for (let r = 0; r < H; r++) for (let c = 0; c < Wd; c++) {
+			if (g[r][c] !== 1 || state[r][c]) continue;
+			count++;
+			state[r][c] = 'front'; isl[r][c] = count; queue = [[r, c]];
+			snap(LG('count++'), `Unvisited land at (${r},${c}). Every cell of an earlier island has already been flooded, so this must be a new one: island <b>${String.fromCharCode(64 + count)}</b>. Mark it and start a BFS.`, [r, c]);
+			while (queue.length) {
+				const [cr, cc] = queue.shift();
+				state[cr][cc] = 'cur';
+				const added = [];
+				for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+					const nr = cr + dr, nc = cc + dc;
+					if (nr >= 0 && nr < H && nc >= 0 && nc < Wd && g[nr][nc] === 1 && !state[nr][nc]) {
+						state[nr][nc] = 'front'; isl[nr][nc] = count; queue.push([nr, nc]); added.push(`(${nr},${nc})`);
+					}
+				}
+				snap(LG('grid[nr][nc] = \'0\''), `Take (${cr},${cc}) from the queue and look up, down, left, right. ${added.length ? `Unvisited land: ${added.join(', ')}. Mark ${added.length > 1 ? 'them' : 'it'} and enqueue.` : 'No unvisited land next to it.'}`, [cr, cc]);
+				state[cr][cc] = 'done';
+			}
+			snap(LG('for len(queue) > 0'), `The queue is empty: island ${String.fromCharCode(64 + count)} is completely flooded. Resume the scan after (${r},${c}).`);
+		}
+		snap(0, `Scan finished. <b>${count}</b> island${count === 1 ? '' : 's'}. Each cell was marked once and looked at by at most four neighbours: <code>O(rows · cols)</code>.`);
+		return S;
+	}
+	Viz.player('#viz-grid', {
+		width: 360, height: 270,
+		label: 'Counting islands with flood fill',
+		code: codeG,
+		input: { label: 'Rows of 0/1', value: '11000 11010 00100 00011' },
+		build: traceGrid,
+		render(s, st) {
+			const C = 40, G = 4;
+			st.g.forEach((row, r) => row.forEach((v, c) => {
+				const x = c * (C + G), y = r * (C + G), k = st.state[r][c];
+				let sty = v ? { fill: 'paper', stroke: 'ink' } : { fill: 'wash', stroke: 'rule', color: 'muted' };
+				if (k === 'front') sty = { fill: 'amberWash', stroke: 'amber' };
+				if (k === 'cur') sty = { fill: 'mark', stroke: 'ink', sw: 2 };
+				if (k === 'done') sty = { fill: 'greenWash', stroke: 'green', color: 'green', weight: 600 };
+				s.cell(`g:${r}:${c}`, x, y, k ? String.fromCharCode(64 + st.isl[r][c]) : v ? '1' : '0', { w: C, h: C, ...sty });
+			}));
+			st.g[0].forEach((_, c) => s.text('ci:' + c, c * (C + G) + C / 2, -10, c, { size: 10, fill: 'muted' }));
+			st.g.forEach((_, r) => s.text('ri:' + r, -12, r * (C + G) + C / 2, r, { size: 10, fill: 'muted' }));
+		},
+	});
+})();
+</script>
+</body>
+</html>

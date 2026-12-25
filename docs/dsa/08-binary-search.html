@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Binary search — Bibliotheca</title>
+<meta name="description" content="Binary search from first principles: halving a search space, the lower-bound template, and binary search on the answer. In Go, with step-through animations.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="dsa/08-binary-search">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Data structures &amp; algorithms</a> / Part II / Lesson 08</p>
+
+	<header class="hero">
+		<p class="kicker">Lesson 08 · Array patterns</p>
+		<h1>Binary search</h1>
+		<p class="dek">How to find anything among a billion sorted things in thirty looks, and the one template that makes every binary search the same.</p>
+		<div class="meta"><span>Reading ≈ 25 min</span><span>Practice ≈ 4 h</span><span>Needs: <a href="02-arrays.html">Arrays</a>, <a href="01-complexity.html">Big-O</a></span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>The idea</h2>
+	<p>Play a game with a friend. They think of a number between 1 and 100; you guess, and they only say <em>higher</em> or <em>lower</em>. The worst strategy is to guess 1, 2, 3… — that can take a hundred guesses. The best strategy is to guess <strong>50</strong>. Whatever they answer, half the numbers are now impossible. Guess the middle of what is left, again and again.</p>
+
+	<figure>
+		<svg class="illus draw" viewBox="0 0 640 196" aria-labelledby="fig1">
+			<title id="fig1">Each guess halves the range: 100, 50, 25, 13, 7, 4, 2, 1</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round">
+				<line x1="20" y1="22" x2="620" y2="22"/><line x1="20" y1="15" x2="20" y2="29"/><line x1="620" y1="15" x2="620" y2="29"/>
+				<line x1="320" y1="44" x2="620" y2="44"/><line x1="320" y1="37" x2="320" y2="51"/><line x1="620" y1="37" x2="620" y2="51"/>
+				<line x1="320" y1="66" x2="470" y2="66"/><line x1="320" y1="59" x2="320" y2="73"/><line x1="470" y1="59" x2="470" y2="73"/>
+				<line x1="395" y1="88" x2="470" y2="88"/><line x1="395" y1="81" x2="395" y2="95"/><line x1="470" y1="81" x2="470" y2="95"/>
+				<line x1="395" y1="110" x2="433" y2="110"/><line x1="395" y1="103" x2="395" y2="117"/><line x1="433" y1="103" x2="433" y2="117"/>
+				<line x1="414" y1="132" x2="433" y2="132"/><line x1="414" y1="125" x2="414" y2="139"/><line x1="433" y1="125" x2="433" y2="139"/>
+				<line x1="414" y1="154" x2="424" y2="154"/><line x1="414" y1="147" x2="414" y2="161"/><line x1="424" y1="147" x2="424" y2="161"/>
+				<circle cx="419" cy="176" r="4" stroke="#0000ee"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif">
+				<text x="12" y="26" text-anchor="end">100</text><text x="312" y="48" text-anchor="end">50</text><text x="312" y="70" text-anchor="end">25</text>
+				<text x="387" y="92" text-anchor="end">13</text><text x="387" y="114" text-anchor="end">7</text><text x="406" y="136" text-anchor="end">4</text>
+				<text x="406" y="158" text-anchor="end">2</text><text x="430" y="180" fill="#0000ee">found — 7 guesses</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — The search space after each guess. Seven halvings take 100 candidates down to one.</figcaption>
+	</figure>
+
+	<p>That is the entire algorithm. Binary search keeps a <strong>search space</strong> — the part of the input where the answer could still be — and every step throws away half of it. Halving is ferociously fast: 1,000,000 → 1 takes about 20 halvings, and 1,000,000,000 takes about 30. That is what <code>O(log n)</code> means.</p>
+
+	<div class="note"><span class="label">The one requirement</span>
+	<p>You may throw away half only if you <em>know</em> the answer is not there. With a sorted array, looking at the middle element tells you which half is impossible. No order, no binary search.</p></div>
+
+	<h2><span class="section-no">§ 2</span>Watch it</h2>
+	<p>We look for <code>target</code> in a sorted slice. <code>lo</code> and <code>hi</code> mark the ends of the search space (both included). Step through with the buttons, the slider, or the ← → keys. Change the input and run your own.</p>
+	<div id="viz-classic"></div>
+	<p>Notice what never happens: we never look at a greyed-out cell again. Each look either finds the target or permanently discards half of what was left.</p>
+
+	<h2><span class="section-no">§ 3</span>The code</h2>
+<pre><code class="language-go">// search returns the index of target in the sorted slice a, or -1.
+func search(a []int, target int) int {
+	lo, hi := 0, len(a)-1 // search space is a[lo..hi], both ends included
+	for lo &lt;= hi {        // stop when the space is empty
+		mid := lo + (hi-lo)/2
+		if a[mid] == target {
+			return mid
+		} else if a[mid] &lt; target {
+			lo = mid + 1 // mid and everything left of it is too small
+		} else {
+			hi = mid - 1 // mid and everything right of it is too big
+		}
+	}
+	return -1
+}</code></pre>
+	<p>Three details carry all the correctness:</p>
+	<ol>
+		<li><strong><code>lo &lt;= hi</code>, not <code>&lt;</code>.</strong> When <code>lo == hi</code> there is still one candidate to check.</li>
+		<li><strong><code>mid + 1</code> and <code>mid - 1</code>.</strong> We already looked at <code>mid</code>, so it leaves the space. If you wrote <code>lo = mid</code>, a two-element space could stop shrinking and loop forever.</li>
+		<li><strong><code>lo + (hi-lo)/2</code>.</strong> Same value as <code>(lo+hi)/2</code>, but cannot overflow. Go's <code>int</code> is 64-bit so it rarely matters here — it matters in C, Java, and interviews. Make it a habit.</li>
+	</ol>
+
+	<h2><span class="section-no">§ 4</span>The template that solves everything: “first true”</h2>
+	<p>Exact-match search is the special case. The general shape is this: you have a question <code>ok(i)</code> whose answers, across the input, look like</p>
+	<p style="font-family:var(--mono);font-size:.95rem;letter-spacing:.2em;text-align:center">F F F F F T T T T</p>
+	<p>— false for a while, then true forever. (We call that <strong>monotonic</strong>.) Binary search finds the boundary: the <em>first</em> index where the answer turns true. For a sorted array and <code>ok(i) = a[i] &gt;= target</code>, the first true is where <code>target</code> is, or where it would be inserted. This is called <strong>lower bound</strong>.</p>
+	<div id="viz-lower"></div>
+<pre><code class="language-go">// lowerBound returns the first i with a[i] &gt;= target, or len(a) if none.
+func lowerBound(a []int, target int) int {
+	lo, hi := 0, len(a) // the answer is somewhere in [lo, hi]
+	for lo &lt; hi {       // stop when one candidate is left
+		mid := lo + (hi-lo)/2
+		if a[mid] &gt;= target {
+			hi = mid // mid could be the first true, so keep it
+		} else {
+			lo = mid + 1 // mid is false, so the answer is to its right
+		}
+	}
+	return lo
+}</code></pre>
+	<p>Learn this one by heart. Everything else is a variation:</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th>You want</th><th>Use <code>ok(i)</code> =</th><th>Answer</th></tr></thead>
+		<tbody>
+			<tr><td>first position of <code>x</code></td><td><code>a[i] &gt;= x</code></td><td><code>lo</code>, if <code>lo &lt; n &amp;&amp; a[lo] == x</code></td></tr>
+			<tr><td>last position of <code>x</code></td><td><code>a[i] &gt; x</code></td><td><code>lo - 1</code>, if that is <code>x</code></td></tr>
+			<tr><td>how many times <code>x</code> occurs</td><td>both of the above</td><td><code>upper − lower</code></td></tr>
+			<tr><td>where to insert <code>x</code></td><td><code>a[i] &gt;= x</code></td><td><code>lo</code></td></tr>
+		</tbody>
+	</table></div>
+	<p>Go ships this template: <a href="https://pkg.go.dev/sort#Search"><code>sort.Search(n, ok)</code></a> returns the first <code>i</code> in <code>[0, n)</code> where <code>ok(i)</code> is true, and <a href="https://pkg.go.dev/slices#BinarySearch"><code>slices.BinarySearch</code></a> does lower bound on a slice. Write it yourself until it is boring; then use the library.</p>
+
+	<h2><span class="section-no">§ 5</span>Binary search on the answer</h2>
+	<p>This is the leap that turns a simple algorithm into a contest weapon. Often there is no array at all. Instead the problem asks for the <em>smallest</em> (or largest) value that works, and checking “does value <code>v</code> work?” is easy.</p>
+	<p><strong>Example — <a href="https://leetcode.com/problems/koko-eating-bananas/">Koko eating bananas</a>.</strong> Piles of bananas; Koko eats at speed <code>k</code> per hour; she must finish in <code>h</code> hours. What is the smallest <code>k</code>? Ask: <em>“at speed k, does she finish in time?”</em> If speed 7 works, speed 8 works too — the answers go F F F T T T as <code>k</code> grows. So: lower bound over <code>k</code> in <code>[1, max pile]</code>, with <code>ok(k)</code> = “total hours at speed <code>k</code> ≤ <code>h</code>”.</p>
+<pre><code class="language-go">func minEatingSpeed(piles []int, h int) int {
+	ok := func(k int) bool {
+		hours := 0
+		for _, p := range piles {
+			hours += (p + k - 1) / k // ceil(p / k) without floats
+		}
+		return hours &lt;= h
+	}
+	lo, hi := 1, slices.Max(piles)
+	for lo &lt; hi {
+		mid := lo + (hi-lo)/2
+		if ok(mid) {
+			hi = mid
+		} else {
+			lo = mid + 1
+		}
+	}
+	return lo
+}</code></pre>
+	<p>The recognition cue: <strong>“minimum value such that…”</strong> or <strong>“maximum value such that…”</strong>, with a check that gets easier (or harder) as the value grows. Cost: <code>O(log(range) × cost of ok)</code>.</p>
+
+	<h2><span class="section-no">§ 6</span>Complexity</h2>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Operation</th><th>Time</th><th>Space</th></tr></thead>
+		<tbody>
+			<tr><td>Search a sorted slice</td><td><code>O(log n)</code></td><td><code>O(1)</code></td></tr>
+			<tr><td>Search on the answer over a range <code>R</code></td><td><code>O(log R · check)</code></td><td>whatever <code>check</code> needs</td></tr>
+			<tr><td>Sort first, then answer <code>q</code> queries</td><td><code>O(n log n + q log n)</code></td><td><code>O(n)</code></td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 7</span>Check yourself</h2>
+	<p>Answer out loud before you open each one.</p>
+	<details class="recall"><summary>About how many looks does binary search need for 1,000,000 sorted items?</summary><div class="a">About 20, because 2²⁰ ≈ 1,048,576. For a billion, about 30.</div></details>
+	<details class="recall"><summary>Why does <code>lo = mid</code> (instead of <code>mid + 1</code>) sometimes loop forever?</summary><div class="a">With <code>lo = 4, hi = 5</code>, <code>mid = 4</code>. If the branch sets <code>lo = mid</code>, nothing changes, and the next iteration is identical. The space must strictly shrink every iteration.</div></details>
+	<details class="recall"><summary>In <code>lowerBound</code>, why is <code>hi</code> initialised to <code>len(a)</code> and not <code>len(a)-1</code>?</summary><div class="a">Because “no element is ≥ target” is a valid answer, and we report it as <code>len(a)</code>. The search space must include that possibility.</div></details>
+	<details class="recall"><summary>What property must <code>ok</code> have for binary search on the answer to be correct?</summary><div class="a">Monotonicity: once <code>ok(v)</code> is true, <code>ok(v+1)</code> must also be true (F…F T…T). Without it, a false at the middle tells you nothing about either half.</div></details>
+
+	<div class="noai"><span class="label">Drill by hand · AI off</span>
+	<p>Do these with no assistant, no autocomplete, and no peeking at the code above. Paper is fine for the traces. Tick each one as you finish; your progress is saved on this device.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="drill-1" aria-label="Drill 1 done"><div><p><strong>Trace on paper.</strong> <code>a = [2 5 8 12 16 23 38 56 72 91]</code>, target <code>23</code>. Write one row per iteration: <code>lo hi mid a[mid]</code>. Then do it again for target <code>24</code>.</p>
+		<details class="recall"><summary>Check your trace</summary><div class="a">23: (0, 9, 4, 16) → (5, 9, 7, 56) → (5, 6, 5, 23) found at 5. 24: (0, 9, 4, 16) → (5, 9, 7, 56) → (5, 6, 5, 23) → (6, 6, 6, 38) → lo = 6, hi = 5, return −1.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-2" aria-label="Drill 2 done"><div><p><strong>Blank file, ten minutes.</strong> Write <code>search</code> from memory in a new Go file. Test it on: an empty slice, a one-element slice, the first element, the last element, and a value that isn't there. Run with <code>go run</code>.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-3" aria-label="Drill 3 done"><div><p><strong>Lower and upper bound.</strong> Write <code>lowerBound</code> from memory, then derive <code>upperBound</code> (first <code>a[i] &gt; x</code>) yourself. Use both to count how many times <code>x</code> appears in <code>[1 2 2 2 3 5]</code>.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-4" aria-label="Drill 4 done"><div><p><strong>Integer square root.</strong> Without <code>math.Sqrt</code>, return the largest <code>r</code> with <code>r*r &lt;= x</code> for <code>x</code> up to 2³¹. Hint: flip the template — find the first <code>r</code> where <code>r*r &gt; x</code>, then subtract one.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-5" aria-label="Drill 5 done"><div><p><strong>Explain it.</strong> In five sentences, written or spoken to nobody, explain why the loop in <code>lowerBound</code> always ends, and why <code>lo</code> is the answer when it does.</p></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 8</span>Problems</h2>
+	<p>Do them in order. Give each one 30–45 minutes of honest effort before reading any hint. If you read a solution, close it, wait a day, then solve it again from scratch.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th></th><th>Problem</th><th>Where</th><th>Level</th><th>Why it's here</th></tr></thead>
+		<tbody>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-704" aria-label="Done"></td><td><a href="https://leetcode.com/problems/binary-search/">704. Binary Search</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>The plain template.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-35" aria-label="Done"></td><td><a href="https://leetcode.com/problems/search-insert-position/">35. Search Insert Position</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Lower bound, exactly.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-278" aria-label="Done"></td><td><a href="https://leetcode.com/problems/first-bad-version/">278. First Bad Version</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>“First true” with no array.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-69" aria-label="Done"></td><td><a href="https://leetcode.com/problems/sqrtx/">69. Sqrt(x)</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Search on the answer, smallest case.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-706B" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/706/B">706B. Interesting drink</a></td><td>Codeforces</td><td><span class="tag easy">1100</span></td><td>Sort once, answer many queries.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-474B" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/474/B">474B. Worms</a></td><td>Codeforces</td><td><span class="tag easy">1200</span></td><td>Binary search over prefix sums.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-34" aria-label="Done"></td><td><a href="https://leetcode.com/problems/find-first-and-last-position-of-element-in-sorted-array/">34. First and Last Position</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Lower and upper bound together.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-33" aria-label="Done"></td><td><a href="https://leetcode.com/problems/search-in-rotated-sorted-array/">33. Search in Rotated Sorted Array</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Deciding which half is sorted.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-153" aria-label="Done"></td><td><a href="https://leetcode.com/problems/find-minimum-in-rotated-sorted-array/">153. Minimum in Rotated Sorted Array</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>A predicate hidden in the data.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-875" aria-label="Done"></td><td><a href="https://leetcode.com/problems/koko-eating-bananas/">875. Koko Eating Bananas</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>§ 5, now alone.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1011" aria-label="Done"></td><td><a href="https://leetcode.com/problems/capacity-to-ship-packages-within-d-days/">1011. Ship Packages Within D Days</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Search on the answer with a greedy check.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc146_c" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc146/tasks/abc146_c">ABC146 C. Buy an Integer</a></td><td>AtCoder</td><td><span class="tag medium">300 pts</span></td><td>Largest value that is affordable.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1620" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1620">Factory Machines</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>The classic “minimum time” search.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc077_c" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc077/tasks/arc084_a">ABC077 C. Snuke Festival</a></td><td>AtCoder</td><td><span class="tag medium">300 pts</span></td><td>Two bounds per middle element.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-1201C" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/1201/C">1201C. Maximum Median</a></td><td>Codeforces</td><td><span class="tag hard">1400</span></td><td>Search on the answer, contest style.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1085" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1085">Array Division</a></td><td>CSES</td><td><span class="tag hard">Hard</span></td><td>Minimise the maximum.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-4" aria-label="Done"></td><td><a href="https://leetcode.com/problems/median-of-two-sorted-arrays/">4. Median of Two Sorted Arrays</a></td><td>LeetCode</td><td><span class="tag hard">Hard</span></td><td>Binary search on a partition. Come back later.</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 9</span>Go deeper</h2>
+	<ul>
+		<li><a href="https://cses.fi/book/book.pdf"><em>Competitive Programmer's Handbook</em></a>, Antti Laaksonen — §3.3, “Binary search”. Free, short, excellent. Keep it open all six months.</li>
+		<li><a href="https://usaco.guide/silver/binary-search">USACO Guide — Binary Search</a>. More search-on-the-answer problems, sorted by difficulty.</li>
+		<li><a href="https://cp-algorithms.com/num_methods/binary_search.html">cp-algorithms — Binary search</a>. The precise version, including searching on real numbers.</li>
+	</ul>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've read this lesson and done the drills.</label>
+
+	<nav class="pager" aria-label="Lessons">
+		<a class="prev" href="07-prefix-sums.html"><small>Previous</small>07 · Prefix sums</a>
+		<a class="next" href="09-sorting-basic.html"><small>Next</small>09 · Elementary sorts</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+<script>
+(function () {
+	const parse = (s) => {
+		const [arrPart, tPart] = s.split('|');
+		const a = arrPart.trim().split(/[\s,]+/).filter(Boolean).map(Number);
+		const target = Number((tPart || '').trim());
+		if (!a.length || a.length > 15 || a.some(Number.isNaN) || Number.isNaN(target)) throw new Error('Use up to 15 numbers, then | and a target. e.g. 1 3 5 | 3');
+		a.sort((x, y) => x - y);
+		return { a, target };
+	};
+	const W = 40, G = 5;
+	const cellX = (n, i) => (700 - (n * (W + G) - G)) / 2 + i * (W + G);
+
+	/* ---------- viz 1: classic search ---------- */
+	function traceClassic(input) {
+		const { a, target } = parse(input);
+		const S = [];
+		let lo = 0, hi = a.length - 1, looks = 0;
+		const snap = (line, note, extra = {}) =>
+			S.push({ a, lo, hi, mid: extra.mid ?? null, found: extra.found ?? null, line, note, vars: { target, lo, hi, ...(extra.mid != null ? { mid: extra.mid } : {}) } });
+		snap(3, `The search space is the whole slice: <b>${a.length}</b> candidates, <code>lo = 0</code> to <code>hi = ${hi}</code>.`);
+		while (lo <= hi) {
+			const mid = lo + ((hi - lo) >> 1);
+			looks++;
+			snap(5, `<code>mid = ${lo} + (${hi} − ${lo}) / 2 = ${mid}</code>. Look at <code>a[${mid}] = ${a[mid]}</code>.`, { mid });
+			if (a[mid] === target) {
+				snap(7, `<code>${a[mid]} == ${target}</code>. Found at index <b>${mid}</b> after <b>${looks}</b> look${looks > 1 ? 's' : ''}.`, { mid, found: mid });
+				return S;
+			}
+			if (a[mid] < target) {
+				snap(8, `<code>${a[mid]} &lt; ${target}</code>. Everything at or left of <code>mid</code> is too small — the slice is sorted.`, { mid });
+				lo = mid + 1;
+				snap(9, `Discard the left half: <code>lo = mid + 1 = ${lo}</code>. ${Math.max(0, hi - lo + 1)} candidates left.`);
+			} else {
+				snap(10, `<code>${a[mid]} &gt; ${target}</code>. Everything at or right of <code>mid</code> is too big.`, { mid });
+				hi = mid - 1;
+				snap(11, `Discard the right half: <code>hi = mid − 1 = ${hi}</code>. ${Math.max(0, hi - lo + 1)} candidates left.`);
+			}
+		}
+		snap(15, `<code>lo (${lo}) &gt; hi (${hi})</code>: the search space is empty, so <code>${target}</code> is not in the slice. Return <b>−1</b>.`);
+		return S;
+	}
+
+	function renderClassic(s, st) {
+		const n = st.a.length;
+		const y = 86;
+		s.array('a', st.a, {
+			x: cellX(n, 0), y, w: W, h: W, gap: G,
+			style: (v, i) => {
+				if (st.found === i) return { fill: 'greenWash', stroke: 'green', color: 'green', weight: 600, sw: 2 };
+				if (st.mid === i) return { fill: 'mark', stroke: 'ink', sw: 2 };
+				if (i < st.lo || i > st.hi) return { fill: 'wash', stroke: 'rule', color: 'muted', opacity: 0.55 };
+				return {};
+			},
+		});
+		// bracket over the live search space
+		if (st.lo <= st.hi) {
+			const x1 = cellX(n, st.lo), x2 = cellX(n, st.hi) + W;
+			s.edge('space', x1, 56, x2, 56, { color: 'ink', sw: 1 });
+			s.edge('space-l', x1, 50, x1, 62, { color: 'ink', sw: 1 });
+			s.edge('space-r', x2, 50, x2, 62, { color: 'ink', sw: 1 });
+			s.text('space-t', (x1 + x2) / 2, 38, `${st.hi - st.lo + 1} left`, { size: 11, fill: 'muted' });
+		}
+		const below = y + W + 22;
+		const lx = (i) => cellX(n, Math.min(Math.max(i, 0), n - 1)) + W / 2 + (i < 0 ? -W - G : i >= n ? W + G : 0);
+		if (st.lo === st.hi) {
+			s.pointer('lo', lx(st.lo), below, 'lo = hi', { color: 'blue' });
+		} else {
+			s.pointer('lo', lx(st.lo), below, 'lo', { color: 'blue' });
+			s.pointer('hi', lx(st.hi), below, 'hi', { color: 'red' });
+		}
+		if (st.mid != null) s.pointer('mid', cellX(n, st.mid) + W / 2, y, 'mid', { color: 'ink', from: 'above', len: 0 });
+	}
+
+	Viz.player('#viz-classic', {
+		width: 700, height: 220,
+		label: 'Binary search, step by step',
+		code: `
+// search returns the index of target in a, or -1.
+func search(a []int, target int) int {
+	lo, hi := 0, len(a)-1
+	for lo <= hi {
+		mid := lo + (hi-lo)/2
+		if a[mid] == target {
+			return mid
+		} else if a[mid] < target {
+			lo = mid + 1
+		} else if a[mid] > target {
+			hi = mid - 1
+		}
+	}
+	// lo passed hi: nothing left
+	return -1
+}`,
+		input: { label: 'Sorted numbers | target', value: '2 5 8 12 16 23 38 56 72 91 | 23' },
+		build: traceClassic,
+		render: renderClassic,
+	});
+
+	/* ---------- viz 2: lower bound, showing what each look proves ---------- */
+	function traceLower(input) {
+		const { a, target } = parse(input);
+		const S = [];
+		const known = a.map(() => null); // null unknown, true / false proven
+		let lo = 0, hi = a.length;
+		const snap = (line, note, mid = null) => S.push({ a, lo, hi, mid, known: known.slice(), line, note, done: false, vars: { target, lo, hi, ...(mid != null ? { mid } : {}) } });
+		snap(3, `Question for every index: <em>is <code>a[i] ≥ ${target}</code>?</em> We don't know any answers yet. The first “yes” lies somewhere in <code>[${lo}, ${hi}]</code> (${hi} means “nowhere”).`);
+		while (lo < hi) {
+			const mid = lo + ((hi - lo) >> 1);
+			snap(5, `Ask at <code>mid = ${mid}</code>: is <code>${a[mid]} ≥ ${target}</code>?`, mid);
+			if (a[mid] >= target) {
+				for (let k = mid; k < a.length; k++) known[k] = true;
+				hi = mid;
+				snap(7, `<b>Yes.</b> The slice is sorted, so every index from ${mid} on is also “yes”. One look proved ${a.length - mid} answers. Keep <code>mid</code> — it might be the first: <code>hi = ${hi}</code>.`, mid);
+			} else {
+				for (let k = 0; k <= mid; k++) known[k] = false;
+				lo = mid + 1;
+				snap(9, `<b>No.</b> So every index up to ${mid} is also “no” — ${mid + 1} answers proved at once. The first “yes” is to the right: <code>lo = ${lo}</code>.`, mid);
+			}
+		}
+		S.push({ a, lo, hi, mid: null, known: known.slice(), line: 12, done: true, vars: { target, answer: lo },
+			note: lo < a.length ? `<code>lo == hi == ${lo}</code>. The first index with <code>a[i] ≥ ${target}</code> is <b>${lo}</b>${a[lo] === target ? ` — and <code>a[${lo}]</code> is ${target}, so it's there.` : ` — ${target} isn't present; it would be inserted here.`}` : `<code>lo == hi == ${lo} == len(a)</code>: no element is ≥ ${target}. Insert at the end.` });
+		return S;
+	}
+
+	function renderLower(s, st) {
+		const n = st.a.length;
+		const y = 70;
+		s.array('a', st.a, {
+			x: cellX(n, 0), y, w: W, h: W, gap: G,
+			style: (v, i) => {
+				if (st.done && i === st.lo) return { fill: 'greenWash', stroke: 'green', color: 'green', sw: 2, weight: 600 };
+				if (st.mid === i) return { fill: 'mark', stroke: 'ink', sw: 2 };
+				if (st.known[i] !== null) return { fill: 'wash', stroke: 'rule', color: 'muted' };
+				return {};
+			},
+		});
+		st.a.forEach((v, i) => {
+			const k = st.known[i];
+			s.text(`ans:${i}`, cellX(n, i) + W / 2, y + W + 34, k === null ? '?' : k ? 'yes' : 'no', {
+				size: 12, weight: k === null ? 400 : 600, fill: k === null ? 'muted' : k ? 'green' : 'red',
+			});
+		});
+		s.text('ans-label', cellX(n, 0) - 14, y + W + 34, `≥ ${st.vars.target}?`, { size: 11, fill: 'muted', anchor: 'end' });
+		if (st.mid != null) s.pointer('mid', cellX(n, st.mid) + W / 2, y, 'mid', { color: 'ink', from: 'above', len: 0 });
+		const px = (i) => (i >= n ? cellX(n, n - 1) + W + G + W / 2 : cellX(n, i) + W / 2);
+		if (st.lo === st.hi) s.pointer('lo', px(st.lo), y + W + 52, st.lo >= n ? 'lo = hi = n' : 'answer', { color: 'green' });
+		else {
+			s.pointer('lo', px(st.lo), y + W + 52, 'lo', { color: 'blue' });
+			s.pointer('hi', px(st.hi), y + W + 52, st.hi >= n ? 'hi = n' : 'hi', { color: 'red' });
+		}
+	}
+
+	Viz.player('#viz-lower', {
+		width: 700, height: 250,
+		label: 'Lower bound: what each look proves',
+		code: `
+func lowerBound(a []int, target int) int {
+	lo, hi := 0, len(a)
+	for lo < hi {
+		mid := lo + (hi-lo)/2
+		if a[mid] >= target {
+			// mid is a "yes": keep it
+			hi = mid
+		} else {
+			lo = mid + 1
+		}
+	}
+	return lo
+}`,
+		input: { label: 'Sorted numbers | target', value: '1 3 3 3 6 8 9 11 14 17 20 | 3' },
+		build: traceLower,
+		render: renderLower,
+	});
+})();
+</script>
+</body>
+</html>

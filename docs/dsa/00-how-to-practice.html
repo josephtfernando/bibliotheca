@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>How to practise — Bibliotheca</title>
+<meta name="description" content="How to practise algorithms: productive struggle, the 30–45 minute rule, blank-file reps, spaced repetition, upsolving, the four judges, reading constraints, and a Go template for competitive programming.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="dsa/00-how-to-practice">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Data structures &amp; algorithms</a> / Part I / Lesson 00</p>
+
+	<header class="hero">
+		<p class="kicker">Lesson 00 · Foundations</p>
+		<h1>How to practise</h1>
+		<p class="dek">The method behind every other lesson: how to be stuck usefully, how to make a solution stay in your head, and how to read a problem before you type a line.</p>
+		<div class="meta"><span>Reading ≈ 25 min</span><span>Practice ≈ 3 h</span><span>Needs: Go installed, nothing else</span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>The idea</h2>
+	<p>You learnt to ride a bike by falling off it, not by watching someone else ride. Copying a tutorial feels like progress because the code works at the end, but the work that builds skill (deciding what to write next) was done by someone else. Solving problems is the same: you get better only at the moments you are stuck and push through on your own.</p>
+	<p>So the method is a loop. <strong>Attempt</strong> the problem alone. <strong>Struggle</strong> for a fixed time. If you are still stuck, take <em>one</em> hint, then the editorial. <strong>Upsolve</strong>: write the solution yourself, without looking. Then, days later, <strong>redo</strong> it from a blank file. The redo is where the idea moves from “I've seen this” to “I can do this”.</p>
+
+	<figure>
+		<svg class="illus draw" viewBox="0 0 480 250" aria-labelledby="fig0">
+			<title id="fig0">The practice loop: attempt, struggle 30 to 45 minutes, one hint then the editorial, upsolve, redo from a blank file days later, then the next problem</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+				<ellipse cx="70" cy="64" rx="54" ry="24"/>
+				<ellipse cx="240" cy="40" rx="62" ry="26"/>
+				<ellipse cx="408" cy="66" rx="64" ry="28"/>
+				<ellipse cx="352" cy="206" rx="56" ry="24"/>
+				<ellipse cx="122" cy="206" rx="68" ry="27" stroke="#0000ee"/>
+				<path d="M118 52 C138 44 154 41 172 40"/><path d="M163 34 L175 40 L163 46"/>
+				<path d="M302 40 C324 41 340 45 356 51"/><path d="M345 44 L358 52 L345 57"/>
+				<path d="M404 95 C398 128 384 160 370 182"/><path d="M366 170 L368 184 L379 175"/>
+				<path d="M296 209 C256 214 226 214 194 211"/><path d="M204 204 L192 211 L203 217"/>
+				<path d="M86 181 C72 150 66 120 68 90"/><path d="M62 101 L68 89 L74 101"/>
+				<path d="M234 67 C226 110 200 150 172 182" stroke="#c8102e" stroke-dasharray="3 4"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif" text-anchor="middle">
+				<text x="70" y="68" fill="#141414">attempt</text>
+				<text x="240" y="37" fill="#141414">struggle</text><text x="240" y="52">30–45 min</text>
+				<text x="408" y="62" fill="#141414">one hint,</text><text x="408" y="76" fill="#141414">then editorial</text>
+				<text x="352" y="210" fill="#141414">upsolve</text>
+				<text x="122" y="203" fill="#0000ee">redo, blank file</text><text x="122" y="218">2+ days later</text>
+				<text x="232" y="118" fill="#c8102e" text-anchor="start">solved alone?</text><text x="232" y="132" fill="#c8102e" text-anchor="start">straight to the redo</text>
+				<text x="58" y="134" text-anchor="end">next</text><text x="58" y="148" text-anchor="end">problem</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — The practice loop. Every problem goes round it once; the blue step is the one people skip, and the one that matters most.</figcaption>
+	</figure>
+
+	<p>Three rules make the loop work, and the rest of this lesson unpacks them:</p>
+	<ol>
+		<li><strong>Struggle for 30–45 minutes, then stop.</strong> Less, and you never practise being stuck. More, and you are wasting hours on one missing idea.</li>
+		<li><strong>A solution read is a solution owed.</strong> If you read how to do it, you redo it from scratch two days later.</li>
+		<li><strong>Read the constraints first.</strong> They tell you how fast the answer must be, which narrows the ideas worth trying before you have any.</li>
+	</ol>
+
+	<h2><span class="section-no">§ 2</span>Watch it: constraints choose the algorithm</h2>
+	<p>Every problem states how big the input can be: “1 ≤ n ≤ 2·10<sup>5</sup>”. A judge runs your program for about 1–2 seconds, and a computer does about <strong>10<sup>8</sup> simple operations per second</strong> (a rule of thumb, not a law: adds, compares, array reads). So for a given <code>n</code> you can work out which growth rates finish in time. Below, each row is a <strong>complexity class</strong>: how the number of operations grows with <code>n</code>. Step through to see which ones survive. Try <code>20</code>, <code>500</code>, <code>5000</code> and <code>1000000000</code>.</p>
+	<div id="viz-budget"></div>
+	<p>The slowest class that still fits is the one the problem setter intended. With <code>n ≤ 2·10<sup>5</sup></code>, an <code>O(n²)</code> idea is wrong before you write it; look for sorting, binary search, a hash map or a single pass. You will learn what <code>O(…)</code> means properly in <a href="01-complexity.html">lesson 01</a>; for now, read it as “roughly this many steps”.</p>
+
+	<h2><span class="section-no">§ 3</span>The code: a Go template</h2>
+	<p>Judges feed your program text on standard input and read your answer from standard output. Keep this file as <code>main.go</code> in a folder, and start every problem from it. Type it from memory until you can do it in two minutes.</p>
+<pre><code class="language-go">package main
+
+import (
+	"bufio"
+	"fmt"
+	"os"
+)
+
+func main() {
+	in := bufio.NewReader(os.Stdin)
+	out := bufio.NewWriter(os.Stdout)
+	defer out.Flush() // without this, buffered output is lost
+
+	var n int
+	fmt.Fscan(in, &amp;n)
+	a := make([]int, n)
+	for i := range a {
+		fmt.Fscan(in, &amp;a[i])
+	}
+
+	sum := 0
+	for _, x := range a {
+		sum += x
+	}
+	fmt.Fprintln(out, sum)
+}</code></pre>
+	<p>Run it with the sample input saved in a file: <code>go run . &lt; in.txt</code>. Three details matter:</p>
+	<ol>
+		<li><strong>Buffer both ends.</strong> Plain <code>fmt.Scan</code> and <code>fmt.Println</code> talk to the operating system on every call. With 10<sup>5</sup> numbers that alone can blow the time limit. <code>bufio</code> reads and writes in large chunks. With this template, a million integers read in about half a second.</li>
+		<li><strong><code>defer out.Flush()</code>.</strong> The writer holds your output in memory until it is flushed. Forget this and the judge sees an empty answer: “Wrong answer on test 1” for a correct program.</li>
+		<li><strong><code>int</code> is 64 bits</strong> on every judge you will use, so it holds values up to about 9.2·10<sup>18</sup>. When an answer can exceed 2·10<sup>9</sup> (Theatre Square's can reach 10<sup>18</sup>), that is why you are safe; in C++ or Java you would not be.</li>
+	</ol>
+	<div class="note"><span class="label">Go versions on judges</span>
+	<p>Each judge lists its compilers. Codeforces and LeetCode run recent Go; AtCoder updates in batches and can lag. If a submission fails with a compile error that works locally, check the version: <code>for i := range n</code> needs Go 1.22, and built-in <code>min</code>/<code>max</code> need Go 1.21.</p></div>
+
+	<h2><span class="section-no">§ 4</span>How to be stuck usefully</h2>
+	<p>“Struggle” does not mean staring at the screen. It means working through a checklist, in order, and writing things down. When you are stuck, the next item tells you what to do.</p>
+	<ol>
+		<li><strong>Restate the problem in one sentence</strong> of your own words, with the input and output named. If you can't, reread it.</li>
+		<li><strong>Read the constraints</strong> and write the target complexity next to them (§ 2).</li>
+		<li><strong>Do the samples by hand</strong>, on paper. Then invent a tiny case of your own and do it too. Most ideas come from noticing what you did by hand.</li>
+		<li><strong>Write the brute force</strong>, even if it is too slow. It is a correct answer to compare against, and its shape often shows which part is wasteful.</li>
+		<li><strong>Ask the standard questions:</strong> would sorting help? Can I fix one thing and search for the other? What do I recompute that I could remember? Is there a smaller version of this problem inside it?</li>
+		<li><strong>At 30–45 minutes, stop.</strong> Read one hint (or the first paragraph of the editorial), close it, try again for 15 minutes. Then read the full editorial.</li>
+	</ol>
+	<p><strong>Upsolving</strong> means solving, after the contest or after reading the editorial, the problems you could not solve during it. Close the editorial, write the code yourself, and get it accepted. Then add the problem to your review list (§ 5). The contest shows you what you can do; upsolving is where you learn.</p>
+	<p>A <strong>blank-file rep</strong> is writing something from memory in an empty file: no notes, no editor snippets, no AI. Every algorithm in this course gets at least two, on different days. The first one is slow and full of holes. That is the point: the holes show you exactly what you didn't know.</p>
+
+	<h2><span class="section-no">§ 5</span>Spaced repetition: when to redo</h2>
+	<p>You forget fast, and you forget less each time you successfully remember. <strong>Spaced repetition</strong> uses that: review an item just before you would forget it, and each successful review lets you wait longer. For problems, a review is a blank-file redo. If you solve it cleanly, the next gap grows (1, 3, 7, 14, then 30 days). If you can't, you owe a full redo in 2 days and the ladder restarts. Enter your own outcomes: <code>y</code> for a clean solve, <code>n</code> for needing help.</p>
+	<div id="viz-spaced"></div>
+	<p>Notice what one failure costs: the ladder resets, and the problem comes back sooner and more often. That is not a punishment; it is the schedule putting effort where your memory is weak. A notes file with one line per problem (<code>date · problem · y/n · next due</code>) is all the software you need. Spend ten minutes on it every Sunday evening.</p>
+
+	<h2><span class="section-no">§ 6</span>The four places you'll practise</h2>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Site</th><th>What it's for</th><th>How to use it</th></tr></thead>
+		<tbody>
+			<tr><td><a href="https://leetcode.com/problemset/">LeetCode</a></td><td>Interview-style problems: you write one function, not a whole program.</td><td>Do the problems linked in each lesson. Ignore the discussion tab until you have solved it. Labels are Easy / Medium / Hard.</td></tr>
+			<tr><td><a href="https://atcoder.jp/">AtCoder</a></td><td>The cleanest contest problems. The <strong>AtCoder Beginner Contest</strong> (ABC) runs most Saturdays at 21:00 JST (17:30 IST), 100 minutes.</td><td>Enter every ABC live. Problems A and B are warm-ups; C and D are where you grow. Upsolve one or two the next day. <a href="https://kenkoooo.com/atcoder/">AtCoder Problems</a> (kenkoooo.com) lists every past problem with a difficulty colour and tracks what you've solved.</td></tr>
+			<tr><td><a href="https://codeforces.com/">Codeforces</a></td><td>The largest judge. Contests in divisions; <strong>Div. 3</strong> and <strong>Div. 2</strong> are for you.</td><td>Enter Div. 3 and Div. 2 rounds when the time suits you. Between contests use the <a href="https://codeforces.com/problemset">problemset</a> filtered by rating: start at 800, move up by 100 once you solve most problems at a level within 30 minutes.</td></tr>
+			<tr><td><a href="https://cses.fi/problemset/">CSES</a></td><td>300 classic problems grouped by topic, with strict time limits. No contests.</td><td>Work through the section that matches the current lesson. Each one is a standard technique you'll reuse.</td></tr>
+		</tbody>
+	</table></div>
+	<p>On a judge, your submission gets a verdict: <strong>AC</strong> (accepted), <strong>WA</strong> (wrong answer), <strong>TLE</strong> (time limit exceeded: your algorithm is too slow, or your input isn't buffered), <strong>RE</strong> (runtime error: usually an index out of range or a nil map write), <strong>CE</strong> (compile error). A TLE almost never means “optimise this loop”; it means “wrong complexity class”.</p>
+
+	<h2><span class="section-no">§ 7</span>Reading a problem statement</h2>
+	<p>Statements have the same parts everywhere: a story, the input format, the output format, the constraints, and samples. Read them in this order: <strong>output</strong> first (what exactly do they want?), then <strong>constraints</strong>, then the input format, then the story, then the samples. Before coding, write four lines in a comment at the top of your file:</p>
+<pre><code class="language-go">// in:   n, then n integers a[i]
+// out:  the number of pairs i &lt; j with a[i] + a[j] == k
+// size: n ≤ 2·10^5, |a[i]| ≤ 10^9  →  O(n log n); sums need 64 bits
+// edge: n = 1 (no pairs), all equal, negatives</code></pre>
+	<p>The constraints tell you three things: the <strong>time</strong> you can afford (§ 2), the <strong>integer size</strong> you need (anything that can pass about 2·10<sup>9</sup> overflows 32 bits; Go's <code>int</code> is fine up to 9·10<sup>18</sup>), and the <strong>edge cases</strong> (if <code>n ≥ 1</code>, no empty input; if values can be 0 or negative, test with them).</p>
+	<p>Recognition cue: <strong>“t test cases”</strong> with a note like “the sum of n over all test cases does not exceed 2·10<sup>5</sup>” means you budget for the total, not for each case. Reset your slices and maps for every test case.</p>
+
+	<h2><span class="section-no">§ 8</span>Constraints → complexity</h2>
+	<p>The table from § 2, to keep. It assumes a 1–2 second limit and simple operations.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Largest <code>n</code></th><th>Aim for</th><th>Typical idea</th></tr></thead>
+		<tbody>
+			<tr><td>≤ 10</td><td><code>O(n!)</code></td><td>try every ordering</td></tr>
+			<tr><td>≤ 20</td><td><code>O(2ⁿ)</code>, <code>O(2ⁿ·n)</code></td><td>try every subset</td></tr>
+			<tr><td>≤ 500</td><td><code>O(n³)</code></td><td>three nested loops</td></tr>
+			<tr><td>≤ 5000</td><td><code>O(n²)</code></td><td>every pair</td></tr>
+			<tr><td>≤ 10<sup>5</sup> – 10<sup>6</sup></td><td><code>O(n log n)</code> or <code>O(n)</code></td><td>sort, binary search, hash map, one pass</td></tr>
+			<tr><td>10<sup>9</sup> and up</td><td><code>O(log n)</code> or <code>O(1)</code></td><td>a formula, or halving</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 9</span>Check yourself</h2>
+	<p>Answer out loud before you open each one.</p>
+	<details class="recall"><summary><span>You've been stuck for 40 minutes with no new ideas. What do you do, exactly?</span></summary><div class="a">Read one hint (or the start of the editorial), close it, and try for another 15 minutes. If still stuck, read the full editorial, close it, write the solution yourself, and schedule a blank-file redo in 2 days.</div></details>
+	<details class="recall"><summary><span><code>n ≤ 2000</code>. Is an <code>O(n²)</code> solution fine? Is <code>O(n³)</code>?</span></summary><div class="a"><code>n² = 4·10⁶</code>: easily. <code>n³ = 8·10⁹</code>: about 80 seconds at 10⁸ per second. No.</div></details>
+	<details class="recall"><summary><span>Your Go solution is correct on the samples but gets TLE on a test with 10<sup>5</sup> numbers, and the algorithm is <code>O(n)</code>. What is the first thing to check?</span></summary><div class="a">That input and output go through <code>bufio</code>. Unbuffered <code>fmt.Scan</code> / <code>fmt.Println</code> make a system call each time.</div></details>
+	<details class="recall"><summary><span>You solved a problem cleanly from a blank file 3 days after first seeing it. When do you redo it next, by the schedule in § 5?</span></summary><div class="a">Whatever the next rung is: each clean solve moves one step up the ladder 1, 3, 7, 14, 30. After a 3-day gap, the next one is 7 days.</div></details>
+	<details class="recall"><summary><span>What is upsolving, and why is it worth more than the contest itself?</span></summary><div class="a">Solving, afterwards, the problems you couldn't solve during the contest. The contest only measures what you already know; the problems just beyond you are where new ideas come from.</div></details>
+
+	<div class="noai"><span class="label">Drill by hand · AI off</span>
+	<p>Do these with no assistant, no autocomplete, and no peeking at the code above. Paper is fine for the traces. Tick each one as you finish; your progress is saved on this device.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="drill-1" aria-label="Drill 1 done"><div><p><strong>Blank file, timed.</strong> Close this page. In an empty folder, write the template from § 3 from memory, then <code>go mod init</code> and run it on <code>3</code> / <code>1 2 3</code> from a file. Note the time. Repeat tomorrow; aim for under two minutes.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-2" aria-label="Drill 2 done"><div><p><strong>Paper: constraints to complexity.</strong> For each, write the target class: (a) <code>n ≤ 18</code>; (b) <code>n ≤ 3·10<sup>5</sup></code>; (c) <code>n ≤ 300</code>; (d) <code>n ≤ 10<sup>18</sup></code>; (e) <code>t ≤ 10<sup>4</sup></code> test cases, sum of <code>n</code> ≤ 2·10<sup>5</sup>.</p>
+		<details class="recall"><summary><span>Check your answers</span></summary><div class="a">(a) <code>O(2ⁿ·n)</code>: subsets. (b) <code>O(n log n)</code>. (c) <code>O(n³)</code>. (d) <code>O(log n)</code> or a formula. (e) <code>O(n log n)</code> over the total 2·10<sup>5</sup>; an <code>O(n²)</code> per case fails when one case has all of it.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-3" aria-label="Drill 3 done"><div><p><strong>Read a statement.</strong> Open <a href="https://codeforces.com/problemset/problem/1/A">Theatre Square</a>. Before coding, write the four comment lines from § 7 (in, out, size, edge). Then solve it. Which constraint makes this problem a trap in 32-bit languages?</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-4" aria-label="Drill 4 done"><div><p><strong>Your first submission.</strong> Make accounts on AtCoder, Codeforces, CSES and LeetCode. Submit <a href="https://atcoder.jp/contests/practice/tasks/practice_1">PracticeA</a> on AtCoder in Go, using your template. Get AC.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-5" aria-label="Drill 5 done"><div><p><strong>Start the review log.</strong> Make a plain text file with the columns <code>date · problem · y/n · next due</code>. Add every problem you solve this week. On Sunday, redo the ones that are due.</p></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 10</span>Problems</h2>
+	<p>Warm-ups: each takes 5–20 minutes. The point is the routine, not the difficulty: read, write the four lines, template, solve, submit. Do them in order.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th></th><th>Problem</th><th>Where</th><th>Level</th><th>Why it's here</th></tr></thead>
+		<tbody>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-practice_1" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/practice/tasks/practice_1">PracticeA. Welcome to AtCoder</a></td><td>AtCoder</td><td><span class="tag easy">Practice</span></td><td>Read ints and a string; check your setup.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc086_a" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc086/tasks/abc086_a">ABC086 A. Product</a></td><td>AtCoder</td><td><span class="tag easy">100 pts</span></td><td>Two numbers in, one word out.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc081_a" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc081/tasks/abc081_a">ABC081 A. Placing Marbles</a></td><td>AtCoder</td><td><span class="tag easy">100 pts</span></td><td>Read a string, loop over its bytes.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-4A" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/4/A">4A. Watermelon</a></td><td>Codeforces</td><td><span class="tag easy">800</span></td><td>The famous first problem. Mind the edge case.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-231A" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/231/A">231A. Team</a></td><td>Codeforces</td><td><span class="tag easy">800</span></td><td>Read <code>n</code> lines in a loop.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-282A" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/282/A">282A. Bit++</a></td><td>Codeforces</td><td><span class="tag easy">800</span></td><td>Read strings, not numbers.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-158A" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/158/A">158A. Next Round</a></td><td>Codeforces</td><td><span class="tag easy">800</span></td><td>Read the statement precisely: ties and zeros.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1068" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1068">Weird Algorithm</a></td><td>CSES</td><td><span class="tag easy">Easy</span></td><td>Simulate; values pass 2³¹, and the output is long.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1480" aria-label="Done"></td><td><a href="https://leetcode.com/problems/running-sum-of-1d-array/">1480. Running Sum of 1d Array</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>LeetCode's format: write a function, not <code>main</code>.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc086_b" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc086/tasks/abc086_b">ABC086 B. 1 21</a></td><td>AtCoder</td><td><span class="tag easy">200 pts</span></td><td>Constraints say: try every candidate.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-1A" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/1/A">1A. Theatre Square</a></td><td>Codeforces</td><td><span class="tag easy">1000</span></td><td>Ceiling division and a 10¹⁸ answer.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1083" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1083">Missing Number</a></td><td>CSES</td><td><span class="tag easy">Easy</span></td><td><code>n</code> up to 2·10<sup>5</sup>: no nested loops.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1069" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1069">Repetitions</a></td><td>CSES</td><td><span class="tag medium">Easy+</span></td><td>One pass with a running count.</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 11</span>Go deeper</h2>
+	<ul>
+		<li><a href="https://cses.fi/book/book.pdf"><em>Competitive Programmer's Handbook</em></a>, Antti Laaksonen — chapter 1, “Introduction” (§1.1–1.2 on languages and input/output) and §2.3, “Estimating efficiency”.</li>
+		<li><a href="https://kenkoooo.com/atcoder/">AtCoder Problems</a>: every AtCoder problem, coloured by difficulty, with your solved ones ticked. Use its table view for past ABCs.</li>
+		<li><a href="https://pkg.go.dev/bufio">pkg.go.dev — bufio</a>: the reader and writer in the template, and <code>bufio.Scanner</code> for reading line by line.</li>
+	</ul>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've read this lesson and done the drills.</label>
+
+	<nav class="pager" aria-label="Lessons">
+		<a class="next" href="01-complexity.html"><small>Next</small>01 · Big-O, by feel</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+<script>
+(function () {
+	const SUP = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '-': '⁻' };
+	const sup = (k) => String(k).split('').map((c) => SUP[c]).join('');
+	// L is log10 of a count; show small counts exactly, big ones as a × 10^k
+	const fmtOps = (L) => {
+		if (L > 40) return '> 10⁴⁰';
+		if (L < 6) return Math.round(10 ** L).toLocaleString('en');
+		const k = Math.floor(L), m = 10 ** (L - k);
+		return (m >= 9.95 ? `10${sup(k + 1)}` : m < 1.05 ? `10${sup(k)}` : `${m.toFixed(1)}·10${sup(k)}`);
+	};
+	const fmtTime = (L) => {
+		const sec = L - 8; // log10 seconds at 10^8 ops per second
+		if (sec > 17) return 'longer than the age of the universe';
+		const t = 10 ** sec;
+		if (t < 1e-3) return 'well under a millisecond';
+		if (t < 1) return `about ${Math.round(t * 1000)} ms`;
+		if (t < 60) return `about ${t.toFixed(t < 10 ? 1 : 0)} s`;
+		if (t < 3600) return `about ${Math.round(t / 60)} minutes`;
+		if (t < 86400) return `about ${Math.round(t / 3600)} hours`;
+		if (t < 3.15e7) return `about ${Math.round(t / 86400)} days`;
+		return `about ${fmtOps(Math.log10(t / 3.15e7))} years`;
+	};
+
+	/* ---------- viz 1: which complexity classes fit the time limit ---------- */
+	const lg = (n) => Math.max(1, Math.log2(n));
+	const log10Fact = (n) => {
+		if (n <= 1000) { let s = 0; for (let k = 2; k <= n; k++) s += Math.log10(k); return s; }
+		return n * Math.log10(n / Math.E) + 0.5 * Math.log10(2 * Math.PI * n); // Stirling
+	};
+	const CLASSES = [
+		{ id: 'logn', label: 'O(log n)', L: (n) => Math.log10(lg(n)) },
+		{ id: 'n', label: 'O(n)', L: (n) => Math.log10(n) },
+		{ id: 'nlogn', label: 'O(n log n)', L: (n) => Math.log10(n) + Math.log10(lg(n)) },
+		{ id: 'n2', label: 'O(n²)', L: (n) => 2 * Math.log10(n) },
+		{ id: 'n3', label: 'O(n³)', L: (n) => 3 * Math.log10(n) },
+		{ id: 'exp', label: 'O(2ⁿ)', L: (n) => n * Math.log10(2) },
+		{ id: 'fact', label: 'O(n!)', L: log10Fact },
+	];
+	const FIT = Math.log10(2e8); // a 1–2 s limit
+	const verdict = (L) => (L <= FIT ? 'fits' : L <= 9 ? 'risky' : 'too slow');
+
+	function traceBudget(input) {
+		const t = String(input).trim().replace(/[_,\s]/g, '');
+		const m = t.match(/^(\d+(?:\.\d+)?)(?:(?:e|\*10\^|·10\^)(\d+))?$/i);
+		const n = m ? Math.round(Number(m[1]) * 10 ** Number(m[2] || 0)) : NaN;
+		if (!Number.isFinite(n) || n < 1 || n > 1e18) throw new Error('Enter one whole number n from 1 to 10^18, e.g. 200000 or 2e5');
+		const rows = CLASSES.map((c) => ({ ...c, v: c.L(n), shown: false }));
+		const S = [];
+		const snap = (note, extra = {}) => S.push({ rows: rows.map((r) => ({ ...r })), n, note, cur: extra.cur ?? null, best: extra.best ?? null, vars: extra.vars || { n: n.toLocaleString('en'), budget: '≈ 10⁸ ops / s' } });
+		snap(`The largest input is <code>n = ${n.toLocaleString('en')}</code>. The judge gives about a second, which is about 10<sup>8</sup> simple operations. Let's price each growth rate, cheapest first.`);
+		rows.forEach((r, k) => {
+			r.shown = true;
+			const v = verdict(r.v);
+			const why = v === 'fits' ? `Within a 1–2 second limit: ${fmtTime(r.v)}. Fine.` : v === 'risky' ? `Past 2·10<sup>8</sup> but under 10<sup>9</sup>: ${fmtTime(r.v)}. Only with very simple inner loops, and only sometimes.` : `Far past the line: ${fmtTime(r.v)}. Any idea in this class is wrong for this <code>n</code>.`;
+			snap(`<code>${r.label}</code> at this size is about <b>${fmtOps(r.v)}</b> operations. ${why}`, { cur: k, vars: { n: n.toLocaleString('en'), [r.label]: fmtOps(r.v) + ' ops', verdict: v } });
+		});
+		let best = -1;
+		rows.forEach((r, k) => { if (r.v <= FIT) best = k; });
+		if (best < 0) best = 0;
+		const b = rows[best];
+		snap(best === CLASSES.length - 1
+			? `Even <code>O(n!)</code> fits: <code>n</code> is tiny, so brute force over everything is allowed. Small limits like this are a hint that the intended answer is exhaustive search.`
+			: `The slowest class that fits is <b><code>${b.label}</code></b>. That is what the setter intended: an idea in this class or any row above it passes, nothing below does.`, { best, vars: { n: n.toLocaleString('en'), 'aim for': b.label } });
+		return S;
+	}
+
+	const X0 = 92, DEC = 11; // bar start, px per power of ten
+	function renderBudget(s, st) {
+		const top = 40, RH = 34;
+		const lineX = X0 + 8 * DEC;
+		s.edge('budget', lineX, top - 14, lineX, top + st.rows.length * RH - 4, { color: 'red', sw: 1.2, dash: '4 3' });
+		s.text('budget-t', lineX, top - 24, '10⁸ ≈ 1 second', { size: 13, fill: 'red' });
+		st.rows.forEach((r, k) => {
+			const y = top + k * RH;
+			const v = verdict(r.v);
+			const isCur = st.cur === k, isBest = st.best === k;
+			s.text(`lab:${r.id}`, X0 - 10, y + 12, r.label, { size: 14, anchor: 'end', mono: true, fill: r.shown ? 'ink' : 'muted', weight: isBest ? 600 : 400 });
+			const w = r.shown ? Math.max(3, Math.min(26, r.v) * DEC) : 0;
+			const col = v === 'fits' ? ['greenWash', 'green'] : v === 'risky' ? ['amberWash', 'amber'] : ['redWash', 'red'];
+			s.rect(`bar:${r.id}`, { x: X0, y, w: Math.max(w, 0.5), h: 24, fill: isBest ? 'mark' : r.shown ? col[0] : 'wash', stroke: isBest ? 'ink' : r.shown ? col[1] : 'rule', sw: isCur || isBest ? 2 : 1, rx: 2 });
+			if (r.shown) s.text(`val:${r.id}`, X0 + w + 8, y + 12, `${fmtOps(r.v)}${r.v > 26 ? ' …' : ''}`, { size: 14, anchor: 'start', fill: col[1] === 'amber' ? 'ink2' : col[1] });
+		});
+	}
+
+	Viz.player('#viz-budget', {
+		width: 460, height: 300,
+		label: 'Pricing each complexity class against a one-second budget',
+		input: { label: 'Largest n', value: '200000' },
+		build: traceBudget,
+		render: renderBudget,
+	});
+
+	/* ---------- viz 2: a spaced-repetition schedule over five weeks ---------- */
+	const LADDER = [1, 3, 7, 14, 30];
+	const DAYS = 35;
+	function traceSpaced(input) {
+		const toks = String(input).trim().toLowerCase().split(/[\s,]+/).filter(Boolean);
+		if (!toks.length || toks.length > 12 || toks.some((t) => t !== 'y' && t !== 'n')) throw new Error('Enter 1 to 12 outcomes, each y or n, e.g. n y y n y y');
+		const log = []; // { day, ok }
+		const S = [];
+		let day = 0, level = 0;
+		const snap = (note, next, extra = {}) => S.push({ log: log.map((e) => ({ ...e })), cur: extra.cur ?? null, next, gap: extra.gap ?? null, note, vars: extra.vars || {} });
+		snap(`Five weeks, starting on a Monday. On day 0 you meet the problem for the first time.`, 0, { vars: { day: 0, rung: '—' } });
+		for (let k = 0; k < toks.length; k++) {
+			const ok = toks[k] === 'y';
+			log.push({ day, ok });
+			const first = k === 0;
+			let gap, note;
+			if (ok) {
+				gap = LADDER[level];
+				level++;
+				note = first ? `Day ${day}: solved on your own, first try. Still, one solve is not memory. Redo it from a blank file in <b>${gap}</b> day${gap > 1 ? 's' : ''}.`
+					: `Day ${day}: clean redo from a blank file. Each success makes the memory last longer, so the next gap grows to <b>${gap}</b> day${gap > 1 ? 's' : ''}.`;
+			} else {
+				gap = 2;
+				level = 0;
+				note = first ? `Day ${day}: stuck after 45 minutes, so you read the editorial and upsolved. A solution read is a solution owed: redo it from a blank file in <b>2</b> days.`
+					: `Day ${day}: couldn't do it from a blank file. That's useful information, not failure: the gap resets to <b>2</b> days and the ladder starts again from the bottom.`;
+			}
+			if (level >= LADDER.length) {
+				snap(`${note.split('.')[0]}. That is five clean solves in a row, the last after a two-week gap. The problem is <b>yours</b>; retire it from the list.`, null, { cur: k, vars: { day, reviews: k + 1, status: 'retired' } });
+				return S;
+			}
+			const next = day + gap;
+			snap(note, next < DAYS ? next : null, { cur: k, gap, vars: { day, rung: `${level}/${LADDER.length}`, 'next gap': `${gap} d`, due: `day ${next}` } });
+			day = next;
+			if (day >= DAYS) {
+				snap(`The next redo, on day ${day}, is past these five weeks. Keep it in your log.`, null, { vars: { reviews: k + 1, 'next due': `day ${day}` } });
+				return S;
+			}
+			if (k === toks.length - 1) snap(`No more outcomes entered. The next redo is due on day ${day}.`, day, { vars: { 'next due': `day ${day}` } });
+		}
+		return S;
+	}
+
+	const CW = 52, CH = 46, CG = 6, GX = 30, GY = 40;
+	const cellPos = (d) => ({ x: GX + (d % 7) * (CW + CG), y: GY + Math.floor(d / 7) * (CH + CG) });
+	function renderSpaced(s, st) {
+		'MTWTFSS'.split('').forEach((c, k) => s.text(`wd:${k}`, GX + k * (CW + CG) + CW / 2, GY - 12, c, { size: 12, fill: 'muted' }));
+		for (let w = 0; w < DAYS / 7; w++) s.text(`wk:${w}`, GX - 8, GY + w * (CH + CG) + CH / 2, `w${w + 1}`, { size: 12, fill: 'muted', anchor: 'end' });
+		const byDay = new Map();
+		st.log.forEach((e, k) => byDay.set(e.day, { ...e, k }));
+		for (let d = 0; d < DAYS; d++) {
+			const { x, y } = cellPos(d);
+			const e = byDay.get(d);
+			const isCur = e && e.k === st.cur;
+			const fill = !e ? 'paper' : isCur ? 'mark' : e.ok ? 'greenWash' : 'redWash';
+			const stroke = !e ? 'rule' : e.ok ? 'green' : 'red';
+			s.rect(`d:${d}#r`, { x, y, w: CW, h: CH, fill, stroke, sw: isCur ? 2 : 1 });
+			s.text(`d:${d}#n`, x + 5, y + 10, d, { size: 11, fill: 'muted', anchor: 'start' });
+			if (e) s.text(`d:${d}#s`, x + CW / 2, y + CH / 2 + 5, e.ok ? '✓' : '✗', { size: 18, fill: e.ok ? 'green' : 'red', weight: 600 });
+		}
+		if (st.next != null) {
+			const { x, y } = cellPos(st.next);
+			s.rect('next', { x: x - 3, y: y - 3, w: CW + 6, h: CH + 6, fill: 'none', stroke: 'blue', sw: 1.6, dash: '4 3', rx: 5 });
+			s.text('next-t', x + CW - 5, y + 10, st.gap ? `+${st.gap}` : 'due', { size: 11, fill: 'blue', anchor: 'end', weight: 600 });
+		}
+	}
+
+	Viz.player('#viz-spaced', {
+		width: 440, height: 320,
+		label: 'A spaced-repetition schedule unfolding over five weeks',
+		input: { label: 'Outcomes, y or n', value: 'n y y n y y y y y' },
+		build: traceSpaced,
+		render: renderSpaced,
+	});
+})();
+</script>
+</body>
+</html>

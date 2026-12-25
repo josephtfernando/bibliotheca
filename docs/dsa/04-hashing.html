@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hash maps &amp; sets — Bibliotheca</title>
+<meta name="description" content="Hash maps from first principles: hash functions and buckets, collisions and chaining, load factor and resizing, Go map semantics, the counting and two-sum patterns, and the worst case. With step-through animations.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="dsa/04-hashing">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Data structures &amp; algorithms</a> / Part I / Lesson 04</p>
+
+	<header class="hero">
+		<p class="kicker">Lesson 04 · Foundations</p>
+		<h1>Hash maps &amp; sets</h1>
+		<p class="dek">How to find anything by name in one step, why that usually works and occasionally doesn't, and the handful of patterns that turn <code>O(n²)</code> problems into <code>O(n)</code> ones.</p>
+		<div class="meta"><span>Reading ≈ 30 min</span><span>Practice ≈ 5 h</span><span>Needs: <a href="02-arrays.html">Arrays</a>, <a href="03-strings.html">Strings</a></span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>The idea</h2>
+	<p>A cloakroom with 100 hooks. You could hang coats on the next free hook, but then finding Priya's coat means checking every hook. Instead, the attendant uses a rule: add up the letters of the owner's name, take the remainder after dividing by 100, and that's the hook. To find a coat, apply the rule again and look at one hook. Two names can land on the same hook; then a few coats share it, and you check just those.</p>
+	<p>That rule is a <strong>hash function</strong>: it turns a key (a name, a number, anything) into a big integer, the same one every time for the same key. Take it modulo the number of <strong>buckets</strong> (hooks) and you know exactly where to look. A <strong>hash map</strong> stores key–value pairs this way; a <strong>hash set</strong> stores only keys. When two keys land in the same bucket, that's a <strong>collision</strong>, and the simplest fix, <strong>chaining</strong>, keeps a short list per bucket.</p>
+
+	<figure>
+		<svg class="illus draw" viewBox="0 0 480 230" aria-labelledby="fig1">
+			<title id="fig1">Three keys go through a hash function into four buckets; cat and bee both land in bucket 2 and form a chain</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+				<path d="M150 70 L230 70 L230 160 L150 160 Z"/>
+				<path d="M78 46 C110 50 130 70 148 92"/><path d="M137 87 L149 93 L143 81"/>
+				<path d="M78 116 L146 116"/><path d="M136 110 L148 116 L136 122"/>
+				<path d="M78 186 C110 182 130 160 148 140"/><path d="M137 145 L149 139 L143 151"/>
+				<path d="M300 30 L340 30 L340 200 L300 200 Z"/>
+				<path d="M300 72 L340 72"/><path d="M300 115 L340 115"/><path d="M300 157 L340 157"/>
+				<path d="M232 100 C260 100 270 60 296 52" stroke="#0000ee"/><path d="M285 50 L297 52 L288 60" stroke="#0000ee"/>
+				<path d="M232 116 C262 120 272 132 296 135" stroke="#c8102e"/><path d="M285 130 L297 135 L286 141" stroke="#c8102e"/>
+				<path d="M232 130 C258 140 270 134 296 137" stroke="#c8102e"/>
+				<path d="M360 125 L400 125 L400 147 L360 147 Z"/><path d="M420 125 L460 125 L460 147 L420 147 Z"/>
+				<path d="M340 136 L358 136" stroke="#c8102e"/><path d="M400 136 L418 136" stroke="#c8102e"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif" text-anchor="middle">
+				<text x="56" y="50" fill="#141414">dog</text><text x="56" y="120" fill="#141414">cat</text><text x="56" y="190" fill="#141414">bee</text>
+				<text x="190" y="112" fill="#141414">hash(k)</text><text x="190" y="128">mod 4</text>
+				<text x="290" y="54" text-anchor="end">0</text><text x="290" y="97" text-anchor="end">1</text><text x="290" y="140" text-anchor="end">2</text><text x="290" y="182" text-anchor="end">3</text>
+				<text x="320" y="225">buckets</text>
+				<text x="380" y="140" fill="#141414">cat</text><text x="440" y="140" fill="#141414">bee</text>
+				<text x="410" y="172" fill="#c8102e">collision: a chain</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — Hash, then index. Finding a key means one hash, one jump, and a walk along a short chain.</figcaption>
+	</figure>
+
+	<p>If the hash spreads keys evenly and the buckets are kept about as many as the keys, every chain is short, and insert, lookup and delete are all <code>O(1)</code> on average. That's the deal: arrays find things by <em>position</em> in <code>O(1)</code>; hash maps find things by <em>name</em> in <code>O(1)</code>.</p>
+
+	<h2><span class="section-no">§ 2</span>Watch it: buckets, collisions, resizing</h2>
+	<p>A toy hash set with chaining. The hash is <code>h = h·31 + byte</code> over the key's bytes (the classic string hash). It starts with 4 buckets and doubles whenever adding a key would make the <strong>load factor</strong>, keys ÷ buckets, exceed 1. Watch the step where it grows: every key is placed again.</p>
+	<div id="viz-table"></div>
+	<p>Resizing is the expensive moment: every key is re-hashed, because <code>h mod 8</code> is not <code>h mod 4</code>. Each key either stays in bucket <code>b</code> or moves to <code>b + 4</code>. Doubling makes resizes rare enough that the cost spreads out to <code>O(1)</code> per insert, exactly like <code>append</code> in <a href="02-arrays.html">lesson 02</a>.</p>
+
+	<h3>The pattern that matters most: two-sum</h3>
+	<p>Find two positions whose values add up to <code>target</code>. Checking every pair is <code>O(n²)</code>. Instead, walk once, and for each <code>x</code> ask the map: “have I already seen <code>target − x</code>?” If not, remember <code>x</code> and where it was.</p>
+	<div id="viz-twosum"></div>
+	<p>The map turns “search everything before me” (<code>O(n)</code>) into one lookup (<code>O(1)</code>), so the whole thing is <code>O(n)</code>. Note the order: look up <em>before</em> storing <code>x</code>, so an element can't pair with itself, and <code>[3 3]</code> with target 6 still works.</p>
+
+	<h2><span class="section-no">§ 3</span>The code</h2>
+<pre><code class="language-go">// twoSum returns indices i &lt; j with a[i]+a[j] == target, or nil.
+func twoSum(a []int, target int) []int {
+	seen := make(map[int]int) // value -&gt; index where we saw it
+	for j, x := range a {
+		if i, ok := seen[target-x]; ok {
+			return []int{i, j}
+		}
+		seen[x] = j
+	}
+	return nil
+}
+
+func main() {
+	words := strings.Fields("the cat and the hat and the bat")
+	count := make(map[string]int)
+	for _, w := range words {
+		count[w]++ // a missing key reads as 0
+	}
+	keys := make([]string, 0, len(count))
+	for k := range count {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys) // map order is random; sort when order matters
+	for _, k := range keys {
+		fmt.Print(k, "=", count[k], " ")
+	}
+
+	seen := make(map[string]struct{}) // a set: keys only
+	for _, w := range words {
+		seen[w] = struct{}{}
+	}
+	_, has := seen["hat"]
+	fmt.Println(len(seen), has) // 5 true
+}</code></pre>
+	<p>What carries the correctness:</p>
+	<ol>
+		<li><strong>The comma-ok form.</strong> <code>v, ok := m[k]</code> tells “absent” apart from “present with the zero value”. <code>seen[target-x]</code> alone returns 0 for a missing key, and 0 is a valid index.</li>
+		<li><strong>A missing key reads as the zero value.</strong> That's why <code>count[w]++</code> needs no “if absent, set to 0” first. It's the idiom for counting.</li>
+		<li><strong>Iteration order is random, on purpose.</strong> Go varies it from run to run so that nobody relies on it. If output order matters, collect the keys and sort them.</li>
+	</ol>
+
+	<h2><span class="section-no">§ 4</span>Go maps, precisely</h2>
+	<ul>
+		<li><strong><code>make</code> it before writing.</strong> <code>var m map[string]int</code> is a nil map: reading it is fine (returns zeros, <code>len</code> is 0), writing it panics. Use <code>make(map[K]V)</code>, or <code>make(map[K]V, n)</code> to size it up front and skip the resizes.</li>
+		<li><strong>Keys must be comparable with <code>==</code>.</strong> Numbers, strings, booleans, arrays and structs of those work. Slices and maps don't. So <code>[26]int</code> can be a key (group anagrams by their letter counts) but <code>[]int</code> cannot.</li>
+		<li><strong>Sets are <code>map[T]struct{}</code></strong>: the empty struct takes no memory. <code>map[T]bool</code> also works and reads more simply (<code>if seen[x]</code>); either is fine.</li>
+		<li><strong><code>delete(m, k)</code></strong> removes a key; deleting an absent key does nothing. Deleting during a <code>range</code> over the same map is allowed.</li>
+		<li><strong>A map value is a reference.</strong> Passing a map to a function lets it modify the caller's map. Assigning <code>m2 := m</code> does not copy it.</li>
+		<li><strong>Struct values can't be modified in place:</strong> <code>m[k].count++</code> doesn't compile. Read, modify, write back, or store pointers.</li>
+	</ul>
+	<div class="note"><span class="label">What Go really does</span>
+	<p>Since Go 1.24, Go's map is a <strong>Swiss table</strong>: instead of chains, keys live directly in groups of 8 slots, and a collision probes the next group (<strong>open addressing</strong>). The animation shows the textbook chaining design because it's easier to see. The guarantees you rely on are the same: average <code>O(1)</code>, automatic growth, no order.</p></div>
+
+	<h2><span class="section-no">§ 5</span>Patterns and recognition cues</h2>
+	<div class="table-wrap"><table>
+		<thead><tr><th>When the problem says…</th><th>Think</th><th>Map</th></tr></thead>
+		<tbody>
+			<tr><td>“how many times”, “most frequent”, “exactly k times”</td><td>count</td><td><code>map[T]int</code></td></tr>
+			<tr><td>“duplicate”, “distinct”, “already seen”</td><td>a set</td><td><code>map[T]struct{}</code></td></tr>
+			<tr><td>“two elements that sum to / differ by”</td><td>complement lookup</td><td><code>map[value]index</code></td></tr>
+			<tr><td>“group”, “anagrams”, “same pattern”</td><td>a canonical key per group</td><td><code>map[key][]T</code></td></tr>
+			<tr><td>“subarray with sum k”</td><td>prefix sums seen so far (<a href="07-prefix-sums.html">lesson 07</a>)</td><td><code>map[sum]count</code></td></tr>
+		</tbody>
+	</table></div>
+	<p>And the reverse cue: if the keys are small integers (say <code>0 ≤ x ≤ 10<sup>6</sup></code>) or letters, use a slice or array indexed by the key instead. It's the same idea with the identity as the hash, and several times faster.</p>
+
+	<h2><span class="section-no">§ 6</span>The worst case</h2>
+	<p>Everything above says “on average”. If many keys land in the same bucket, that chain gets long, and every operation on it is <code>O(n)</code>: <code>n</code> inserts become <code>O(n²)</code>. With a decent hash function and random-looking keys, that essentially never happens by accident.</p>
+	<p>It can happen on purpose. If the hash function is fixed and known, someone can craft inputs that all collide. On Codeforces, people do exactly this to C++ solutions using <code>unordered_map</code>, during the hacking phase. Go protects you: every map gets a random <strong>seed</strong> mixed into its hash when it is created, so an attacker can't know which keys collide. Your Go maps are safe from anti-hash tests; their remaining cost is a constant factor several times slower than a plain array.</p>
+
+	<h2><span class="section-no">§ 7</span>Complexity</h2>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Operation</th><th>Average</th><th>Worst</th></tr></thead>
+		<tbody>
+			<tr><td>insert, lookup, delete</td><td><code>O(1)</code></td><td><code>O(n)</code> (all keys collide)</td></tr>
+			<tr><td><code>n</code> inserts with resizing</td><td><code>O(n)</code> total</td><td><code>O(n²)</code></td></tr>
+			<tr><td>iterate all entries</td><td><code>O(n + buckets)</code></td><td></td></tr>
+			<tr><td>two-sum, counting, dedupe</td><td><code>O(n)</code> time, <code>O(n)</code> space</td><td></td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 8</span>Check yourself</h2>
+	<p>Answer out loud before you open each one.</p>
+	<details class="recall"><summary><span>What is the load factor, and why does a hash table keep it bounded?</span></summary><div class="a">Keys ÷ buckets: the average chain length. If it grows without limit, chains get long and operations stop being <code>O(1)</code>. So the table doubles its buckets when the load passes a threshold.</div></details>
+	<details class="recall"><summary><span>Why must every key be re-hashed when the table doubles?</span></summary><div class="a">The bucket is <code>hash mod m</code>, and <code>m</code> changed. The hash itself is the same, but its remainder mod 8 may differ from its remainder mod 4.</div></details>
+	<details class="recall"><summary><span><code>v := m["x"]</code> gives 0. Does the map contain <code>"x"</code>?</span></summary><div class="a">You can't tell. A missing key also reads as 0. Use <code>v, ok := m["x"]</code>.</div></details>
+	<details class="recall"><summary><span>In two-sum, why look up <code>target − x</code> <em>before</em> storing <code>x</code>?</span></summary><div class="a">So <code>x</code> can't pair with itself (target 6, x = 3, only one 3). And with a duplicate, the earlier 3 is already stored when the second arrives, so <code>[3 3]</code> still works.</div></details>
+	<details class="recall"><summary><span>Can <code>[]int</code> be a map key? <code>[3]int</code>? Why the difference?</span></summary><div class="a"><code>[]int</code> no, <code>[3]int</code> yes. Keys must be comparable with <code>==</code>; arrays are, slices aren't.</div></details>
+
+	<div class="noai"><span class="label">Drill by hand · AI off</span>
+	<p>Do these with no assistant, no autocomplete, and no peeking at the code above. Paper is fine for the traces. Tick each one as you finish; your progress is saved on this device.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="drill-1" aria-label="Drill 1 done"><div><p><strong>Trace on paper.</strong> A chained table starts with 4 buckets and doubles before an insert would make keys exceed buckets. Insert keys whose hashes are <code>A = 9</code>, <code>B = 5</code>, <code>C = 14</code>, <code>D = 1</code>, <code>E = 6</code>, in that order. Draw the buckets before and after the resize.</p>
+		<details class="recall"><summary><span>Check your trace</span></summary><div class="a">With 4 buckets: A → 1, B → 1 (collision, chain A B), C → 2, D → 1 (chain A B D). Inserting E would make 5 keys in 4 buckets, so double to 8 and re-hash: A → 1, B → 5, C → 6, D → 1. Then E → 6. Final: bucket 1 = A D, 5 = B, 6 = C E.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-2" aria-label="Drill 2 done"><div><p><strong>Blank file, ten minutes.</strong> Write <code>twoSum</code> from memory. Test: no answer, the answer at the very end, a negative number, <code>[3 3]</code> with target 6, and <code>[3]</code> with target 6.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-3" aria-label="Drill 3 done"><div><p><strong>Build one.</strong> Write the toy set from the animation: a <code>[][]string</code> of buckets, the <code>h·31 + byte</code> hash as <code>uint32</code>, <code>has</code>, <code>add</code> and <code>grow</code>. Insert the words from the animation and print the buckets; they must match it.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-4" aria-label="Drill 4 done"><div><p><strong>Word count.</strong> Read text from standard input, count every word with a map, and print the words sorted by count (highest first), ties alphabetically. Use <code>slices.SortFunc</code>.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-5" aria-label="Drill 5 done"><div><p><strong>Explain it.</strong> In five sentences, to nobody, explain why a hash map lookup is <code>O(1)</code> on average and what makes it <code>O(n)</code> in the worst case.</p></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 9</span>Problems</h2>
+	<p>Do them in order. Give each one 30–45 minutes of honest effort before reading any hint. If you read a solution, close it, wait two days, then solve it again from scratch.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th></th><th>Problem</th><th>Where</th><th>Level</th><th>Why it's here</th></tr></thead>
+		<tbody>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1512" aria-label="Done"></td><td><a href="https://leetcode.com/problems/number-of-good-pairs/">1512. Number of Good Pairs</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Count as you go: each new copy pairs with all earlier ones.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-217" aria-label="Done"></td><td><a href="https://leetcode.com/problems/contains-duplicate/">217. Contains Duplicate</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>The seen-set.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc085_b" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc085/tasks/abc085_b">ABC085 B. Kagami Mochi</a></td><td>AtCoder</td><td><span class="tag easy">200 pts</span></td><td>The answer is the number of distinct values.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1621" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1621">Distinct Numbers</a></td><td>CSES</td><td><span class="tag easy">Easy</span></td><td>The same, at <code>n = 2·10<sup>5</sup></code>.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1" aria-label="Done"></td><td><a href="https://leetcode.com/problems/two-sum/">1. Two Sum</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>§ 3, from memory.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-349" aria-label="Done"></td><td><a href="https://leetcode.com/problems/intersection-of-two-arrays/">349. Intersection of Two Arrays</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Two sets.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-205" aria-label="Done"></td><td><a href="https://leetcode.com/problems/isomorphic-strings/">205. Isomorphic Strings</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Two maps, one each way.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-219" aria-label="Done"></td><td><a href="https://leetcode.com/problems/contains-duplicate-ii/">219. Contains Duplicate II</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Map from value to last index.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-4C" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/4/C">4C. Registration system</a></td><td>Codeforces</td><td><span class="tag medium">1300</span></td><td>Count per name, build the reply.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1640" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1640">Sum of Two Values</a></td><td>CSES</td><td><span class="tag medium">Easy+</span></td><td>Two-sum with 1-based output.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-347" aria-label="Done"></td><td><a href="https://leetcode.com/problems/top-k-frequent-elements/">347. Top K Frequent Elements</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Count, then bucket by count.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-128" aria-label="Done"></td><td><a href="https://leetcode.com/problems/longest-consecutive-sequence/">128. Longest Consecutive Sequence</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Start counting only where <code>x − 1</code> is absent.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-380" aria-label="Done"></td><td><a href="https://leetcode.com/problems/insert-delete-getrandom-o1/">380. Insert Delete GetRandom O(1)</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>A map and a slice together.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-560" aria-label="Done"></td><td><a href="https://leetcode.com/problems/subarray-sum-equals-k/">560. Subarray Sum Equals K</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Two-sum on prefix sums. Come back after lesson 07 if stuck.</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 10</span>Go deeper</h2>
+	<ul>
+		<li><a href="https://go.dev/blog/maps">Go blog — Go maps in action</a>. Every rule in § 4, with examples.</li>
+		<li><a href="https://go.dev/blog/swisstable">Go blog — Faster Go maps with Swiss Tables</a>. How Go's real map works since 1.24.</li>
+		<li><a href="https://cses.fi/book/book.pdf"><em>Competitive Programmer's Handbook</em></a> — §4.2–4.3, “Set structures” and “Map structures”.</li>
+		<li><a href="https://visualgo.net/en/hashtable">VisuAlgo — Hash Table</a>. Animates chaining and the open-addressing variants.</li>
+	</ul>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've read this lesson and done the drills.</label>
+
+	<nav class="pager" aria-label="Lessons">
+		<a class="prev" href="03-strings.html"><small>Previous</small>03 · Strings, bytes &amp; runes</a>
+		<a class="next" href="05-two-pointers.html"><small>Next</small>05 · Two pointers</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+<script>
+(function () {
+	const hash = (s) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; }; // uint32 arithmetic
+
+	/* ---------- viz 1: a chained hash set that doubles ---------- */
+	function traceTable(input) {
+		const words = String(input).trim().toLowerCase().split(/[\s,]+/).filter(Boolean);
+		if (!words.length || words.length > 8 || words.some((w) => !/^[a-z]{1,6}$/.test(w))) throw new Error('Enter 1 to 8 words of up to 6 letters a–z, e.g. cat dog bee');
+		const S = [];
+		let m = 4;
+		let buckets = Array.from({ length: m }, () => []);
+		let n = 0;
+		const snap = (line, note, extra = {}) => S.push({ m, buckets: buckets.map((c) => c.slice()), inc: extra.inc ?? null, hb: extra.hb ?? null, walk: extra.walk ?? null, moved: extra.moved ?? null, done: !!extra.done, line, note, vars: { n, m, load: `${n}/${m}`, ...(extra.vars || {}) } });
+		snap(1, `An empty set with <b>4</b> buckets. Each bucket holds a chain (a short list) of keys.`);
+		for (const w of words) {
+			const h = hash(w);
+			let b = h % m;
+			const chain = buckets[b];
+			snap(2, `<code>hash("${w}") = ${h}</code>, and <code>${h} mod ${m} = ${b}</code>. Only bucket ${b} can hold <code>"${w}"</code>${chain.length ? `: walk its chain of ${chain.length} and compare.` : `, and it's empty: nothing to compare.`}`, { inc: w, hb: b, walk: b, vars: { key: w, bucket: b } });
+			if (chain.includes(w)) {
+				snap(3, `<code>"${w}"</code> is already in the chain. A set keeps one copy: nothing to do.`, { inc: w, hb: b, walk: b, vars: { key: w } });
+				continue;
+			}
+			if (n + 1 > m) {
+				snap(5, `Not present. But adding it would make ${n + 1} keys in ${m} buckets: load above 1. Time to <b>grow</b>: double to ${2 * m} buckets.`, { inc: w, vars: { key: w } });
+				const old = buckets;
+				m *= 2;
+				buckets = Array.from({ length: m }, () => []);
+				const moved = [];
+				old.forEach((c, ob) => c.forEach((k) => { const nb = hash(k) % m; buckets[nb].push(k); if (nb !== ob) moved.push(k); }));
+				snap(6, `Re-hash every key with <code>mod ${m}</code>. Each one either stays in its bucket or moves exactly ${m / 2} down (<code>h mod ${m}</code> is <code>h mod ${m / 2}</code> or that plus ${m / 2}). Moved: ${moved.length ? moved.map((k) => `<code>${k}</code>`).join(', ') : 'none'}. This step is <code>O(n)</code>, but it happens rarely.`, { inc: w, moved, vars: { key: w } });
+				b = h % m;
+				snap(8, `Recompute <code>"${w}"</code>'s bucket in the bigger table: <code>${h} mod ${m} = ${b}</code>.`, { inc: w, hb: b, vars: { key: w, bucket: b } });
+			}
+			buckets[b].push(w);
+			n++;
+			const len = buckets[b].length;
+			snap(9, len > 1 ? `<b>Collision:</b> bucket ${b} already holds ${buckets[b].slice(0, -1).map((k) => `<code>${k}</code>`).join(', ')}. Chaining just appends <code>"${w}"</code> to the chain. Lookups there now compare ${len} keys, still a constant.` : `Append <code>"${w}"</code> to bucket ${b}. Keys: ${n}, buckets: ${m}.`, { hb: b, vars: { key: w, bucket: b } });
+		}
+		const longest = Math.max(...buckets.map((c) => c.length));
+		snap(11, `Done: ${n} key${n > 1 ? 's' : ''} in ${m} buckets, longest chain ${longest}. Finding any key costs one hash and at most ${longest} comparison${longest > 1 ? 's' : ''}, however many keys there are, as long as the hash spreads them out.`, { done: true });
+		return S;
+	}
+
+	const TX = 50, TY = 30, RH = 38, KW = 50, KG = 14;
+	function renderTable(s, st) {
+		const rowY = (b) => TY + b * RH;
+		for (let b = 0; b < st.m; b++) {
+			const on = st.hb === b;
+			s.cell(`bk:${b}`, TX, rowY(b), b, { w: 34, h: 30, size: 13, fill: on ? 'mark' : 'wash', stroke: on ? 'ink' : 'rule', sw: on ? 2 : 1, color: on ? 'ink' : 'muted' });
+		}
+		st.buckets.forEach((chain, b) => {
+			chain.forEach((k, p) => {
+				const x = TX + 34 + KG + p * (KW + KG);
+				const walking = st.walk === b;
+				const moved = st.moved && st.moved.includes(k);
+				s.cell(`k:${k}`, x, rowY(b), k, { w: KW, h: 30, size: 14, ...(walking ? { fill: 'amberWash', stroke: 'amber' } : moved ? { fill: 'blueWash', stroke: 'blue', color: 'blue' } : st.done ? { fill: 'greenWash', stroke: 'green' } : {}) });
+				s.edge(`ln:${k}`, x - KG, rowY(b) + 15, x - 1, rowY(b) + 15, { color: 'muted', sw: 1, arrow: true });
+			});
+		});
+		if (st.inc) {
+			const ix = TX + 34 + KG + 4 * (KW + KG);
+			const h = hash(st.inc);
+			s.cell(`k:${st.inc}`, ix, TY, st.inc, { w: KW + 8, h: 32, size: 15, fill: 'mark', sw: 2 });
+			s.text('inc-h', ix + (KW + 8) / 2, TY + 48, `h = ${h}`, { size: 12, fill: 'muted' });
+			if (st.hb != null) s.text('inc-b', ix + (KW + 8) / 2, TY + 66, `mod ${st.m} = ${st.hb}`, { size: 12, fill: 'blue', weight: 600 });
+		}
+	}
+
+	Viz.player('#viz-table', {
+		width: 400, height: 340,
+		label: 'Inserting keys into a chained hash set, with a resize',
+		code: `
+func (t *set) add(key string) {
+	if t.has(key) {
+		return // walks one chain
+	}
+	if t.n+1 > len(t.buckets) {
+		t.grow() // double, rehash all
+	}
+	b := hash(key) % uint32(len(t.buckets))
+	t.buckets[b] = append(t.buckets[b], key)
+	t.n++
+}`,
+		input: { label: 'Words to add (up to 8)', value: 'cat dog bee owl ant yak hen emu' },
+		build: traceTable,
+		render: renderTable,
+	});
+
+	/* ---------- viz 2: two-sum with a map ---------- */
+	function traceTwoSum(input) {
+		const [arrPart, tPart] = String(input).split('|');
+		const a = (arrPart || '').trim().split(/[\s,]+/).filter(Boolean).map(Number);
+		const target = Number((tPart || '').trim());
+		if (!a.length || a.length > 10 || a.some((v) => !Number.isInteger(v) || Math.abs(v) > 999) || !Number.isInteger(target) || !(tPart || '').trim()) throw new Error('Use up to 10 whole numbers, then | and a target, e.g. 3 8 1 6 4 | 10');
+		const S = [];
+		const seen = new Map(); // value -> index, in insertion order for drawing
+		const snap = (line, note, extra = {}) => S.push({ a, seen: [...seen.entries()], j: extra.j ?? null, need: extra.need ?? null, hit: extra.hit ?? null, line, note, vars: { target, ...(extra.vars || {}) } });
+		snap(2, `Walk the slice once. The map <code>seen</code> will remember each value we pass and its index. It starts empty.`);
+		for (let j = 0; j < a.length; j++) {
+			const x = a[j], need = target - x;
+			snap(4, `<code>x = a[${j}] = ${x}</code>. A partner must be <code>${target} − ${x} = ${need}</code>. Is <code>${need}</code> in <code>seen</code>? One lookup, <code>O(1)</code>.`, { j, need, vars: { j, x, need } });
+			if (seen.has(need)) {
+				const i = seen.get(need);
+				snap(5, `Yes: <code>seen[${need}] = ${i}</code>. <code>a[${i}] + a[${j}] = ${need} + ${x} = ${target}</code>. Return <b>[${i}, ${j}]</b>, after ${j + 1} look${j ? 's' : ''} and no nested loop.`, { j, need, hit: i, vars: { j, x, need, answer: `[${i}, ${j}]` } });
+				return S;
+			}
+			const dup = seen.has(x);
+			seen.set(x, j);
+			snap(7, `No. Remember <code>seen[${x}] = ${j}</code>${dup ? ` (replacing the earlier index: any copy of ${x} works as a partner)` : ''}, in case a later number needs <code>${x}</code>.`, { j, vars: { j, x, need } });
+		}
+		snap(9, `End of the slice: no two values sum to ${target}. Return <code>nil</code>. Still only ${a.length} lookup${a.length > 1 ? 's' : ''}.`, { vars: { answer: 'nil' } });
+		return S;
+	}
+
+	const AW = 40, AG = 5, AX = 30, AY = 40, MY = 160;
+	function renderTwoSum(s, st) {
+		st.a.forEach((v, i) => {
+			let style = {};
+			if (st.hit != null && (i === st.hit || i === st.j)) style = { fill: 'greenWash', stroke: 'green', color: 'green', weight: 600, sw: 2 };
+			else if (i === st.j) style = { fill: 'mark', sw: 2 };
+			else if (st.j != null && i < st.j) style = { fill: 'wash', stroke: 'rule', color: 'muted' };
+			s.cell(`a:${i}`, AX + i * (AW + AG), AY, v, { w: AW, h: AW, ...style });
+			s.text(`ai:${i}`, AX + i * (AW + AG) + AW / 2, AY + AW + 13, i, { size: 11, fill: 'muted' });
+		});
+		if (st.j != null) s.pointer('j', AX + st.j * (AW + AG) + AW / 2, AY, 'j', { color: 'blue', from: 'above', len: 18 });
+		s.text('m-l', AX, MY - 18, 'seen: value → index', { size: 13, fill: 'muted', italic: true });
+		const EW = 62, EG = 8, per = 5;
+		st.seen.forEach(([v, i], k) => {
+			const hit = st.hit != null && v === st.need;
+			s.cell(`m:${v}`, AX + (k % per) * (EW + EG), MY + Math.floor(k / per) * 44, `${v} → ${i}`, { w: EW, h: 34, size: 14, ...(hit ? { fill: 'greenWash', stroke: 'green', color: 'green', weight: 600, sw: 2 } : { fill: 'blueWash', stroke: 'blue' }) });
+		});
+		if (st.need != null) {
+			const found = st.hit != null;
+			s.text('need', AX + 5 * (EW + EG) - EG, MY - 18, `looking for ${st.need}${found ? ' ✓' : '…'}`, { size: 13, fill: found ? 'green' : 'red', weight: 600 });
+		}
+	}
+
+	Viz.player('#viz-twosum', {
+		width: 400, height: 260,
+		label: 'Two-sum with a hash map, one pass',
+		code: `
+func twoSum(a []int, target int) []int {
+	seen := make(map[int]int) // value -> index
+	for j, x := range a {
+		if i, ok := seen[target-x]; ok {
+			return []int{i, j}
+		}
+		seen[x] = j
+	}
+	return nil
+}`,
+		input: { label: 'Numbers | target', value: '3 8 1 6 4 9 | 10' },
+		build: traceTwoSum,
+		render: renderTwoSum,
+	});
+})();
+</script>
+</body>
+</html>

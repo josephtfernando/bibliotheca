@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Minimum spanning trees — Bibliotheca</title>
+<meta name="description" content="Minimum spanning trees from first principles: Kruskal with union–find, Prim with a heap, and the cut property that makes greedy work. In Go, with step-through animations.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="dsa/24-mst">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Data structures &amp; algorithms</a> / Part VI / Lesson 24</p>
+
+	<header class="hero">
+		<p class="kicker">Lesson 24 · Graphs</p>
+		<h1>Minimum spanning trees</h1>
+		<p class="dek">Connect every city with the least cable. Two greedy algorithms, one reason they are both right.</p>
+		<div class="meta"><span>Reading ≈ 25 min</span><span>Practice ≈ 5 h</span><span>Needs: <a href="23-union-find.html">Union–find</a>, <a href="22-shortest-paths.html">Shortest paths</a></span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>The idea</h2>
+	<p>Five towns need internet. You can lay cable between some pairs of towns, and each possible cable has a price. Every town must be reachable from every other, through any number of hops. What is the cheapest set of cables?</p>
+
+	<figure>
+		<svg class="illus draw" viewBox="0 0 440 200" aria-labelledby="fig1">
+			<title id="fig1">Five towns and seven possible cables; four of them, in blue, connect everything for a total of 10</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round">
+				<line x1="150" y1="45" x2="150" y2="155" stroke-width="1"/>
+				<line x1="55" y1="106" x2="135" y2="164" stroke="#0000ee" stroke-width="2"/>
+				<line x1="165" y1="34" x2="275" y2="56" stroke="#0000ee" stroke-width="2"/>
+				<line x1="164" y1="163" x2="277" y2="67" stroke-width="1"/>
+				<line x1="165" y1="168" x2="385" y2="132" stroke-width="1"/>
+				<line x1="303" y1="68" x2="387" y2="122" stroke="#0000ee" stroke-width="2"/>
+				<line x1="55" y1="94" x2="135" y2="36" stroke="#0000ee" stroke-width="2"/>
+				<circle cx="40" cy="100" r="15"/><circle cx="150" cy="30" r="15"/><circle cx="150" cy="170" r="15"/><circle cx="290" cy="60" r="15"/><circle cx="400" cy="130" r="15"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif" text-anchor="middle">
+				<text x="82" y="56" fill="#0000ee">4</text><text x="82" y="150" fill="#0000ee">2</text><text x="160" y="104">5</text>
+				<text x="222" y="34" fill="#0000ee">3</text><text x="232" y="130">6</text><text x="280" y="164">7</text><text x="358" y="86" fill="#0000ee">1</text>
+				<text x="400" y="170" fill="#0000ee">total 10</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — Seven possible cables. The blue four connect all five towns for 10, the least possible.</figcaption>
+	</figure>
+
+	<p>The answer never contains a loop. If the chosen cables formed a cycle, you could remove any one cable of it and every town would still be connected, more cheaply. So the cheapest network is a tree: it connects all <code>n</code> nodes with exactly <code>n − 1</code> edges. A tree that uses every node of a graph is a <strong>spanning tree</strong>; the one with the smallest total weight is the <strong>minimum spanning tree</strong>, or <strong>MST</strong>.</p>
+	<p>A graph has a huge number of spanning trees, but you don't need to try them. Being greedy works here: keep taking the cheapest edge that is still useful. The two classic algorithms differ only in what “still useful” means.</p>
+	<div class="note"><span class="label">Not the same as shortest paths</span>
+	<p>Dijkstra (<a href="22-shortest-paths.html">lesson 22</a>) makes each node as close to the source as possible. An MST makes the <em>total</em> as small as possible, and has no source. In Fig. 1, the MST's route from the bottom town to the right one is 2 + 4 + 3 + 1 = 10, yet a direct cable of 7 exists. Dijkstra from the bottom town would use that cable; the MST doesn't, because the other cables already connect those towns more cheaply in total. Different questions, different trees.</p></div>
+
+	<h2><span class="section-no">§ 2</span>Kruskal: cheapest edges first</h2>
+	<p><strong>Kruskal's algorithm</strong>: sort all edges by weight. Go through them cheapest first. Take an edge if its two ends are not yet connected; skip it if they are, because it would close a cycle. Stop at <code>n − 1</code> edges.</p>
+	<p>“Are they already connected?” is exactly the question union–find (<a href="23-union-find.html">lesson 23</a>) answers in near-constant time, and <code>Union</code> returning <code>false</code> is the “skip it” signal. Green edges are taken. A red edge was rejected; the amber path shows the connection that already existed.</p>
+	<div id="viz-kruskal"></div>
+	<p>Two edges were never even looked at. Once the tree has <code>n − 1</code> edges, every remaining edge would close a cycle, so there's no point checking.</p>
+
+	<h2><span class="section-no">§ 3</span>The code</h2>
+<pre><code class="language-go">type Edge struct{ u, v, w int }
+
+// kruskal returns the MST's total weight and its edges. If the graph is
+// disconnected, len(tree) &lt; n-1: it is then a minimum spanning forest.
+// NewDSU and Union are the ones from lesson 23.
+func kruskal(n int, edges []Edge) (total int, tree []Edge) {
+	edges = slices.Clone(edges) // don't reorder the caller's slice
+	slices.SortFunc(edges, func(a, b Edge) int { return cmp.Compare(a.w, b.w) })
+	d := NewDSU(n)
+	for _, e := range edges {
+		if d.Union(e.u, e.v) { // false: already connected, e would close a cycle
+			total += e.w
+			tree = append(tree, e)
+			if len(tree) == n-1 {
+				break
+			}
+		}
+	}
+	return total, tree
+}</code></pre>
+	<p>Three details carry the correctness:</p>
+	<ol>
+		<li><strong>Union does the check and the merge in one call.</strong> Don't write <code>if d.Find(u) != d.Find(v) { d.Union(u, v) }</code>; it's the same thing done twice.</li>
+		<li><strong>Check the count at the end.</strong> If <code>len(tree) &lt; n − 1</code>, the graph is disconnected and there is no spanning tree. Problems that say “print -1 if impossible” are testing exactly this.</li>
+		<li><strong>Ties don't matter.</strong> Edges with equal weight can come in any order. You may get a different tree, but always the same total.</li>
+	</ol>
+
+	<h2><span class="section-no">§ 4</span>Why greedy is safe: the cut property</h2>
+	<p>Split the nodes into any two groups, left and right. That split is called a <strong>cut</strong>. Any spanning tree must use at least one edge that crosses the cut, or the two groups would be disconnected.</p>
+	<p><strong>The cut property:</strong> the cheapest edge crossing a cut belongs to some MST. Why: take any spanning tree that doesn't use that edge, <code>e</code>. Add <code>e</code>. Now there's a cycle, and that cycle crosses the cut once through <code>e</code>, so it must cross back through another edge <code>f</code>. Remove <code>f</code>. You still have a spanning tree, and since <code>e</code> was the cheapest crossing edge, <code>w(e) ≤ w(f)</code>: the new tree costs no more. So you can always swap <code>e</code> in without losing.</p>
+	<p>Both algorithms are this rule applied over and over. In Kruskal, an accepted edge joins two separate trees; cut one of them away from everything else, and this edge is the cheapest across that cut, because every cheaper edge was already examined. In Prim, the cut is simply “the tree so far” versus “everything else”.</p>
+
+	<h2><span class="section-no">§ 5</span>Prim: grow one tree</h2>
+	<p><strong>Prim's algorithm</strong> starts from any node and grows a single tree. At each step, take the cheapest edge that leaves the tree, and add the node at its other end. A min-heap holds the candidate edges, exactly as in Dijkstra; the only difference is that the heap key is the <em>edge weight</em>, not the distance from the start. Amber edges are in the heap.</p>
+	<div id="viz-prim"></div>
+<pre><code class="language-go">type Arc struct{ to, w int }
+
+// item: "node v can join the tree with an edge of weight w".
+// minHeap is the same five methods as in lesson 22, ordered by w.
+type item struct{ w, v int }
+
+// prim grows one tree from node 0. ok is false if the graph is disconnected.
+func prim(adj [][]Arc) (total int, ok bool) {
+	n := len(adj)
+	inTree := make([]bool, n)
+	h := &amp;minHeap{{0, 0}} // node 0 joins for free
+	added := 0
+	for h.Len() &gt; 0 {
+		cur := heap.Pop(h).(item)
+		if inTree[cur.v] {
+			continue // stale: v already joined through a cheaper edge
+		}
+		inTree[cur.v] = true
+		total += cur.w
+		added++
+		for _, a := range adj[cur.v] {
+			if !inTree[a.to] {
+				heap.Push(h, item{a.w, a.to})
+			}
+		}
+	}
+	return total, added == n
+}</code></pre>
+	<p>The same lazy deletion as Dijkstra: a node can sit in the heap several times, and every entry after the first one to come out is skipped.</p>
+
+	<h2><span class="section-no">§ 6</span>Which one, and cues</h2>
+	<p>Use <strong>Kruskal</strong> when you're given an edge list, which is most of the time: it's shorter and you already have a DSU. Use <strong>Prim</strong> when the graph is dense or implicit, such as “every pair of points is connected with cost = distance”. There, an <code>O(n²)</code> Prim with a plain array instead of a heap beats building all <code>n²/2</code> edges and sorting them.</p>
+	<ul>
+		<li><strong>“connect all … at minimum total cost”</strong> → MST.</li>
+		<li><strong>“minimise the largest edge on the path between a and b”</strong> → the path between them in the MST is optimal (it's also a minimum bottleneck tree). Or: Kruskal until a and b are connected; the last edge added is the answer.</li>
+		<li><strong>Some edges are already built or forced</strong> → Union them first, then run Kruskal as normal.</li>
+		<li><strong>Maximum spanning tree</strong> → sort descending; nothing else changes.</li>
+		<li><strong>Each node can also be connected on its own for a price</strong> (a well, a power plant) → add a virtual node 0 joined to every node with that price.</li>
+	</ul>
+	<p>Common bugs: sorting the edges but forgetting the DSU check; using Dijkstra's <code>dist[u] + w</code> in Prim instead of plain <code>w</code>; summing the weight before checking for a stale entry; reporting a total on a disconnected graph.</p>
+
+	<h2><span class="section-no">§ 7</span>Complexity</h2>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Algorithm</th><th>Time</th><th>Space</th></tr></thead>
+		<tbody>
+			<tr><td>Kruskal (sort + DSU)</td><td><code>O(E log E)</code>, the sort dominates</td><td><code>O(V + E)</code></td></tr>
+			<tr><td>Prim with a binary heap</td><td><code>O(E log V)</code></td><td><code>O(V + E)</code></td></tr>
+			<tr><td>Prim with an array (dense graphs)</td><td><code>O(V²)</code></td><td><code>O(V)</code> beyond the input</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 8</span>Check yourself</h2>
+	<p>Answer out loud before you open each one.</p>
+	<details class="recall"><summary>Why does an MST have exactly <code>n − 1</code> edges?</summary><div class="a">It must connect <code>n</code> nodes, which takes at least <code>n − 1</code> edges, and it can't contain a cycle (dropping an edge of the cycle would be cheaper or equal and still connected). A connected graph on <code>n</code> nodes with no cycle has exactly <code>n − 1</code> edges.</div></details>
+	<details class="recall"><summary>In Kruskal, what does <code>Union</code> returning false mean?</summary><div class="a">The two endpoints already had the same root: they were already connected by cheaper edges. Adding this edge would close a cycle, so skip it.</div></details>
+	<details class="recall"><summary>State the cut property, and the swap that proves it.</summary><div class="a">The cheapest edge crossing any cut is in some MST. Given a tree without it, add it; the cycle formed crosses the cut again through some edge <code>f</code> at least as heavy; remove <code>f</code>. The result is a spanning tree that costs no more.</div></details>
+	<details class="recall"><summary>What is the one line that differs between Prim and Dijkstra?</summary><div class="a">The heap key. Dijkstra pushes <code>dist[u] + w</code>, the total distance from the source. Prim pushes just <code>w</code>, the cost of the single edge that would attach the node to the tree.</div></details>
+
+	<div class="noai"><span class="label">Drill by hand · AI off</span>
+	<p>Do these with no assistant, no autocomplete, and no peeking at the code above. Paper is fine for the traces. Tick each one as you finish; your progress is saved on this device.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="drill-1" aria-label="Drill 1 done"><div><p><strong>Trace on paper.</strong> Edges: <code>A-B 7, A-D 5, B-C 8, B-D 9, B-E 7, C-E 5, D-E 15, D-F 6, E-F 8, E-G 9, F-G 11</code>. Run Kruskal: list each edge in sorted order with “take” or “skip”. Then run Prim from A and list the order nodes join. Both totals must match.</p>
+		<details class="recall"><summary>Check your trace</summary><div class="a">Kruskal: A-D 5 take, C-E 5 take, D-F 6 take, A-B 7 take, B-E 7 take, B-C 8 skip, E-F 8 skip, B-D 9 skip, E-G 9 take; that's 6 edges, stop. Total 39. Prim from A: A, D (5), F (6), B (7), E (7), C (5), G (9). Total 39.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-2" aria-label="Drill 2 done"><div><p><strong>Blank file, twenty minutes.</strong> Write the DSU and <code>kruskal</code> from memory. Test it on: a single node; a disconnected graph (must report it); a graph with two equal-weight edges; the graph from drill 1.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-3" aria-label="Drill 3 done"><div><p><strong>Prim without a heap.</strong> For <code>n</code> points in the plane with cost = Manhattan distance, write the <code>O(n²)</code> Prim: an array <code>best[v]</code> of the cheapest edge from the tree to <code>v</code>; each round, scan for the smallest <code>best</code> among nodes not in the tree. This is LeetCode 1584.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-4" aria-label="Drill 4 done"><div><p><strong>Break it on purpose.</strong> Find a 4-node graph where “start anywhere and always walk the cheapest edge from the <em>current node</em>” (instead of from the whole tree) gives a worse total than Prim.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-5" aria-label="Drill 5 done"><div><p><strong>Explain it.</strong> In five sentences, explain the cut property to nobody, using Fig. 1 and the cut that puts the rightmost town alone on one side.</p></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 9</span>Problems</h2>
+	<p>Do them in order. Give each one 30–45 minutes of honest effort before reading any hint. If you read a solution, close it, wait a day, then solve it again from scratch.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th></th><th>Problem</th><th>Where</th><th>Level</th><th>Why it's here</th></tr></thead>
+		<tbody>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1675" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1675">Road Reparation</a></td><td>CSES</td><td><span class="tag easy">Easy</span></td><td>Plain MST, with “IMPOSSIBLE”.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1584" aria-label="Done"></td><td><a href="https://leetcode.com/problems/min-cost-to-connect-all-points/">1584. Min Cost to Connect All Points</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>A dense graph: try both algorithms.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-arc076_b" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc065/tasks/arc076_b">ABC065 D. Built?</a></td><td>AtCoder</td><td><span class="tag medium">500 pts</span></td><td>Too many edges; keep only the useful ones.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc218_e" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc218/tasks/abc218_e">ABC218 E. Destruction</a></td><td>AtCoder</td><td><span class="tag medium">500 pts</span></td><td>Remove the most reward: think about negative weights.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1631" aria-label="Done"></td><td><a href="https://leetcode.com/problems/path-with-minimum-effort/">1631. Path With Minimum Effort</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Kruskal until two cells connect.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc270_f" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc270/tasks/abc270_f">ABC270 F. Transportation</a></td><td>AtCoder</td><td><span class="tag medium">500 pts</span></td><td>Virtual nodes for airports and harbours.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-778" aria-label="Done"></td><td><a href="https://leetcode.com/problems/swim-in-rising-water/">778. Swim in Rising Water</a></td><td>LeetCode</td><td><span class="tag hard">Hard</span></td><td>The bottleneck property.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1697" aria-label="Done"></td><td><a href="https://leetcode.com/problems/checking-existence-of-edge-length-limited-paths/">1697. Checking Existence of Edge Length Limited Paths</a></td><td>LeetCode</td><td><span class="tag hard">Hard</span></td><td>Sort the queries too; answer offline.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-1095F" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/1095/F">1095F. Make It Connected</a></td><td>Codeforces</td><td><span class="tag hard">1900</span></td><td>Which of the <code>n²</code> edges can matter?</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-472D" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/472/D">472D. Design Tutorial: Inverse the Problem</a></td><td>Codeforces</td><td><span class="tag hard">1900</span></td><td>Rebuild the tree from a distance matrix.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1489" aria-label="Done"></td><td><a href="https://leetcode.com/problems/find-critical-and-pseudo-critical-edges-in-minimum-spanning-tree/">1489. Find Critical and Pseudo-Critical Edges in Minimum Spanning Tree</a></td><td>LeetCode</td><td><span class="tag hard">Hard</span></td><td>Run Kruskal with an edge forced in or out.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-609E" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/609/E">609E. Minimum spanning tree for each edge</a></td><td>Codeforces</td><td><span class="tag hard">2100</span></td><td>MST plus max-on-path queries. Come back later.</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 10</span>Go deeper</h2>
+	<ul>
+		<li><a href="https://cses.fi/book/book.pdf"><em>Competitive Programmer's Handbook</em></a>, Antti Laaksonen — chapter 15, “Spanning trees” (§15.1 Kruskal, §15.3 Prim).</li>
+		<li><a href="https://cp-algorithms.com/graph/mst_kruskal_with_dsu.html">cp-algorithms — Kruskal with DSU</a> and <a href="https://cp-algorithms.com/graph/mst_prim.html">Prim</a>, including the <code>O(n²)</code> version.</li>
+		<li><a href="https://usaco.guide/gold/mst">USACO Guide — Minimum Spanning Trees</a>. More problems, sorted by difficulty.</li>
+		<li><a href="https://visualgo.net/en/mst">VisuAlgo — Minimum Spanning Tree</a>. Run both algorithms on random graphs.</li>
+	</ul>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've read this lesson and done the drills.</label>
+
+	<nav class="pager" aria-label="Lessons">
+		<a class="prev" href="23-union-find.html"><small>Previous</small>23 · Union–find</a>
+		<a class="next" href="25-dp-intro.html"><small>Next</small>25 · Dynamic programming I</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+<script>
+(function () {
+	const LETTERS = 'ABCDEFG';
+	const POS = { A: [30, 130], B: [130, 40], C: [130, 220], D: [250, 40], E: [250, 220], F: [370, 40], G: [370, 220] };
+	const DEFAULT = 'A-B 4, A-C 3, B-C 2, B-D 8, C-D 7, C-E 9, D-E 1, D-F 5, E-F 6, E-G 4, F-G 3';
+	const name = (e) => `${e.u}–${e.v} ${e.w}`;
+
+	function parseGraph(input) {
+		const [ePart, sPart = ''] = input.split('|');
+		const toks = ePart.split(',').map((t) => t.trim()).filter(Boolean);
+		const edges = [], seen = new Set();
+		for (const t of toks) {
+			const m = t.match(/^([A-G])\s*-\s*([A-G])\s+(\d+)$/i);
+			if (!m) throw new Error(`Can't read “${t}”. Write edges like A-B 4, separated by commas, using nodes A–G.`);
+			const u = m[1].toUpperCase(), v = m[2].toUpperCase(), w = +m[3];
+			if (u === v) throw new Error(`${t}: an edge needs two different nodes.`);
+			if (w > 99) throw new Error(`${t}: keep weights from 0 to 99.`);
+			const key = [u, v].sort().join('-');
+			if (seen.has(key)) throw new Error(`${t}: that edge is listed twice.`);
+			seen.add(key);
+			edges.push({ u, v, w, key });
+		}
+		if (!edges.length) throw new Error('Give at least one edge, like A-B 4.');
+		if (edges.length > 12) throw new Error('Up to 12 edges, please.');
+		const src = (sPart.trim() || edges[0].u).toUpperCase();
+		if (src.length !== 1 || !LETTERS.includes(src)) throw new Error('After |, give the start node: one of A–G.');
+		const nodes = [...LETTERS].filter((x) => x === src || edges.some((e) => e.u === x || e.v === x));
+		return { nodes, edges, src };
+	}
+
+	// path between a and b using only the chosen edges (for showing the cycle a rejected edge would close)
+	function treePath(chosen, a, b) {
+		const prev = { [a]: null }, q = [a];
+		while (q.length) {
+			const x = q.shift();
+			if (x === b) break;
+			for (const e of chosen) {
+				const y = e.u === x ? e.v : e.v === x ? e.u : null;
+				if (y && !(y in prev)) { prev[y] = e.key; q.push(y); }
+			}
+		}
+		const keys = [];
+		for (let x = b; prev[x]; ) { const k = prev[x]; keys.push(k); const [p, r] = k.split('-'); x = p === x ? r : p; }
+		return keys;
+	}
+
+	function renderGraph(s, st) {
+		for (const e of st.g.edges) {
+			const [x1, y1] = POS[e.u], [x2, y2] = POS[e.v];
+			const m = st.es[e.key];
+			let color = 'muted', sw = 1.2, dash;
+			if (m === 'take') { color = 'green'; sw = 3.4; }
+			else if (m === 'cur') { color = 'blue'; sw = 3; }
+			else if (m === 'rej') { color = 'red'; sw = 2.4; }
+			else if (m === 'old') { color = 'red'; sw = 1; dash = '4 4'; }
+			else if (m === 'cyc') { color = 'amber'; sw = 3.4; }
+			else if (m === 'heap') { color = 'amber'; sw = 2; }
+			s.edge('e:' + e.key, x1, y1, x2, y2, { color, sw, dash, r1: 19, r2: 19, label: String(e.w), labelColor: m && m !== 'old' ? 'ink' : 'muted' });
+		}
+		for (const v of st.g.nodes) {
+			const [x, y] = POS[v];
+			const r = st.ns[v];
+			const style = r === 'look' ? { fill: 'mark', stroke: 'ink', sw: 2.2 } : r === 'tree' ? { fill: 'greenWash', stroke: 'green', color: 'green', sw: 2, weight: 600 } : {};
+			s.node('n:' + v, x, y, v, { r: 18, size: 15, ...style });
+		}
+	}
+
+	/* ---------- viz 1: Kruskal ---------- */
+	function traceKruskal(input) {
+		const g = parseGraph(input);
+		const n = g.nodes.length;
+		const parent = Object.fromEntries(g.nodes.map((v) => [v, v]));
+		const find = (x) => (parent[x] === x ? x : (parent[x] = find(parent[x])));
+		const order = g.edges.slice();
+		const status = {}; // key -> take | rej | skip
+		const chosen = [];
+		let total = 0;
+		const S = [];
+		const snap = (line, note, ex = {}) => {
+			const es = {};
+			for (const e of g.edges) if (status[e.key] === 'take') es[e.key] = 'take'; else if (status[e.key] === 'rej') es[e.key] = 'old';
+			Object.assign(es, ex.es || {});
+			S.push({ g, line, note, list: order.map((e) => ({ ...e, st: ex.cur === e.key ? 'cur' : status[e.key] || '' })), es, ns: ex.ns || {}, vars: { total, edges: `${chosen.length} / ${n - 1}` } });
+		};
+		snap(null, `${n} nodes and ${g.edges.length} edges, listed as given. A spanning tree needs ${n - 1} edges.`);
+		order.sort((a, b) => a.w - b.w);
+		snap(2, `Sort the edges by weight, cheapest first. (Equal weights keep their input order; any order of ties gives the same total.)`);
+		for (const e of order) {
+			if (chosen.length === n - 1) break;
+			const ru = find(e.u), rv = find(e.v);
+			const ns = { [e.u]: 'look', [e.v]: 'look' };
+			if (ru !== rv) {
+				parent[ru] = rv;
+				status[e.key] = 'take';
+				chosen.push(e);
+				total += e.w;
+				snap([6, 9, 10], `${name(e)}: ${e.u} and ${e.v} are in different trees (roots ${ru} and ${rv}), so <code>Union</code> merges them and returns true. <b>Take it.</b> Total ${total}.`, { cur: e.key, ns });
+			} else {
+				status[e.key] = 'rej';
+				const es = { [e.key]: 'rej' };
+				treePath(chosen, e.u, e.v).forEach((k) => (es[k] = 'cyc'));
+				snap([6, 7], `${name(e)}: ${e.u} and ${e.v} already share the root ${ru}: the amber path connects them. <code>Union</code> returns false. Taking this edge would close a cycle, so <b>skip it</b>.`, { cur: e.key, es, ns });
+			}
+		}
+		const unseen = order.filter((e) => !status[e.key]);
+		unseen.forEach((e) => (status[e.key] = 'skip'));
+		const ns = Object.fromEntries(g.nodes.map((v) => [v, 'tree']));
+		if (chosen.length === n - 1)
+			snap(11, `${n - 1} edge${n === 2 ? '' : 's'}: the tree spans all ${n} nodes. Minimum total <b>${total}</b>.` + (unseen.length ? ` The last ${unseen.length} edge${unseen.length > 1 ? 's were' : ' was'} never examined.` : ''), { ns });
+		else snap(15, `Out of edges with only ${chosen.length} of ${n - 1} taken: the graph is <b>disconnected</b>. What we have is a minimum spanning <em>forest</em>, total ${total}.`, { ns });
+		return S;
+	}
+
+	function renderKruskal(s, st) {
+		renderGraph(s, st);
+		const W = 58, H = 30;
+		s.text('l-lbl', 104, 268, 'edges, in the order examined →', { size: 11, fill: 'muted' });
+		st.list.forEach((e, k) => {
+			const x = 14 + (k % 6) * (W + 4), y = 280 + Math.floor(k / 6) * (H + 6);
+			const style = e.st === 'cur' ? { fill: 'mark', sw: 2 } : e.st === 'take' ? { fill: 'greenWash', stroke: 'green', color: 'green' } : e.st === 'rej' ? { fill: 'redWash', stroke: 'red', color: 'red' } : e.st === 'skip' ? { fill: 'wash', stroke: 'rule', color: 'muted' } : {};
+			s.cell('l:' + e.key, x, y, name(e), { w: W, h: H, size: 12, ...style });
+		});
+	}
+
+	Viz.player('#viz-kruskal', {
+		width: 400, height: 360,
+		label: 'Kruskal’s algorithm, edge by edge',
+		code: `
+func kruskal(n int, edges []Edge) int {
+	slices.SortFunc(edges, byWeight)
+	d := NewDSU(n)
+	total, used := 0, 0
+	for _, e := range edges {
+		if !d.Union(e.u, e.v) {
+			continue // would close a cycle
+		}
+		total += e.w
+		used++
+		if used == n-1 {
+			break
+		}
+	}
+	return total
+}`,
+		input: { label: 'Edges (A–G)', value: DEFAULT },
+		build: traceKruskal,
+		render: renderKruskal,
+	});
+
+	/* ---------- viz 2: Prim ---------- */
+	function tracePrim(input) {
+		const g = parseGraph(input);
+		const adj = Object.fromEntries(g.nodes.map((v) => [v, []]));
+		for (const e of g.edges) { adj[e.u].push({ to: e.v, e }); adj[e.v].push({ to: e.u, e }); }
+		const inTree = {}, treeKeys = new Set();
+		let q = [], seq = 0, popped = null, total = 0;
+		const S = [];
+		const snap = (line, note, ex = {}) => {
+			const es = {};
+			for (const x of q) if (x.e) es[x.e.key] = 'heap';
+			for (const k of treeKeys) es[k] = 'take';
+			Object.assign(es, ex.es || {});
+			const ns = {};
+			for (const v in inTree) ns[v] = 'tree';
+			Object.assign(ns, ex.ns || {});
+			S.push({ g, line, note, es, ns, q: q.map((x) => ({ ...x })), popped: popped && { ...popped }, vars: { total, 'in tree': Object.keys(inTree).length } });
+		};
+		const push = (w, v, e) => { q.push({ w, v, e, seq: seq++ }); q.sort((a, b) => a.w - b.w || a.seq - b.seq); };
+		push(0, g.src, null);
+		snap(3, `Start anywhere. Push <code>(0, ${g.src})</code>: ${g.src} joins for free.`);
+		while (q.length) {
+			const cur = q.shift();
+			popped = { ...cur };
+			if (inTree[cur.v]) {
+				popped.stale = true;
+				if (q.every((x) => inTree[x.v])) {
+					const k = q.length;
+					q = [];
+					snap([7, 8], `Pop ${cur.e ? name(cur.e) : cur.v}: ${cur.v} is already in the tree, so skip it.` + (k ? ` The ${k} entr${k > 1 ? 'ies' : 'y'} left all lead into the tree too; each is popped and skipped the same way.` : ''), { es: cur.e ? { [cur.e.key]: 'rej' } : {} });
+					break;
+				}
+				snap([7, 8], `Pop ${name(cur.e)}: but ${cur.v} is already in the tree. This is a stale entry: joining through it would close a cycle. Skip.`, { es: { [cur.e.key]: 'rej' } });
+				continue;
+			}
+			inTree[cur.v] = true;
+			total += cur.w;
+			if (cur.e) treeKeys.add(cur.e.key);
+			const fresh = adj[cur.v].filter((a) => !inTree[a.to]);
+			snap([10, 11], cur.e
+				? `Pop ${name(cur.e)}, the cheapest edge leaving the tree. By the cut property it's safe. <b>${cur.v} joins</b>; total ${total}.`
+				: `Pop <code>(0, ${cur.v})</code>. <b>${cur.v} joins</b> the tree; total 0.`, { es: cur.e ? { [cur.e.key]: 'cur' } : {}, ns: { [cur.v]: 'look' } });
+			fresh.forEach((a) => push(a.e.w, a.to, a.e));
+			if (fresh.length) snap([12, 13, 14], `Push every edge from ${cur.v} to a node outside the tree: ${fresh.map((a) => name(a.e)).join(', ')}. The heap keeps the cheapest on top.`, { ns: { [cur.v]: 'look' } });
+		}
+		popped = null;
+		const n = g.nodes.length, got = Object.keys(inTree).length;
+		snap(18, got === n
+			? `Heap empty. All ${n} nodes joined with ${n - 1} edge${n === 2 ? '' : 's'}. Minimum total <b>${total}</b>: the same total Kruskal finds, though the edges were found in a different order.`
+			: `Heap empty, but only ${got} of ${n} nodes joined: the graph is <b>disconnected</b>, and there is no spanning tree.`);
+		return S;
+	}
+
+	function renderPrim(s, st) {
+		renderGraph(s, st);
+		const y = 290, W = 58, x0 = 84, K = 5;
+		s.text('q-lbl', x0 + 80, y - 12, 'heap, cheapest edge first →', { size: 11, fill: 'muted' });
+		s.text('p-lbl', 6 + W / 2, y - 12, 'popped', { size: 11, fill: 'muted' });
+		const label = (x) => (x.e ? name(x.e) : `start ${x.v}`);
+		if (st.popped) s.cell('q:' + st.popped.seq, 6, y, label(st.popped), { w: W, h: 30, size: 12, ...(st.popped.stale ? { fill: 'redWash', stroke: 'red', color: 'red' } : { fill: 'mark', sw: 2 }) });
+		st.q.slice(0, K).forEach((x, k) => s.cell('q:' + x.seq, x0 + k * (W + 4), y, label(x), { w: W, h: 30, size: 12 }));
+		if (st.q.length > K) s.text('q-more', x0 + K * (W + 4) + 10, y + 15, `+${st.q.length - K}`, { size: 12, fill: 'muted' });
+		if (!st.q.length) s.text('q-empty', x0 + 20, y + 15, 'empty', { size: 13, fill: 'muted', italic: true });
+	}
+
+	Viz.player('#viz-prim', {
+		width: 400, height: 340,
+		label: 'Prim’s algorithm with a heap',
+		code: `
+func prim(adj [][]Arc) int {
+	inTree := make([]bool, len(adj))
+	h := &minHeap{{0, 0}}
+	total := 0
+	for h.Len() > 0 {
+		cur := heap.Pop(h).(item)
+		if inTree[cur.v] {
+			continue // stale
+		}
+		inTree[cur.v] = true
+		total += cur.w
+		for _, a := range adj[cur.v] {
+			if !inTree[a.to] {
+				heap.Push(h, item{a.w, a.to})
+			}
+		}
+	}
+	return total
+}`,
+		input: { label: 'Edges (A–G) | start', value: DEFAULT + ' | A' },
+		build: tracePrim,
+		render: renderPrim,
+	});
+})();
+</script>
+</body>
+</html>

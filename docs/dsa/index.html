@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Data structures &amp; algorithms — Bibliotheca</title>
+<meta name="description" content="Thirty-three animated lessons on data structures and algorithms, in Go, with LeetCode, AtCoder, Codeforces and CSES problem ladders.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="dsa/index">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="../dsa/index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
+</div></header>
+
+<main>
+	<div class="prose">
+		<header class="hero">
+			<p class="kicker">Course · Expert track · Weeks 1–26</p>
+			<h1>Data structures &amp; algorithms</h1>
+			<p class="dek">Thirty-three lessons, from counting operations to segment trees. Every idea is drawn, every algorithm animated, and every lesson ends in work you do by hand.</p>
+			<div class="meta"><span>≈ 7.5 h a week + contests</span><span>Language: Go</span><span id="dsa-count"></span></div>
+		</header>
+
+		<h2><span class="section-no">§ 1</span>How each lesson works</h2>
+		<ol>
+			<li><strong>The idea</strong> — in plain words, with a drawing, before any code.</li>
+			<li><strong>Watch it</strong> — step through the algorithm. Every step says what happened and <em>why it was allowed</em>. Change the input and run your own.</li>
+			<li><strong>The code</strong> — short, idiomatic Go, and the two or three details that make it correct.</li>
+			<li><strong>Check yourself</strong> — recall questions. Answer out loud before opening them.</li>
+			<li><strong>Drill by hand</strong> — traces on paper and blank-file rewrites, with AI off.</li>
+			<li><strong>Problems</strong> — a ladder from easy to hard across LeetCode, AtCoder, Codeforces and CSES.</li>
+		</ol>
+
+		<h2><span class="section-no">§ 2</span>The four judges</h2>
+		<div class="table-wrap"><table>
+			<thead><tr><th>Site</th><th>Use it for</th></tr></thead>
+			<tbody>
+				<tr><td><a href="https://leetcode.com/problemset/">LeetCode</a></td><td>Interview patterns. Clean problems, function-style answers. Aim: mediums in under 30 minutes.</td></tr>
+				<tr><td><a href="https://atcoder.jp/">AtCoder</a></td><td>The Saturday Beginner Contest (ABC), 17:30 IST. The best-written problems anywhere; A–D are your training ground. Track progress on <a href="https://kenkoooo.com/atcoder/">AtCoder Problems</a>.</td></tr>
+				<tr><td><a href="https://codeforces.com/problemset">Codeforces</a></td><td>Div 2 and Div 3 rounds; the problem set filtered by rating (800 → 1400). Faster, messier, more varied.</td></tr>
+				<tr><td><a href="https://cses.fi/problemset/">CSES</a></td><td>Three hundred classic problems, one per technique. The best checklist there is.</td></tr>
+			</tbody>
+		</table></div>
+		<p>Keep the <a href="https://cses.fi/book/book.pdf"><em>Competitive Programmer’s Handbook</em></a> (Laaksonen, free) open beside these lessons; the <a href="https://usaco.guide/">USACO Guide</a> has more problems per topic when you want them.</p>
+	</div>
+
+	<h2><span class="section-no">§ 3</span>The lessons</h2>
+	<ul class="catalogue">
+		<li class="part">Part I · Foundations</li>
+		<li><a href="00-how-to-practice.html"><span class="no">00</span><span class="t">How to practise</span><span class="s" data-status="dsa/00-how-to-practice"></span><span class="d">The method: struggle, reps, contests, and a Go contest template.</span></a></li>
+		<li><a href="01-complexity.html"><span class="no">01</span><span class="t">Big-O, by feel</span><span class="s" data-status="dsa/01-complexity"></span><span class="d">Counting work, growth curves, and what fits in a second.</span></a></li>
+		<li><a href="02-arrays.html"><span class="no">02</span><span class="t">Arrays, slices & memory</span><span class="s" data-status="dsa/02-arrays"></span><span class="d">Contiguous memory, slice headers, and why append doubles.</span></a></li>
+		<li><a href="03-strings.html"><span class="no">03</span><span class="t">Strings, bytes & runes</span><span class="s" data-status="dsa/03-strings"></span><span class="d">UTF-8, bytes vs runes, and building strings without quadratic cost.</span></a></li>
+		<li><a href="04-hashing.html"><span class="no">04</span><span class="t">Hash maps & sets</span><span class="s" data-status="dsa/04-hashing"></span><span class="d">Buckets, collisions, and the most useful structure in interviews.</span></a></li>
+		<li class="part">Part II · Array patterns</li>
+		<li><a href="05-two-pointers.html"><span class="no">05</span><span class="t">Two pointers</span><span class="s" data-status="dsa/05-two-pointers"></span><span class="d">Two indices that walk toward an answer without missing it.</span></a></li>
+		<li><a href="06-sliding-window.html"><span class="no">06</span><span class="t">Sliding window</span><span class="s" data-status="dsa/06-sliding-window"></span><span class="d">Grow the right edge, shrink the left, keep the window valid.</span></a></li>
+		<li><a href="07-prefix-sums.html"><span class="no">07</span><span class="t">Prefix sums & difference arrays</span><span class="s" data-status="dsa/07-prefix-sums"></span><span class="d">Precompute once, answer range questions in O(1).</span></a></li>
+		<li><a href="08-binary-search.html"><span class="no">08</span><span class="t">Binary search</span><span class="s" data-status="dsa/08-binary-search"></span><span class="d">Halve the search space; the “first true” template; search on the answer.</span></a></li>
+		<li><a href="09-sorting-basic.html"><span class="no">09</span><span class="t">Elementary sorts</span><span class="s" data-status="dsa/09-sorting-basic"></span><span class="d">Bubble, selection, insertion — invariants and stability.</span></a></li>
+		<li><a href="10-sorting-fast.html"><span class="no">10</span><span class="t">Merge sort, quicksort & counting sort</span><span class="s" data-status="dsa/10-sorting-fast"></span><span class="d">Divide and conquer, partitions, and the n log n barrier.</span></a></li>
+		<li class="part">Part III · Linear structures</li>
+		<li><a href="11-linked-lists.html"><span class="no">11</span><span class="t">Linked lists</span><span class="s" data-status="dsa/11-linked-lists"></span><span class="d">Pointers, dummy heads, reversal, and fast/slow runners.</span></a></li>
+		<li><a href="12-stacks-queues.html"><span class="no">12</span><span class="t">Stacks & queues</span><span class="s" data-status="dsa/12-stacks-queues"></span><span class="d">LIFO and FIFO, brackets, and queues from two stacks.</span></a></li>
+		<li><a href="13-monotonic-stack.html"><span class="no">13</span><span class="t">Monotonic stack & deque</span><span class="s" data-status="dsa/13-monotonic-stack"></span><span class="d">Next greater element, histograms, and window maxima.</span></a></li>
+		<li class="part">Part IV · Recursion</li>
+		<li><a href="14-recursion.html"><span class="no">14</span><span class="t">Recursion & the call stack</span><span class="s" data-status="dsa/14-recursion"></span><span class="d">Frames, base cases, and trusting the function.</span></a></li>
+		<li><a href="15-backtracking.html"><span class="no">15</span><span class="t">Backtracking</span><span class="s" data-status="dsa/15-backtracking"></span><span class="d">Choose, explore, un-choose. Subsets, permutations, N-Queens.</span></a></li>
+		<li class="part">Part V · Trees</li>
+		<li><a href="16-trees.html"><span class="no">16</span><span class="t">Binary trees & traversals</span><span class="s" data-status="dsa/16-trees"></span><span class="d">DFS orders, BFS levels, and recursive tree patterns.</span></a></li>
+		<li><a href="17-bst.html"><span class="no">17</span><span class="t">Binary search trees</span><span class="s" data-status="dsa/17-bst"></span><span class="d">Ordered search, three cases of delete, and why balance matters.</span></a></li>
+		<li><a href="18-heaps.html"><span class="no">18</span><span class="t">Heaps & priority queues</span><span class="s" data-status="dsa/18-heaps"></span><span class="d">Sift up, sift down, top-k, and Go’s container/heap.</span></a></li>
+		<li><a href="19-tries.html"><span class="no">19</span><span class="t">Tries</span><span class="s" data-status="dsa/19-tries"></span><span class="d">Prefix trees for words, autocomplete and XOR.</span></a></li>
+		<li class="part">Part VI · Graphs</li>
+		<li><a href="20-graphs.html"><span class="no">20</span><span class="t">Graphs, BFS & DFS</span><span class="s" data-status="dsa/20-graphs"></span><span class="d">Adjacency lists, layers, components, grids.</span></a></li>
+		<li><a href="21-topo-sort.html"><span class="no">21</span><span class="t">Topological sort</span><span class="s" data-status="dsa/21-topo-sort"></span><span class="d">Ordering dependencies; Kahn’s algorithm; cycles.</span></a></li>
+		<li><a href="22-shortest-paths.html"><span class="no">22</span><span class="t">Shortest paths</span><span class="s" data-status="dsa/22-shortest-paths"></span><span class="d">Dijkstra, Bellman–Ford, 0-1 BFS, Floyd–Warshall.</span></a></li>
+		<li><a href="23-union-find.html"><span class="no">23</span><span class="t">Union–find</span><span class="s" data-status="dsa/23-union-find"></span><span class="d">Disjoint sets, path compression, near-constant time.</span></a></li>
+		<li><a href="24-mst.html"><span class="no">24</span><span class="t">Minimum spanning trees</span><span class="s" data-status="dsa/24-mst"></span><span class="d">Kruskal and Prim: the cheapest way to connect everything.</span></a></li>
+		<li class="part">Part VII · DP & greedy</li>
+		<li><a href="25-dp-intro.html"><span class="no">25</span><span class="t">Dynamic programming I: memo & tables</span><span class="s" data-status="dsa/25-dp-intro"></span><span class="d">Overlapping subproblems, memo vs table, the DP recipe.</span></a></li>
+		<li><a href="26-dp-2d.html"><span class="no">26</span><span class="t">Dynamic programming II: grids, LCS, knapsack</span><span class="s" data-status="dsa/26-dp-2d"></span><span class="d">Grids, LCS, edit distance and knapsack.</span></a></li>
+		<li><a href="27-dp-advanced.html"><span class="no">27</span><span class="t">Dynamic programming III: intervals, bitmasks, trees</span><span class="s" data-status="dsa/27-dp-advanced"></span><span class="d">Intervals, bitmasks, trees and digits.</span></a></li>
+		<li><a href="28-greedy.html"><span class="no">28</span><span class="t">Greedy algorithms</span><span class="s" data-status="dsa/28-greedy"></span><span class="d">Local choices, exchange arguments, and when greed fails.</span></a></li>
+		<li class="part">Part VIII · Contest toolkit</li>
+		<li><a href="29-bits.html"><span class="no">29</span><span class="t">Bit manipulation</span><span class="s" data-status="dsa/29-bits"></span><span class="d">Masks, XOR tricks, subsets as integers.</span></a></li>
+		<li><a href="30-number-theory.html"><span class="no">30</span><span class="t">Number theory</span><span class="s" data-status="dsa/30-number-theory"></span><span class="d">gcd, sieves, modular arithmetic, fast powers.</span></a></li>
+		<li><a href="31-segment-trees.html"><span class="no">31</span><span class="t">Fenwick & segment trees</span><span class="s" data-status="dsa/31-segment-trees"></span><span class="d">Range queries with updates in O(log n).</span></a></li>
+		<li><a href="32-string-algorithms.html"><span class="no">32</span><span class="t">KMP, Z-function & hashing</span><span class="s" data-status="dsa/32-string-algorithms"></span><span class="d">Pattern matching in linear time; rolling hashes.</span></a></li>
+	</ul>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script>
+	(function () {
+		const n = Object.keys(localStorage).filter((k) => /^bib:dsa\/\d\d-[\w-]+:complete$/.test(k)).length;
+		document.getElementById('dsa-count').textContent = n ? `${n} of 33 read` : '33 lessons';
+	})();
+</script>
+</body>
+</html>

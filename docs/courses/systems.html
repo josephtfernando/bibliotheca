@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Distributed systems — Bibliotheca</title>
+<meta name="description" content="The distributed systems course: DDIA, MIT 6.5840 labs in Go, and Fly.io's Gossip Glomers. Five weeks, ending in a Raft-backed key-value store.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="courses/systems">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="../dsa/index.html">DSA</a><a href="index.html" aria-current="page">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Courses</a> / Expert track / Distributed systems</p>
+
+	<header class="hero">
+		<p class="kicker">Course · Expert track</p>
+		<h1>Distributed systems</h1>
+		<p class="dek">What happens when one machine is not enough: replication, sharding, transactions and consensus, ending in a Raft-backed store you wrote yourself.</p>
+		<div class="meta"><span>Weeks 13–17</span><span>≈ 10 h a week + Sunday build</span><span>≈ 65 h in all</span><span>Needs: <a href="go.html">Go</a>, <a href="backend.html">Backend</a></span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>Why this, and what “good” looks like</h2>
+	<p>Every serious backend is a distributed system: a database with replicas, a queue, a cache, a fleet of stateless servers, and a network that drops, delays and reorders messages. AI infrastructure is more so: inference fleets, schedulers, and stores of training data. This course gives you the vocabulary from <strong><em>Designing Data-Intensive Applications</em></strong> (2nd ed., ch. 1–9), and then makes you earn it in Go with <strong>MIT 6.5840</strong> labs 1–3 and <strong>Fly.io's Gossip Glomers</strong>.</p>
+	<p>At the end of week 17, each of these should be true:</p>
+	<ol>
+		<li>You can explain leader-based, multi-leader and leaderless replication, and the failure each one handles badly.</li>
+		<li>You can define linearizability, serializability and eventual consistency precisely, and give an anomaly each one rules out.</li>
+		<li>Your MapReduce passes the 6.5840 lab 1 tests, including the crash test.</li>
+		<li>Your Raft passes the lab 3 tests (3A–3D) many times in a row with <code>-race</code>, not once by luck.</li>
+		<li>You have solved Gossip Glomers challenges 1–4 against Maelstrom's network partitions.</li>
+		<li>You can draw, from memory, how a write reaches a majority, gets committed, and survives the leader crashing.</li>
+		<li>You can sketch a design for a sharded, replicated key–value store on a whiteboard and defend its trade-offs.</li>
+	</ol>
+
+	<figure>
+		<svg class="illus draw" viewBox="0 0 420 260" aria-labelledby="fig1">
+			<title id="fig1">A client writes to the leader. The leader appends to its log and replicates to two followers. An entry is committed once a majority has it.</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+				<rect x="12" y="20" width="64" height="30" rx="4"/>
+				<path d="M76 35 L 134 35"/><path d="M126 30 L 135 35 L 126 40"/>
+				<rect x="138" y="12" width="230" height="58" rx="4"/>
+				<rect x="150" y="38" width="34" height="22"/><rect x="184" y="38" width="34" height="22"/><rect x="218" y="38" width="34" height="22"/><rect x="252" y="38" width="34" height="22"/><rect x="286" y="38" width="34" height="22"/>
+				<path d="M190 70 L 110 150"/><path d="M112 140 L 108 152 L 120 148"/>
+				<path d="M300 70 L 330 150"/><path d="M322 144 L 331 152 L 334 140"/>
+				<rect x="12" y="156" width="196" height="58" rx="4"/>
+				<rect x="24" y="182" width="34" height="22"/><rect x="58" y="182" width="34" height="22"/><rect x="92" y="182" width="34" height="22"/><rect x="126" y="182" width="34" height="22"/>
+				<rect x="222" y="156" width="196" height="58" rx="4"/>
+				<rect x="234" y="182" width="34" height="22"/><rect x="268" y="182" width="34" height="22"/><rect x="302" y="182" width="34" height="22"/>
+				<line x1="252" y1="32" x2="252" y2="66" stroke="#c8102e" stroke-width="1.6"/>
+				<line x1="126" y1="176" x2="126" y2="210" stroke="#c8102e" stroke-width="1.6"/>
+				<line x1="336" y1="176" x2="336" y2="210" stroke="#c8102e" stroke-width="1.6"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif">
+				<text x="44" y="39" text-anchor="middle">client</text>
+				<text x="146" y="28">leader · term 3</text>
+				<text x="24" y="172">follower</text><text x="234" y="172">follower</text>
+				<text x="167" y="53" text-anchor="middle">1</text><text x="201" y="53" text-anchor="middle">2</text><text x="235" y="53" text-anchor="middle">3</text><text x="269" y="53" text-anchor="middle">4</text><text x="303" y="53" text-anchor="middle">5</text>
+				<text x="41" y="197" text-anchor="middle">1</text><text x="75" y="197" text-anchor="middle">2</text><text x="109" y="197" text-anchor="middle">3</text><text x="143" y="197" text-anchor="middle">4</text>
+				<text x="251" y="197" text-anchor="middle">1</text><text x="285" y="197" text-anchor="middle">2</text><text x="319" y="197" text-anchor="middle">3</text>
+				<text x="64" y="112">AppendEntries</text>
+				<text x="210" y="240" text-anchor="middle" fill="#c8102e">commit index: entries 1–3 are on a majority</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — Replicas and a log. Everything in this course is a way of keeping copies like these agreeing on one order of events while machines crash and messages are lost.</figcaption>
+	</figure>
+	<p>The idea under nearly all of it is the <strong>replicated log</strong>: if every replica applies the same commands in the same order, every replica ends in the same state. The hard part is agreeing on that order when any machine can stop and any message can vanish. An entry is <strong>committed</strong> once a majority stores it: any future majority must overlap this one, so the entry cannot be lost.</p>
+
+	<h2><span class="section-no">§ 2</span>The modules</h2>
+	<p>Twelve modules over five weeks. Read the DDIA chapter, then do the lab or challenge that makes it concrete. Labs are hard by design: budget whole Sundays for Raft, and keep a debugging log.</p>
+	<div class="note"><span class="label">One rule from MIT</span>
+	<p>6.5840 asks students not to publish lab solutions. Keep your lab code in a private repository. The public Raft project in § 3 is a separate codebase, written again from your understanding.</p></div>
+
+	<h3>01 · The vocabulary: reliability, scalability, trade-offs</h3>
+	<ul>
+		<li><strong>When.</strong> Week 13.</li>
+		<li><strong>Goal.</strong> Talk precisely about latency percentiles, throughput, faults versus failures, and load.</li>
+		<li><strong>Read.</strong> DDIA ch. 1, Trade-offs in Data Systems Architecture, and ch. 2, Defining Nonfunctional Requirements. 6.5840 lecture 1, Introduction.</li>
+		<li><strong>By hand.</strong> Load-test your Ledger API from the backend course, record p50, p95 and p99 latency at three request rates, and explain on one page why p99 climbs first.</li>
+	</ul>
+	<details class="recall"><summary><span>Why report p99 latency rather than the mean?</span></summary><div class="a">The mean hides the slow tail, and the tail is what users feel: one page often makes many backend calls, so a rare slow call becomes a common slow page.</div></details>
+
+	<h3>02 · Data models and storage engines</h3>
+	<ul>
+		<li><strong>When.</strong> Week 13.</li>
+		<li><strong>Goal.</strong> Know how a database lays data on disk: logs, hash indexes, SSTables and LSM-trees, B-trees.</li>
+		<li><strong>Read.</strong> DDIA ch. 3, Data Models and Query Languages, and ch. 4, Storage and Retrieval. Optional: <em>Database Internals</em> (Petrov) ch. 7, Log-Structured Storage.</li>
+		<li><strong>By hand.</strong> An append-only log store in Go with an in-memory hash index (Bitcask style): <code>Put</code>, <code>Get</code>, and compaction that rewrites only live keys. Kill it mid-write and make recovery work.</li>
+	</ul>
+	<details class="recall"><summary><span>Why are LSM-trees usually faster for writes than B-trees?</span></summary><div class="a">Writes go to memory and are flushed as sorted files in sequential I/O. A B-tree updates pages in place, which means random I/O and writing whole pages for small changes.</div></details>
+
+	<h3>03 · Encoding, RPC and Go concurrency for servers</h3>
+	<ul>
+		<li><strong>When.</strong> Week 13.</li>
+		<li><strong>Goal.</strong> Send structured data between processes, and know what can go wrong with a remote call that cannot happen with a local one.</li>
+		<li><strong>Read.</strong> DDIA ch. 5, Encoding and Evolution. 6.5840 lecture 2, RPC and Threads, and its Go crawler and KV examples.</li>
+		<li><strong>By hand.</strong> A <code>net/rpc</code> key–value server and client. Add an artificial 30% packet drop to the client and observe what “the call timed out” does and does not tell you.</li>
+	</ul>
+	<details class="recall"><summary><span>An RPC times out. Did the server run it?</span></summary><div class="a">You cannot know. The request or the reply may have been lost. That is why retried operations must be idempotent, or deduplicated with a request id.</div></details>
+
+	<h3>04 · MapReduce</h3>
+	<ul>
+		<li><strong>When.</strong> Week 14.</li>
+		<li><strong>Goal.</strong> Build a coordinator and workers that survive worker crashes.</li>
+		<li><strong>Read.</strong> The MapReduce paper (Dean and Ghemawat, 2004), linked from the 6.5840 schedule. 6.5840 lab 1 handout.</li>
+		<li><strong>By hand.</strong> Lab 1: MapReduce. Pass every test including the crash test. Use temp files and atomic rename so a half-written output is never seen.</li>
+	</ul>
+	<details class="recall"><summary><span>A worker is slow, not dead. The coordinator reassigns its task and both finish. Why is the output still correct?</span></summary><div class="a">Map and reduce are deterministic, and each worker writes to a temp file and renames it into place atomically. Both produce the same file; whichever rename wins, the result is identical.</div></details>
+
+	<h3>05 · Gossip Glomers: echo, IDs, broadcast</h3>
+	<ul>
+		<li><strong>When.</strong> Week 14.</li>
+		<li><strong>Goal.</strong> Write nodes that talk only through messages, tested by Maelstrom under partitions.</li>
+		<li><strong>Read.</strong> <a href="https://fly.io/dist-sys/">Fly.io Gossip Glomers</a>, challenges 1–3 and the Maelstrom Go library docs.</li>
+		<li><strong>By hand.</strong> Challenge 1 Echo, 2 Unique ID Generation, and 3a–3e Broadcast, including the partition and efficiency parts. Record your message count and latency for 3d and 3e.</li>
+	</ul>
+	<details class="recall"><summary><span>How do you generate unique IDs with no coordination, even during a partition?</span></summary><div class="a">Combine something unique per node (its id) with something unique within the node (a counter, or a time plus counter). No two nodes share the first part, and no node repeats the second.</div></details>
+
+	<h3>06 · Replication</h3>
+	<ul>
+		<li><strong>When.</strong> Week 14.</li>
+		<li><strong>Goal.</strong> Leaders and followers, sync versus async, replication lag, and the read-your-writes family of guarantees.</li>
+		<li><strong>Read.</strong> DDIA ch. 6, Replication. 6.5840 lab 2 handout.</li>
+		<li><strong>By hand.</strong> Lab 2: Key/Value Server. A linearizable single-server store with at-most-once semantics under an unreliable network.</li>
+	</ul>
+	<details class="recall"><summary><span>In lab 2, how does the server avoid applying a retried <code>Put</code> twice?</span></summary><div class="a">The client tags each request with its id and a sequence number. The server remembers the last sequence number (and reply) per client and returns the saved reply for a duplicate instead of applying it again.</div></details>
+
+	<h3>07 · Sharding</h3>
+	<ul>
+		<li><strong>When.</strong> Week 15.</li>
+		<li><strong>Goal.</strong> Split data across machines by key range or hash, rebalance, and route requests.</li>
+		<li><strong>Read.</strong> DDIA ch. 7, Sharding.</li>
+		<li><strong>By hand.</strong> In Go, implement consistent hashing with virtual nodes. Add a node to a ring of five and measure what fraction of 100,000 keys move; compare with <code>hash mod N</code>.</li>
+	</ul>
+	<details class="recall"><summary><span>Adding one server to <code>hash(key) mod N</code> moves how many keys, roughly?</span></summary><div class="a">Almost all of them: a key stays only if <code>h mod N == h mod (N+1)</code>. Consistent hashing moves only about <code>1/(N+1)</code> of the keys.</div></details>
+
+	<h3>08 · Transactions</h3>
+	<ul>
+		<li><strong>When.</strong> Week 15.</li>
+		<li><strong>Goal.</strong> ACID properly defined; snapshot isolation, write skew and serializability; two-phase locking versus SSI.</li>
+		<li><strong>Read.</strong> DDIA ch. 8, Transactions. Jepsen, <a href="https://jepsen.io/consistency">Consistency Models</a>.</li>
+		<li><strong>By hand.</strong> Reproduce write skew in Postgres with two <code>psql</code> sessions under <code>REPEATABLE READ</code> (the on-call doctors example), then show <code>SERIALIZABLE</code> rejecting it. Gossip Glomers challenge 6, Totally-Available Transactions, parts a and b.</li>
+	</ul>
+	<details class="recall"><summary><span>What is write skew, and why does snapshot isolation allow it?</span></summary><div class="a">Two transactions read the same data, each decides based on it, and they write to different rows, so together they break a rule neither broke alone. Snapshot isolation only stops two writes to the <em>same</em> row, so it does not notice.</div></details>
+
+	<h3>09 · The trouble with distributed systems</h3>
+	<ul>
+		<li><strong>When.</strong> Week 15.</li>
+		<li><strong>Goal.</strong> Unreliable networks and clocks, process pauses, and why a node cannot trust its own view.</li>
+		<li><strong>Read.</strong> DDIA ch. 9, The Trouble with Distributed Systems.</li>
+		<li><strong>By hand.</strong> Gossip Glomers challenge 4, Grow-Only Counter (on <code>seq-kv</code>), and challenge 5, Kafka-Style Log, parts a and b.</li>
+	</ul>
+	<details class="recall"><summary><span>Why is a lease with a wall-clock expiry dangerous, and what fixes it?</span></summary><div class="a">A GC pause or clock jump can let a node keep acting after its lease ran out while another node holds it. Fencing tokens fix it: each lease grant carries an increasing number, and the storage rejects writes with an older one.</div></details>
+
+	<h3>10 · Raft: leader election</h3>
+	<ul>
+		<li><strong>When.</strong> Week 16.</li>
+		<li><strong>Goal.</strong> Terms, votes, randomised election timeouts and heartbeats.</li>
+		<li><strong>Read.</strong> <a href="https://raft.github.io/raft.pdf">In Search of an Understandable Consensus Algorithm (Extended Version)</a>, §1–5, with Figure 2 printed beside you. <a href="https://thesquareplanet.com/blog/students-guide-to-raft/">Students' Guide to Raft</a>. Optional: DDIA ch. 10, Consistency and Consensus.</li>
+		<li><strong>By hand.</strong> Lab 3A. Before coding, trace by hand on paper: five servers, the leader crashes, two candidates time out together. Who wins, and in which term?</li>
+	</ul>
+	<details class="recall"><summary><span>Why are election timeouts randomised?</span></summary><div class="a">If every follower timed out together, they would all become candidates, split the vote, and repeat forever. Random timeouts make it likely that one candidate starts first and wins before the others wake up.</div></details>
+
+	<h3>11 · Raft: log replication, persistence and snapshots</h3>
+	<ul>
+		<li><strong>When.</strong> Weeks 16–17.</li>
+		<li><strong>Goal.</strong> AppendEntries consistency checks, the commit rule, persistent state, and log compaction.</li>
+		<li><strong>Read.</strong> The Raft paper §5.3–5.4 and §7, Log compaction. 6.5840 lab 3 handout, all parts.</li>
+		<li><strong>By hand.</strong> Labs 3B (log), 3C (persistence) and 3D (snapshots). Run the full suite 100 times with a script; fix every intermittent failure.</li>
+	</ul>
+	<details class="recall"><summary><span>Why may a leader not commit an entry from an earlier term just by counting replicas?</span></summary><div class="a">Such an entry can be on a majority and still be overwritten by a later leader (Figure 8 in the paper). A leader only commits by counting replicas for an entry of its own term; earlier entries are then committed indirectly.</div></details>
+
+	<h3>12 · Testing for correctness</h3>
+	<ul>
+		<li><strong>When.</strong> Week 17.</li>
+		<li><strong>Goal.</strong> Check histories for linearizability, and inject faults on purpose.</li>
+		<li><strong>Read.</strong> Jepsen, <a href="https://jepsen.io/consistency/models/linearizable">Linearizability</a>. The <a href="https://github.com/anishathalye/porcupine">Porcupine</a> README.</li>
+		<li><strong>By hand.</strong> Record a history of concurrent client operations against your Raft KV (project A) and check it with Porcupine. Then break something on purpose (skip the term check) and watch the checker catch it.</li>
+	</ul>
+	<details class="recall"><summary><span>What does it mean for a history to be linearizable?</span></summary><div class="a">Every operation can be given a single instant, between its call and its return, such that the operations in that order make sense for one copy of the data. Once a write returns, every later read sees it or something newer.</div></details>
+
+	<h2><span class="section-no">§ 3</span>Projects, by hand</h2>
+
+	<h3>A · A Raft-backed key–value store</h3>
+	<p class="crumbs">Weeks 16–17 · the plan's build project</p>
+	<p><strong>Spec.</strong> A standalone repository, separate from your lab code: a three- or five-node KV store over gRPC or <code>net/rpc</code>, with Raft written by you, persistent state on disk, snapshots, a client library that finds the leader and retries with request ids, and a <code>docker compose</code> cluster. The README explains the design, the guarantees (linearizable reads and writes) and how you tested them.</p>
+	<ol>
+		<li>Leader election over real TCP, with logs that show term changes.</li>
+		<li>Log replication and a KV state machine; the client finds the leader.</li>
+		<li>Persistence with <code>fsync</code> and crash recovery; snapshots.</li>
+		<li>A fault-injection test harness (kill, partition, delay) and Porcupine checks in CI.</li>
+	</ol>
+	<p><strong>Stretch.</strong> Linearizable reads through ReadIndex or leases, with the trade-off explained; membership changes; build on your Go course's KV server protocol so <code>redis-cli</code> can talk to the cluster.</p>
+
+	<h3>B · Gossip Glomers, all six</h3>
+	<p class="crumbs">Weeks 14–17</p>
+	<p><strong>Spec.</strong> A public repository with your Go solutions to every challenge, a Makefile that runs each under Maelstrom, and a write-up per challenge: the design, the message count and latency you achieved, and what failed first.</p>
+	<ol>
+		<li>Challenges 1–3 with the efficiency targets for broadcast.</li>
+		<li>Challenge 4, Grow-Only Counter.</li>
+		<li>Challenge 5, Kafka-Style Log, all parts.</li>
+		<li>Challenge 6, Totally-Available Transactions, all parts.</li>
+	</ol>
+	<p><strong>Stretch.</strong> Plot latency against message count for different broadcast topologies and put the chart in the README.</p>
+
+	<h3>C · An LSM-tree storage engine</h3>
+	<p class="crumbs">After week 17</p>
+	<p><strong>Spec.</strong> An embedded Go key–value engine: a write-ahead log, a sorted memtable, flushes to immutable SSTables with a sparse index and Bloom filters, and background compaction. Crash-safe, with benchmarks against a plain B-tree map.</p>
+	<ol>
+		<li>WAL and memtable with recovery.</li>
+		<li>SSTable writer and reader; <code>Get</code> across memtable and tables.</li>
+		<li>Bloom filters; range scans with a merging iterator.</li>
+		<li>Size-tiered compaction; benchmarks in the README.</li>
+	</ol>
+	<p><strong>Stretch.</strong> Use it as the storage layer under project A.</p>
+
+	<div class="noai"><span class="label">Rules for this track · AI off</span>
+	<p>No AI for any lab, challenge or project code, and no reading others' Raft or Gossip Glomers solutions. When stuck: re-read Figure 2, add logging, and draw the timeline on paper. The papers, DDIA, the lab handouts and the Students' Guide are allowed. A bug that took more than an hour gets a paragraph in your debugging log: symptom, cause, fix.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="m01" aria-label="Module 01 done"><div><p><strong>01 · Vocabulary.</strong> Latency percentiles measured and explained.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m02" aria-label="Module 02 done"><div><p><strong>02 · Storage engines.</strong> Bitcask-style store with compaction and recovery.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m03" aria-label="Module 03 done"><div><p><strong>03 · RPC.</strong> RPC KV under packet loss.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m04" aria-label="Module 04 done"><div><p><strong>04 · MapReduce.</strong> Lab 1 passes, crash test included.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m05" aria-label="Module 05 done"><div><p><strong>05 · Gossip Glomers 1–3.</strong> All broadcast parts pass.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m06" aria-label="Module 06 done"><div><p><strong>06 · Replication.</strong> Lab 2 passes.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m07" aria-label="Module 07 done"><div><p><strong>07 · Sharding.</strong> Consistent hashing measured against mod N.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m08" aria-label="Module 08 done"><div><p><strong>08 · Transactions.</strong> Write skew reproduced; challenge 6 done.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m09" aria-label="Module 09 done"><div><p><strong>09 · Trouble.</strong> Challenges 4 and 5 done.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m10" aria-label="Module 10 done"><div><p><strong>10 · Raft election.</strong> Lab 3A passes; paper trace done.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m11" aria-label="Module 11 done"><div><p><strong>11 · Raft log.</strong> Labs 3B–3D pass 100 runs in a row.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="m12" aria-label="Module 12 done"><div><p><strong>12 · Testing.</strong> Porcupine catches a planted bug.</p></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 4</span>Resources</h2>
+	<p>In the order you will first need them.</p>
+	<ol>
+		<li><strong><em>Designing Data-Intensive Applications</em>, 2nd ed., Martin Kleppmann and Chris Riccomini (O'Reilly).</strong> The main text: ch. 1–9, about two a week. The map of the whole field.</li>
+		<li><a href="https://pdos.csail.mit.edu/6.824/"><strong>MIT 6.5840 Distributed Systems</strong></a>. Lectures, papers and labs 1–3, in Go. The labs are where understanding becomes real.</li>
+		<li><a href="https://fly.io/dist-sys/"><strong>Fly.io Gossip Glomers</strong></a>. Short, testable challenges under Maelstrom; do them alongside DDIA ch. 6–9.</li>
+		<li><a href="https://raft.github.io/"><strong>The Raft site</strong></a> and the <a href="https://raft.github.io/raft.pdf">extended paper</a>. Week 16. The site's visualisation is worth ten minutes before the paper.</li>
+		<li><a href="https://thesquareplanet.com/blog/students-guide-to-raft/"><strong>Students' Guide to Raft</strong></a>, Jon Gjengset. Read before lab 3B; it lists the bugs you are about to write.</li>
+		<li><a href="https://jepsen.io/consistency"><strong>Jepsen, Consistency Models</strong></a>. A precise reference for every consistency term, with the hierarchy.</li>
+		<li><strong><em>Database Internals</em>, Alex Petrov (O'Reilly).</strong> Optional depth: Part I for storage engines (project C), Part II for failure detection and consensus.</li>
+		<li><strong><em>Concurrency in Go</em> ch. 5–6.</strong> Concurrency at scale and the Go runtime, read in week 13.</li>
+	</ol>
+
+	<div class="note"><span class="label">Deep-dive tutorials (coming)</span>
+	<ul>
+		<li>Raft, step by step: elections, split votes, log repair and the Figure 8 trap, animated.</li>
+		<li>Linearizable or not? Drag operations on a timeline and see whether a valid order exists.</li>
+		<li>An LSM-tree, visualised: memtable flushes, SSTables and compaction.</li>
+	</ul></div>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've finished this course: every module ticked and the Raft store shipped.</label>
+
+	<nav class="pager" aria-label="Courses">
+		<a class="prev" href="index.html"><small>Back</small>All courses</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+</body>
+</html>

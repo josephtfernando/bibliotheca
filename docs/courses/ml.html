@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Machine learning — Bibliotheca</title>
+<meta name="description" content="An expert-track ML course: the linear algebra and calculus you need, gradient descent, backpropagation, and micrograd written from scratch in Python and then in Go.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="courses/ml">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="../dsa/index.html">DSA</a><a href="index.html" aria-current="page">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Courses</a> / Machine learning</p>
+
+	<header class="hero">
+		<p class="kicker">Course · Expert track</p>
+		<h1>Machine learning</h1>
+		<p class="dek">From vectors and derivatives to a neural network you wrote yourself, twice: once in Python, once in Go.</p>
+		<div class="meta"><span>Weeks 5–8 (maths) and 13–17 (ML foundations)</span><span>≈ 4–6 h a week, plus build Sundays in weeks 15–17</span><span>Needs: <a href="python.html">Python</a> modules 1–10</span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>Why this, and what “good” looks like</h2>
+	<p>Every model you will train, serve or debug as an LLM engineer is the same thing underneath: a function with millions of numbers in it, a single number that says how wrong it is, and a rule for nudging every parameter to make that number smaller. Learn that loop at the scale of a few nodes, by hand, and the scale of GPT is only engineering.</p>
+	<p>Picture the <strong>loss</strong> as a landscape over the parameters. Height is how wrong the model is. The <strong>gradient</strong> is the direction of steepest uphill at the point where you stand. <strong>Gradient descent</strong> takes a small step the other way, again and again.</p>
+
+	<figure>
+		<svg class="illus draw" viewBox="0 0 640 230" aria-labelledby="fig1">
+			<title id="fig1">Contour lines of a loss surface, with gradient-descent steps zigzagging down to the minimum</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round">
+				<line x1="30" y1="215" x2="620" y2="215"/><line x1="30" y1="215" x2="30" y2="12"/>
+				<g transform="rotate(-15 330 108)">
+					<ellipse cx="330" cy="108" rx="250" ry="70"/>
+					<ellipse cx="330" cy="108" rx="190" ry="53"/>
+					<ellipse cx="330" cy="108" rx="130" ry="37"/>
+					<ellipse cx="330" cy="108" rx="75" ry="22"/>
+					<ellipse cx="330" cy="108" rx="28" ry="8"/>
+				</g>
+			</g>
+			<g fill="none" stroke="#0000ee" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" transform="rotate(-15 330 108)">
+				<polyline points="110,82 174,138 224,87 261,122 289,99 307,112 321,106 330,108"/>
+				<circle cx="110" cy="82" r="3"/><circle cx="174" cy="138" r="2.5"/><circle cx="224" cy="87" r="2.5"/><circle cx="261" cy="122" r="2.5"/><circle cx="289" cy="99" r="2.5"/><circle cx="307" cy="112" r="2.5"/><circle cx="330" cy="108" r="4"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif">
+				<text x="40" y="22">w₂</text><text x="620" y="208" text-anchor="end">w₁</text>
+				<text x="102" y="158" text-anchor="end">start</text>
+				<text x="330" y="134" text-anchor="middle">minimum</text>
+				<text x="50" y="48" fill="#0000ee">each step: w ← w − η ∇L(w)</text>
+				<text x="610" y="192" text-anchor="end">lines of equal loss</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — A loss surface seen from above. Each step goes straight downhill from where it stands, so in a long, narrow valley it zigzags across before it settles.</figcaption>
+	</figure>
+
+	<p>By week 17 you can do each of these, and each can be checked:</p>
+	<ul>
+		<li>Implement backprop for an MLP from a blank file: a scalar autograd engine and a training loop, in Python in under an hour, then the same in Go.</li>
+		<li>Derive on paper the gradient of mean squared error for linear regression, and of softmax cross-entropy with respect to the logits (it is <code>p − y</code>).</li>
+		<li>Say what a 2×2 matrix does to the plane by looking at its columns, and what a zero determinant means.</li>
+		<li>Train a bigram and an MLP character-level language model in PyTorch, explain every line, and predict the loss at initialisation (<code>ln 27 ≈ 3.30</code>) before you run it.</li>
+		<li>Read a train/validation loss plot and name the problem (underfitting, overfitting, a bad learning rate) and two fixes for each.</li>
+		<li>Write the update rules for SGD, momentum and Adam from memory.</li>
+	</ul>
+
+	<h2><span class="section-no">§ 2</span>The modules</h2>
+	<p>Modules 1–5 are the plan's maths block (weeks 5–8, two or three weekday evenings). Modules 6–12 are the ML block (weeks 13–17): Andrew Ng's course 1 for the classical view, then Karpathy for the from-scratch view. Pause every video when he starts typing, and type it yourself before you watch him do it.</p>
+
+	<h3><span class="section-no">Module 1 · Week 5</span>Vectors and linear maps</h3>
+	<p><strong>Goal.</strong> See a matrix as a movement of space, not a grid of numbers.</p>
+	<p><strong>Watch.</strong> 3Blue1Brown, <em>Essence of linear algebra</em>: “Vectors, what even are they?”, “Linear combinations, span, and basis vectors”, “Linear transformations and matrices”, “Matrix multiplication as composition”.</p>
+	<p><strong>By hand.</strong> On squared paper, draw where the unit square goes under <code>[[2, 1], [0, 1]]</code> and under a 90° rotation. Multiply them in both orders and draw both results: they differ.</p>
+	<details class="recall"><summary><span>What do the columns of a matrix tell you?</span></summary><div class="a">Where the basis vectors land. The first column is where <code>(1, 0)</code> goes and the second is where <code>(0, 1)</code> goes; every other vector follows by linearity.</div></details>
+
+	<h3><span class="section-no">Module 2 · Week 6</span>Determinants, inverses, dot products, eigenvectors</h3>
+	<p><strong>Goal.</strong> The geometric meaning of the four ideas ML papers assume.</p>
+	<p><strong>Watch.</strong> <em>Essence of linear algebra</em>: “The determinant”, “Inverse matrices, column space and null space”, “Dot products and duality”, “Change of basis”, “Eigenvectors and eigenvalues”.</p>
+	<p><strong>Read.</strong> <em>Mathematics for Machine Learning</em> ch. 2 §2.1–2.3, for the same ideas written down precisely. Skim; come back when needed.</p>
+	<p><strong>By hand.</strong> Compute the determinant, the inverse and the eigenvalues of <code>[[2, 1], [1, 2]]</code>. Check: eigenvalues 3 and 1.</p>
+	<details class="recall"><summary><span>A matrix has determinant 0. Give three consequences.</span></summary><div class="a">It squashes space into a lower dimension (area becomes zero); it has no inverse, because the squash cannot be undone; and its columns are linearly dependent, so some non-zero vector is sent to zero (the null space is not just the origin).</div></details>
+
+	<h3><span class="section-no">Module 3 · Week 7</span>Derivatives and the chain rule</h3>
+	<p><strong>Goal.</strong> The chain rule as a feeling for how a nudge travels through a function.</p>
+	<p><strong>Watch.</strong> 3Blue1Brown, <em>Essence of calculus</em>: “The essence of calculus”, “The paradox of the derivative”, “Derivative formulas through geometry”, “Visualizing the chain rule and product rule”.</p>
+	<p><strong>By hand.</strong> Differentiate <code>sin(x²)</code>, <code>e^(3x)</code>, and <code>σ(wx + b)</code> with respect to <code>w</code>, where <code>σ(z) = 1 / (1 + e^(−z))</code>.</p>
+	<details class="recall"><summary><span>What is <code>dσ/dz</code>, written in terms of <code>σ</code>?</span></summary><div class="a"><code>σ(z)(1 − σ(z))</code>. So the gradient of <code>σ(wx + b)</code> with respect to <code>w</code> is <code>σ(1 − σ)·x</code>. It is at most 0.25, which is one reason deep stacks of sigmoids learn slowly.</div></details>
+
+	<h3><span class="section-no">Module 4 · Weeks 7–8</span>Gradients in many variables</h3>
+	<p><strong>Goal.</strong> Partial derivatives, the gradient vector, and backprop as the chain rule applied in reverse order.</p>
+	<p><strong>Read.</strong> <em>Mathematics for Machine Learning</em> ch. 5, “Vector Calculus”: §5.1–5.3, then §5.6 “Backpropagation and Automatic Differentiation”.</p>
+	<p><strong>By hand.</strong> For <code>f(x, y) = x²y + 3y</code>, compute the gradient at <code>(1, 2)</code>, take one step of size 0.1 against it, and check that <code>f</code> went down.</p>
+	<details class="recall"><summary><span>What is the gradient at <code>(1, 2)</code>, and why step against it?</span></summary><div class="a"><code>∇f = (2xy, x² + 3) = (4, 4)</code>. The gradient points in the direction of steepest increase, so the negative gradient is the steepest local decrease. After the step, <code>(0.6, 1.6)</code>: <code>f</code> falls from 8 to about 5.38.</div></details>
+
+	<h3><span class="section-no">Module 5 · Week 8</span>Probability, likelihood, cross-entropy</h3>
+	<p><strong>Goal.</strong> Why classifiers minimise cross-entropy: it is maximum likelihood in disguise.</p>
+	<p><strong>Read.</strong> <em>Mathematics for Machine Learning</em> ch. 6 §6.1–6.5. Then <em>Understanding Deep Learning</em> ch. 5, “Loss functions”.</p>
+	<p><strong>By hand.</strong> Softmax of logits <code>[2, 1, 0]</code>, then the cross-entropy loss if the correct class is the first. Then the gradient with respect to each logit.</p>
+	<details class="recall"><summary><span>Check your numbers.</span></summary><div class="a">Probabilities ≈ <code>[0.665, 0.245, 0.090]</code>. Loss = <code>−ln 0.665 ≈ 0.408</code>. Gradient = <code>p − y ≈ [−0.335, 0.245, 0.090]</code>: push the right logit up, the others down, in proportion to how much probability they stole.</div></details>
+
+	<h3><span class="section-no">Module 6 · Week 13</span>Linear regression and gradient descent</h3>
+	<p><strong>Goal.</strong> The whole learning loop on the simplest model there is.</p>
+	<p><strong>Watch.</strong> Andrew Ng, <em>Machine Learning Specialization</em>, course 1 (<em>Supervised Machine Learning: Regression and Classification</em>), week 1 and week 2: the cost function, gradient descent, multiple features, vectorisation, feature scaling, choosing the learning rate. Do the optional labs, but rewrite each one yourself afterwards.</p>
+	<p><strong>By hand.</strong> Data <code>(1, 1), (2, 2), (3, 3)</code>, model <code>ŷ = wx</code>, cost <code>J = (1/2m) Σ (wx − y)²</code>, start at <code>w = 0</code>, learning rate 0.1. Do two steps on paper.</p>
+	<details class="recall"><summary><span>Check your steps.</span></summary><div class="a"><code>dJ/dw = (1/m) Σ (wx − y)x</code>. Step 1: gradient <code>−14/3</code>, so <code>w = 0.467</code>. Step 2: gradient <code>(0.467 − 1)·14/3 ≈ −2.49</code>, so <code>w ≈ 0.716</code>. It is heading for 1, and each step is smaller because the slope flattens.</div></details>
+
+	<h3><span class="section-no">Module 7 · Weeks 13–14</span>Logistic regression, overfitting, regularisation</h3>
+	<p><strong>Goal.</strong> Classification, its loss, and the first defence against memorising the training set.</p>
+	<p><strong>Watch.</strong> Ng, course 1, week 3: classification with logistic regression, the decision boundary, the logistic cost, gradient descent for it, the problem of overfitting, regularisation.</p>
+	<p><strong>By hand.</strong> Compute the logistic loss for predicted probability 0.9 when the label is 1, and when the label is 0. Explain the asymmetry.</p>
+	<details class="recall"><summary><span>What are the two losses, and what does L2 regularisation add to the cost?</span></summary><div class="a"><code>−ln 0.9 ≈ 0.105</code> and <code>−ln 0.1 ≈ 2.30</code>: confident and wrong is punished hard. L2 adds <code>(λ/2m) Σ wⱼ²</code>, which pulls weights toward zero; <code>λ</code> trades fitting the data against keeping the function simple.</div></details>
+
+	<h3><span class="section-no">Module 8 · Week 14</span>Neural networks, seen</h3>
+	<p><strong>Goal.</strong> Layers, activations, and what a network computes, before any code.</p>
+	<p><strong>Watch.</strong> 3Blue1Brown, <em>Neural networks</em>, chapters 1–4: “But what is a neural network?”, “Gradient descent, how neural networks learn”, “What is backpropagation really doing?”, “Backpropagation calculus”.</p>
+	<p><strong>Read.</strong> <em>Understanding Deep Learning</em> ch. 3 “Shallow neural networks” and ch. 4 “Deep neural networks”.</p>
+	<p><strong>By hand.</strong> A 2–2–1 network with ReLU and weights you choose: do the forward pass for two inputs on paper.</p>
+	<details class="recall"><summary><span>Why does a network need a non-linear activation?</span></summary><div class="a">A composition of linear maps is one linear map. Without a non-linearity, a hundred layers compute nothing a single matrix could not.</div></details>
+
+	<h3><span class="section-no">Module 9 · Week 15</span>Backpropagation and autograd</h3>
+	<p><strong>Goal.</strong> Build the engine that computes every gradient automatically. This is the heart of the course.</p>
+	<p><strong>Watch.</strong> Karpathy, <em>Neural Networks: Zero to Hero</em>, lecture 1: “The spelled-out intro to neural networks and backpropagation: building micrograd”.</p>
+	<p><strong>Read.</strong> <em>Understanding Deep Learning</em> ch. 7, “Gradients and initialization”.</p>
+	<p><strong>By hand.</strong> <code>a = 2, b = −3, c = 10, f = −2</code>; <code>d = a·b + c</code>; <code>L = d·f</code>. Draw the graph and fill in every gradient, right to left.</p>
+	<details class="recall"><summary><span>Check the gradients, and say why <code>backward</code> uses <code>+=</code>.</span></summary><div class="a"><code>d = 4</code>, <code>L = −8</code>. <code>∂L/∂f = 4</code>, <code>∂L/∂d = −2</code>, <code>∂L/∂c = −2</code>, <code>∂L/∂a = −2·b = 6</code>, <code>∂L/∂b = −2·a = −4</code>. A value used in several places gets gradient from each use; the multivariable chain rule says to add them, so each <code>backward</code> accumulates.</div></details>
+
+	<h3><span class="section-no">Module 10 · Week 15</span>Fitting: SGD, momentum, Adam</h3>
+	<p><strong>Goal.</strong> The optimisers every training script uses, and what each fixes.</p>
+	<p><strong>Read.</strong> <em>Understanding Deep Learning</em> ch. 6, “Fitting models”.</p>
+	<p><strong>By hand.</strong> Write the three update rules from memory, then apply one step of each to the regression example in module 6.</p>
+	<details class="recall"><summary><span>What does Adam add on top of momentum?</span></summary><div class="a">A per-parameter step size: it keeps running averages of the gradient and of the squared gradient, divides the first by the square root of the second, and corrects both for their bias toward zero in early steps. Parameters with consistently large gradients take smaller steps.</div></details>
+
+	<h3><span class="section-no">Module 11 · Week 16</span>A first language model: bigrams</h3>
+	<p><strong>Goal.</strong> PyTorch tensors, sampling, and negative log-likelihood, on the smallest possible language model.</p>
+	<p><strong>Watch.</strong> <em>Zero to Hero</em>, lecture 2: “The spelled-out intro to language modeling: building makemore”.</p>
+	<p><strong>By hand.</strong> With start/end token <code>.</code>, count the bigrams in <code>emma</code> and <code>ava</code>, and write <code>P(next | a)</code>.</p>
+	<details class="recall"><summary><span>Check your counts, and give the loss of a model that guesses uniformly over 27 characters.</span></summary><div class="a">After <code>a</code>: <code>a.</code> twice (end of both names), <code>av</code> once, so <code>P(. | a) = 2/3</code>, <code>P(v | a) = 1/3</code>. Uniform loss is <code>−ln(1/27) = ln 27 ≈ 3.30</code>; a fresh model should start near it.</div></details>
+
+	<h3><span class="section-no">Module 12 · Week 17</span>An MLP language model, and honest evaluation</h3>
+	<p><strong>Goal.</strong> Embeddings, a hidden layer, mini-batches, the learning-rate search, and train/dev/test splits.</p>
+	<p><strong>Watch.</strong> <em>Zero to Hero</em>, lecture 3: “Building makemore Part 2: MLP”. It follows Bengio et al. (2003), <em>A Neural Probabilistic Language Model</em>; read the paper's §1–2 after the video.</p>
+	<p><strong>Read.</strong> <em>Understanding Deep Learning</em> ch. 8 “Measuring performance” and ch. 9 “Regularization”.</p>
+	<p><strong>By hand.</strong> Count the parameters of the lecture's model: 27 characters, 10-dimensional embeddings, a context of 3, 200 hidden units.</p>
+	<details class="recall"><summary><span>How many parameters, and why keep a test set you never tune on?</span></summary><div class="a"><code>27·10 + (30·200 + 200) + (200·27 + 27) = 11,897</code>. Every choice you make by looking at the dev set fits the dev set a little; the untouched test set is the only honest estimate of performance on new data.</div></details>
+
+	<h2><span class="section-no">§ 3</span>Projects, by hand</h2>
+	<p>The plan's build for weeks 13–17 is micrograd, first in Python and then ported to Go. Do the Python one after module 9 without the video open. The Go port is where you prove you understood it.</p>
+
+	<h3><span class="section-no">Project 1 · Weeks 15–16</span>micrograd, from scratch, in Python</h3>
+	<p><strong>Spec.</strong> A <code>Value</code> class holding <code>data</code>, <code>grad</code>, its children and a <code>_backward</code> closure. Operations: <code>+</code>, <code>*</code>, <code>**</code> by a constant, negation, subtraction, division, <code>exp</code>, <code>tanh</code>, <code>relu</code>, each with the reflected forms. <code>backward()</code> builds a topological order and runs the closures in reverse. On top: <code>Neuron</code>, <code>Layer</code>, <code>MLP</code>, each with <code>parameters()</code>. Train a classifier on a two-moons dataset you generate yourself, to 100% training accuracy.</p>
+	<p><strong>Milestones.</strong> (1) <code>Value</code> with <code>+</code> and <code>*</code>, gradients checked by hand on module 9's example. (2) All operations, each checked against PyTorch on random expressions. (3) A finite-difference gradient checker. (4) <code>MLP</code> fits four points to loss under 0.01. (5) Two moons, with the decision boundary plotted.</p>
+	<p><strong>Stretch.</strong> Draw the graph with Graphviz. Add a <code>Tensor</code> version whose operations work on whole lists and compare its speed.</p>
+
+	<h3><span class="section-no">Project 2 · Weeks 16–17</span>micrograd, ported to Go</h3>
+	<p><strong>Spec.</strong> Package <code>grad</code>: <code>type Value struct</code> with <code>Data</code>, <code>Grad</code>, children as <code>[]*Value</code> and a <code>backward func()</code>. Go has no operator overloading, so operations are functions or methods: <code>Add</code>, <code>Mul</code>, <code>Pow</code>, <code>Tanh</code>, <code>ReLU</code>. <code>Backward</code> does an iterative topological sort. Package <code>nn</code>: <code>Neuron</code>, <code>Layer</code>, <code>MLP</code>, seeded with <code>math/rand/v2</code>. A <code>cmd/moons</code> binary trains the same task as project 1.</p>
+	<p><strong>Milestones.</strong> (1) <code>Add</code> and <code>Mul</code> with table-driven tests. (2) Every operation passes a finite-difference check. (3) Export the Python model's initial weights as JSON, load them in Go, and match the Python loss curve to six decimal places. (4) Train two moons. (5) A README that compares the two designs: closures, pointers, and what Go makes you write that Python hid.</p>
+	<p><strong>Stretch.</strong> <code>go test -bench</code> and a memory profile; cut allocations with a tape (a slice of nodes in order) instead of a pointer graph. Parallelise a batch's forward passes with goroutines.</p>
+
+	<h3><span class="section-no">Project 3 · Optional, after week 17</span>An MLP on MNIST, in pure Go</h3>
+	<p><strong>Spec.</strong> Read the MNIST IDX files with <code>encoding/binary</code>. A small tensor type (<code>shape</code>, <code>[]float32</code>) with matmul, add, ReLU and softmax cross-entropy, each with a backward pass you derived on paper (no scalar autograd). A 784–128–10 network with mini-batch SGD that reaches at least 97% test accuracy.</p>
+	<p><strong>Milestones.</strong> (1) Load and print a digit as ASCII art. (2) Forward pass, loss ≈ <code>ln 10 ≈ 2.30</code> at init. (3) Backward pass, gradient-checked. (4) Training to 97%. (5) Save and load weights.</p>
+	<p><strong>Stretch.</strong> A cache-friendly blocked matmul, then a goroutine-parallel one, with benchmarks. Match the accuracy of the same model in PyTorch.</p>
+
+	<h2><span class="section-no">§ 4</span>Drill by hand</h2>
+	<div class="noai"><span class="label">Drill by hand · AI off</span>
+	<p>Derive before you code: every gradient goes on paper first. Watch a lecture segment, pause, close the video, and write that part yourself; then compare. Your judge is a gradient check or PyTorch, never an assistant. Before every training run, write down the loss you expect at step 0. Never open Karpathy's micrograd repo until your own version passes its tests.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="drill-1" aria-label="Drill 1 done"><div><p><strong>Trace on paper.</strong> <code>x = 0.5, w = 2, b = −0.5</code>; <code>z = wx + b</code>; <code>a = tanh(z)</code>; <code>L = (a − 1)²</code>. Compute <code>L</code>, then <code>∂L/∂w</code> and <code>∂L/∂b</code>, node by node.</p>
+		<details class="recall"><summary><span>Check your trace</span></summary><div class="a"><code>z = 0.5</code>, <code>a = tanh 0.5 ≈ 0.462</code>, <code>L ≈ 0.289</code>. <code>∂L/∂a = 2(a − 1) ≈ −1.076</code>; <code>∂a/∂z = 1 − a² ≈ 0.786</code>; so <code>∂L/∂z ≈ −0.846</code>, <code>∂L/∂w = ∂L/∂z · x ≈ −0.423</code>, <code>∂L/∂b ≈ −0.846</code>.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-2" aria-label="Drill 2 done"><div><p><strong>Blank file, timed: 45 minutes.</strong> <code>Value</code> with <code>+</code>, <code>*</code>, <code>tanh</code> and <code>backward</code>, an <code>MLP(3, [4, 4, 1])</code>, and a loop that fits four points to loss under 0.01. Twice, on different days.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-3" aria-label="Drill 3 done"><div><p><strong>Derive it.</strong> Show on paper that the gradient of softmax cross-entropy with respect to the logits is <code>p − y</code>. Then check it numerically for logits <code>[2, 1, 0]</code>.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-4" aria-label="Drill 4 done"><div><p><strong>Blank file, Go, timed: 60 minutes.</strong> The same engine as drill 2, in Go, with one finite-difference test.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-5" aria-label="Drill 5 done"><div><p><strong>From memory, PyTorch.</strong> The bigram model: build the 27×27 count matrix from a names file, normalise rows, sample five names, report the average negative log-likelihood.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-6" aria-label="Drill 6 done"><div><p><strong>Explain it.</strong> Out loud: your character model starts at loss 27 instead of 3.3. What is wrong and how do you fix it?</p>
+		<details class="recall"><summary><span>Check your answer</span></summary><div class="a">The initial logits are too large, so the softmax is confidently wrong for most examples. Initialise the output layer's weights small (scale them down) and its bias to zero, so the first predictions are close to uniform and the loss starts near <code>ln 27</code>.</div></details></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 5</span>Resources</h2>
+	<p>In the order you need them.</p>
+	<ol>
+		<li><a href="https://www.3blue1brown.com/topics/linear-algebra">3Blue1Brown — Essence of linear algebra</a>. The geometric picture that makes everything later readable. Modules 1–2.</li>
+		<li><a href="https://www.3blue1brown.com/topics/calculus">3Blue1Brown — Essence of calculus</a>. Chapters 1–4 only. Module 3.</li>
+		<li><a href="https://mml-book.github.io/"><em>Mathematics for Machine Learning</em></a>, Deisenroth, Faisal and Ong. Free. A reference for chs 2, 5 and 6; do not read it cover to cover.</li>
+		<li><a href="https://www.coursera.org/specializations/machine-learning-introduction">Machine Learning Specialization</a>, Andrew Ng (DeepLearning.AI and Stanford, on Coursera). Course 1 only: the patient, classical view. Modules 6–7.</li>
+		<li><a href="https://www.3blue1brown.com/topics/neural-networks">3Blue1Brown — Neural networks</a>. Chapters 1–4 before you write any network. Module 8.</li>
+		<li><a href="https://karpathy.ai/zero-to-hero.html">Neural Networks: Zero to Hero</a>, Andrej Karpathy. Lectures 1–3 here; the rest continue in the <a href="llms.html">LLMs course</a>. The core of this course.</li>
+		<li><a href="https://udlbook.github.io/udlbook/"><em>Understanding Deep Learning</em></a>, Simon Prince. Free, clear, modern. Chs 3–9 alongside the videos.</li>
+		<li><a href="https://d2l.ai/"><em>Dive into Deep Learning</em></a>. A second explanation, with runnable PyTorch, when a UDL chapter is too terse.</li>
+		<li><a href="https://github.com/karpathy/micrograd">karpathy/micrograd</a>. Read it only after your own version passes its tests, and diff the designs.</li>
+		<li><em>Hands-On Machine Learning</em> 3e, Aurélien Géron. Ch. 4 “Training Models” as another angle on modules 6–7; the rest is for the <a href="data-science.html">data science course</a>.</li>
+	</ol>
+
+	<div class="note"><span class="label">Deep-dive tutorials (coming)</span>
+	<ul>
+		<li>Backpropagation, one node at a time.</li>
+		<li>Gradient descent on a loss surface: learning rate, momentum and Adam, side by side.</li>
+		<li>Softmax and cross-entropy, by the numbers.</li>
+	</ul></div>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've finished this course: modules, drills and projects.</label>
+
+	<nav class="pager" aria-label="Courses">
+		<a class="prev" href="index.html"><small>Back</small>All courses</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+</body>
+</html>

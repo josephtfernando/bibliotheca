@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tries — Bibliotheca</title>
+<meta name="description" content="Tries (prefix trees) from first principles: insert and search letter by letter, prefix counting, autocomplete, the Word Search II idea, and a binary trie for maximum XOR. In Go, with step-through animations.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="dsa/19-tries">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Data structures &amp; algorithms</a> / Part V / Lesson 19</p>
+
+	<header class="hero">
+		<p class="kicker">Lesson 19 · Trees</p>
+		<h1>Tries</h1>
+		<p class="dek">A tree of letters where every word that shares a beginning shares a path, so “what starts with this?” costs only the length of the question.</p>
+		<div class="meta"><span>Reading ≈ 25 min</span><span>Practice ≈ 4 h</span><span>Needs: <a href="16-trees.html">Binary trees</a>, <a href="03-strings.html">Strings</a>, <a href="14-recursion.html">Recursion</a></span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>The idea</h2>
+	<p>Open your phone's keyboard and type <em>te</em>. It offers <em>tea</em>, <em>ten</em>, <em>ted</em>. It did not scan a hundred thousand words to find them. It walked two steps, <em>t</em> then <em>e</em>, and everything below that point starts with <em>te</em>.</p>
+	<p>That structure is a <strong>trie</strong> (from re<em>trie</em>val; most people say “try”), also called a <strong>prefix tree</strong>. Each edge is one letter. Each node stands for the string spelled by the path from the root to it. Words that begin the same way share the same path for as long as they agree, then branch. A node carries a flag, <strong><code>end</code></strong>, that says whether a word stops exactly there: <em>in</em> and <em>inn</em> share a path, and only the flag tells you that <em>in</em> is a word and <em>i</em> is not.</p>
+
+	<figure>
+		<svg class="illus draw" viewBox="130 0 360 220" aria-labelledby="fig1">
+			<title id="fig1">A trie holding to, tea, ten, in and inn; nodes where a word ends are circled twice</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round">
+				<circle cx="320" cy="22" r="5"/>
+				<line x1="316" y1="26" x2="234" y2="66"/><line x1="324" y1="26" x2="408" y2="66"/>
+				<circle cx="224" cy="74" r="13"/><circle cx="418" cy="74" r="13"/>
+				<line x1="216" y1="84" x2="180" y2="118"/><line x1="232" y1="84" x2="268" y2="118"/>
+				<line x1="418" y1="87" x2="418" y2="114"/>
+				<circle cx="172" cy="128" r="13"/><circle cx="172" cy="128" r="17" stroke="#0000ee"/>
+				<circle cx="276" cy="128" r="13"/>
+				<circle cx="418" cy="128" r="13"/><circle cx="418" cy="128" r="17" stroke="#0000ee"/>
+				<line x1="268" y1="138" x2="244" y2="168"/><line x1="284" y1="138" x2="308" y2="168"/>
+				<line x1="418" y1="145" x2="418" y2="164"/>
+				<circle cx="236" cy="180" r="13"/><circle cx="236" cy="180" r="17" stroke="#0000ee"/>
+				<circle cx="316" cy="180" r="13"/><circle cx="316" cy="180" r="17" stroke="#0000ee"/>
+				<circle cx="418" cy="180" r="13"/><circle cx="418" cy="180" r="17" stroke="#0000ee"/>
+				<path d="M242 60 L296 114" stroke="#c8102e" stroke-dasharray="3 4"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif" text-anchor="middle">
+				<text x="224" y="78">t</text><text x="418" y="78">i</text>
+				<text x="172" y="132">o</text><text x="276" y="132">e</text><text x="418" y="132">n</text>
+				<text x="236" y="184">a</text><text x="316" y="184">n</text><text x="418" y="184">n</text>
+				<text x="342" y="26" text-anchor="start">root (the empty string)</text>
+				<text x="172" y="160">to</text><text x="236" y="212">tea</text><text x="316" y="212">ten</text>
+				<text x="444" y="132" text-anchor="start">in</text><text x="418" y="212">inn</text>
+				<text x="304" y="96" text-anchor="start" fill="#c8102e">t → e, stored once</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — The words to, tea, ten, in, inn. A double ring marks <code>end = true</code>. Tea and ten share the path t → e.</figcaption>
+	</figure>
+
+	<p>Looking up a word of length <code>L</code> takes <code>L</code> steps, however many words are stored. A hash set can tell you whether <em>ten</em> is present just as fast, but it cannot answer <em>how many words start with te</em> or <em>list them in order</em> without looking at every word. Answering questions about prefixes is the trie's job.</p>
+
+	<h2><span class="section-no">§ 2</span>Watch it</h2>
+	<p>Words go in one at a time. For each letter, follow the child for that letter if it exists, or create it if it doesn't. After the last letter, set <code>end</code>. The small number beside each node is <code>pass</code>: how many inserted words run through it. You'll need it for prefix counting. Change the words and run your own (up to 6 words of up to 6 lowercase letters).</p>
+	<div id="viz-insert"></div>
+	<p>The first <em>t</em> word creates a whole new branch. Later <em>t</em> words reuse it, and only their new tails cost new nodes. The total node count is at most the total number of letters inserted, and usually much less.</p>
+
+	<h3>Searching, and the difference between a word and a prefix</h3>
+	<p>Search walks the same way but never creates anything. Three outcomes are possible, and mixing them up is the classic trie bug: the walk falls off the tree (not present at all); the walk finishes on a node with <code>end = false</code> (a prefix of some word, but not a word); the walk finishes on a node with <code>end = true</code> (a word). Each query below is a search; when the walk survives, the node's <code>pass</code> says how many words start with it.</p>
+	<div id="viz-search"></div>
+
+	<h2><span class="section-no">§ 3</span>The code</h2>
+	<p>The usual shape for lowercase English words: each node holds an array of 26 child pointers, indexed by <code>letter − 'a'</code>.</p>
+<pre><code class="language-go">// Node is one trie node. Word letters must be 'a'..'z'.
+type Node struct {
+	next [26]*Node
+	end  bool // a word ends exactly here
+	pass int  // how many inserted words pass through here
+}
+
+type Trie struct {
+	root Node
+}
+
+func (t *Trie) Insert(w string) {
+	cur := &amp;t.root
+	cur.pass++
+	for i := 0; i &lt; len(w); i++ {
+		c := w[i] - 'a'
+		if cur.next[c] == nil {
+			cur.next[c] = &amp;Node{}
+		}
+		cur = cur.next[c]
+		cur.pass++
+	}
+	cur.end = true
+}
+
+// walk follows s from the root and returns the node it ends on, or nil.
+func (t *Trie) walk(s string) *Node {
+	cur := &amp;t.root
+	for i := 0; i &lt; len(s); i++ {
+		cur = cur.next[s[i]-'a']
+		if cur == nil {
+			return nil
+		}
+	}
+	return cur
+}
+
+func (t *Trie) Search(w string) bool {
+	n := t.walk(w)
+	return n != nil &amp;&amp; n.end
+}
+
+func (t *Trie) StartsWith(p string) bool { return t.walk(p) != nil }
+
+// CountPrefix returns how many inserted words start with p.
+func (t *Trie) CountPrefix(p string) int {
+	n := t.walk(p)
+	if n == nil {
+		return 0
+	}
+	return n.pass
+}</code></pre>
+	<p>Three details carry the correctness:</p>
+	<ol>
+		<li><strong><code>Search</code> checks <code>end</code>; <code>StartsWith</code> doesn't.</strong> That one boolean is the whole difference between “is a word” and “is a prefix of a word”.</li>
+		<li><strong>Index bytes, not runes.</strong> <code>w[i] - 'a'</code> is a <code>byte</code> from 0 to 25, a valid array index. It is only correct when the input is guaranteed lowercase ASCII; anything else panics with an index out of range.</li>
+		<li><strong>The root counts too.</strong> <code>cur.pass++</code> before the loop means <code>CountPrefix("")</code> returns the total number of words. Inserting the same word twice counts it twice; if a problem wants distinct words, check <code>end</code> before inserting.</li>
+	</ol>
+
+	<h3>Array children or map children?</h3>
+	<div class="table-wrap"><table>
+		<thead><tr><th></th><th><code>next [26]*Node</code></th><th><code>next map[rune]*Node</code></th></tr></thead>
+		<tbody>
+			<tr><td>Alphabet</td><td>fixed and small (a–z, or 0/1 bits)</td><td>anything: Unicode, mixed case, digits</td></tr>
+			<tr><td>Memory per node</td><td>26 pointers = 208 bytes, even if empty</td><td>only the children that exist, plus map overhead</td></tr>
+			<tr><td>Child lookup</td><td>one array index</td><td>a hash and a probe, several times slower</td></tr>
+			<tr><td>Iteration order</td><td>alphabetical for free</td><td>random: sort the keys if order matters</td></tr>
+		</tbody>
+	</table></div>
+	<p>In contests and interviews with lowercase input, use the array. With 10⁶ total letters that is about 200 MB in the worst case, which is too much, so contest code often stores all nodes in one slice and uses <code>int32</code> indices instead of pointers (<code>next [][26]int32</code>). The map version handles any text:</p>
+<pre><code class="language-go">// MapNode handles any rune, at the cost of a map per node.
+type MapNode struct {
+	next map[rune]*MapNode
+	end  bool
+}
+
+func (n *MapNode) Insert(w string) {
+	cur := n
+	for _, r := range w {
+		if cur.next == nil {
+			cur.next = map[rune]*MapNode{}
+		}
+		if cur.next[r] == nil {
+			cur.next[r] = &amp;MapNode{}
+		}
+		cur = cur.next[r]
+	}
+	cur.end = true
+}
+
+func (n *MapNode) Search(w string) bool {
+	cur := n
+	for _, r := range w {
+		cur = cur.next[r] // reading a nil map is fine: it returns nil
+		if cur == nil {
+			return false
+		}
+	}
+	return cur.end
+}</code></pre>
+
+	<h2><span class="section-no">§ 4</span>Patterns</h2>
+	<h3>Autocomplete</h3>
+	<p>Walk to the prefix's node, then do a depth-first search below it, collecting every node with <code>end</code> set. With array children, visiting <code>next</code> in index order yields the words alphabetically, so the first <code>k</code> you collect are the <code>k</code> alphabetically smallest. Stop early once you have them.</p>
+<pre><code class="language-go">// Complete returns up to k words that start with p, in alphabetical order.
+func (t *Trie) Complete(p string, k int) []string {
+	n := t.walk(p)
+	if n == nil {
+		return nil
+	}
+	var out []string
+	buf := []byte(p)
+	var dfs func(n *Node)
+	dfs = func(n *Node) {
+		if len(out) == k {
+			return
+		}
+		if n.end {
+			out = append(out, string(buf))
+		}
+		for c, child := range n.next {
+			if child != nil {
+				buf = append(buf, byte('a'+c))
+				dfs(child)
+				buf = buf[:len(buf)-1] // undo: the same backtracking move as lesson 15
+			}
+		}
+	}
+	dfs(n)
+	return out
+}</code></pre>
+	<p>With <code>tea ten ted to in inn</code> inserted, <code>Complete("te", 10)</code> returns <code>[tea ted ten]</code>.</p>
+
+	<h3>Word Search II: walk the trie and the grid together</h3>
+	<p>Given a letter grid and a list of words, find which words can be traced through adjacent cells. Searching for each word separately repeats the same work for every word that starts the same way. Instead, put all the words in a trie, start a DFS from every cell, and move through the trie <em>in step with</em> the grid: stepping onto a cell with letter <code>c</code> means following <code>next[c]</code>. If that child is nil, no word continues this way, so you abandon the whole branch at once. Whenever you land on an <code>end</code> node, record the word and clear the flag so it is reported once. The trie turns “try every word” into “try every path that is still the prefix of some word”.</p>
+
+	<h3>A binary trie for maximum XOR</h3>
+	<p>Store numbers as 30-bit strings, most significant bit first, in a trie with two children per node. To find the <code>y</code> in the trie that maximises <code>x ^ y</code>, walk from the top bit down and at each level take the branch with the <em>opposite</em> bit to <code>x</code>'s, if it exists. A 1 in a higher bit beats anything the lower bits can add (2<sup>b</sup> &gt; 2<sup>b</sup> − 1), so greedy is correct. Each query is 30 steps.</p>
+<pre><code class="language-go">const bits = 30 // values are below 2^30
+
+type bitNode struct{ next [2]*bitNode }
+
+func insertBits(root *bitNode, x int) {
+	cur := root
+	for b := bits - 1; b &gt;= 0; b-- {
+		d := x &gt;&gt; b &amp; 1
+		if cur.next[d] == nil {
+			cur.next[d] = &amp;bitNode{}
+		}
+		cur = cur.next[d]
+	}
+}
+
+// bestXor returns the max of x^y over all y in the trie (which must be non-empty).
+func bestXor(root *bitNode, x int) int {
+	cur, res := root, 0
+	for b := bits - 1; b &gt;= 0; b-- {
+		want := x&gt;&gt;b&amp;1 ^ 1 // the opposite bit makes this bit of x^y a 1
+		if cur.next[want] != nil {
+			res |= 1 &lt;&lt; b
+			cur = cur.next[want]
+		} else {
+			cur = cur.next[want^1]
+		}
+	}
+	return res
+}
+
+func findMaximumXOR(nums []int) int {
+	root := &amp;bitNode{}
+	best := 0
+	for _, x := range nums {
+		insertBits(root, x)
+		best = max(best, bestXor(root, x))
+	}
+	return best
+}</code></pre>
+	<p>On <code>[3 10 5 25 2 8]</code> this returns 28 (5 ^ 25). In <code>bestXor</code>, the else branch is safe because every inserted number has a full 30-level path, so if one child is missing the other exists. Insert before querying, or the first query walks an empty trie.</p>
+
+	<h3>When to reach for a trie</h3>
+	<ul>
+		<li><strong>“starts with”, “prefix”, “autocomplete”, “suggestions”</strong> → a trie.</li>
+		<li><strong>Many words searched in the same text or grid</strong> → put the words in a trie and walk it alongside the text.</li>
+		<li><strong>“maximum XOR of a pair”</strong>, or XOR queries against a set → a binary trie.</li>
+		<li><strong>Only whole-word membership</strong> → a map is simpler. Don't build a trie you never walk partway.</li>
+	</ul>
+
+	<h2><span class="section-no">§ 5</span>Complexity</h2>
+	<p><code>L</code> is the length of the word or prefix, <code>N</code> the total letters inserted, <code>Σ</code> the alphabet size.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Operation</th><th>Time</th><th>Space</th></tr></thead>
+		<tbody>
+			<tr><td>Insert</td><td><code>O(L)</code></td><td>up to <code>L</code> new nodes</td></tr>
+			<tr><td>Search / starts-with / count prefix</td><td><code>O(L)</code></td><td><code>O(1)</code></td></tr>
+			<tr><td>Autocomplete, <code>k</code> results</td><td><code>O(L + nodes visited)</code></td><td>recursion depth</td></tr>
+			<tr><td>Whole trie, array children</td><td>—</td><td><code>O(N · Σ)</code> pointers</td></tr>
+			<tr><td>Binary trie, <code>b</code>-bit numbers</td><td><code>O(b)</code> per insert or query</td><td><code>O(n · b)</code> nodes</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 6</span>Check yourself</h2>
+	<p>Answer out loud before you open each one.</p>
+	<details class="recall"><summary>You insert <em>apple</em> only. What do <code>Search("app")</code> and <code>StartsWith("app")</code> return, and why?</summary><div class="a"><code>false</code> and <code>true</code>. The walk for “app” succeeds, but it ends on a node whose <code>end</code> flag is false: no word ends there.</div></details>
+	<details class="recall"><summary>Why does iterating <code>next</code> in index order give autocomplete results in alphabetical order?</summary><div class="a">The DFS reports a node's own word before going deeper, so a word comes before its extensions (<em>in</em> before <em>inn</em>). And it finishes the whole a-branch before starting the b-branch, so words are ordered by their first differing letter. Those two rules are exactly dictionary order.</div></details>
+	<details class="recall"><summary>How many nodes does a trie hold after inserting <em>cat</em>, <em>car</em>, <em>cart</em>, not counting the root?</summary><div class="a">5: c, a, t, r, and t under r. <em>car</em> reuses c-a and adds r; <em>cart</em> reuses c-a-r and adds one t.</div></details>
+	<details class="recall"><summary>In the max-XOR trie, why is it right to take the opposite bit greedily at the top level, even if that branch is worse further down?</summary><div class="a">Getting a 1 at bit <code>b</code> adds 2<sup>b</sup>, and all the lower bits together add at most 2<sup>b</sup> − 1. So no choice further down can make up for losing a higher bit.</div></details>
+
+	<div class="noai"><span class="label">Drill by hand · AI off</span>
+	<p>Do these with no assistant, no autocomplete, and no peeking at the code above. Paper is fine for the traces. Tick each one as you finish; your progress is saved on this device.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="drill-1" aria-label="Drill 1 done"><div><p><strong>Draw on paper.</strong> Insert <em>bat, bad, ban, bar, be, bed</em>. Draw the trie, mark end nodes, and write <code>pass</code> beside each node. Then answer: <code>CountPrefix("ba")</code>, <code>Search("be")</code>, <code>Search("b")</code>.</p>
+		<details class="recall"><summary>Check your drawing</summary><div class="a">root(6) → b(6) → a(4) → t, d, n, r (1 each, all end); b → e(2, end) → d(1, end). 8 nodes besides the root. <code>CountPrefix("ba") = 4</code>, <code>Search("be") = true</code>, <code>Search("b") = false</code>.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-2" aria-label="Drill 2 done"><div><p><strong>Blank file, fifteen minutes.</strong> Write <code>Node</code>, <code>Insert</code>, <code>Search</code> and <code>StartsWith</code> from memory. Test: the empty string, a word that is a prefix of another (<em>in</em>, <em>inn</em>), a word inserted twice, and a query letter that has no child.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-3" aria-label="Drill 3 done"><div><p><strong>Autocomplete.</strong> Add <code>Complete(p, k)</code> without looking. Check it returns words in alphabetical order and stops at <code>k</code>.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-4" aria-label="Drill 4 done"><div><p><strong>Delete.</strong> Write <code>Delete(w)</code>: if <code>w</code> is present, clear its <code>end</code> and decrement <code>pass</code> along its path. Why must you check <code>Search(w)</code> first?</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-5" aria-label="Drill 5 done"><div><p><strong>Binary trie by hand.</strong> With 4-bit numbers, insert 3 (0011), 10 (1010) and 5 (0101). Walk the query for <code>x = 6</code> (0110) and write the bit chosen at each level.</p>
+		<details class="recall"><summary>Check your walk</summary><div class="a">Bit 3: x has 0, want 1 → exists (10). Bit 2: x has 1, want 0 → 10 has 0, take it. Bit 1: x has 1, want 0 → 10 has 1, forced to 1. Bit 0: x has 0, want 1 → 10 has 0, forced to 0. y = 10, 6 ^ 10 = 12.</div></details></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 7</span>Problems</h2>
+	<p>Do them in order. Give each one 30–45 minutes of honest effort before reading any hint. If you read a solution, close it, wait a day, then solve it again from scratch.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th></th><th>Problem</th><th>Where</th><th>Level</th><th>Why it's here</th></tr></thead>
+		<tbody>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-14" aria-label="Done"></td><td><a href="https://leetcode.com/problems/longest-common-prefix/">14. Longest Common Prefix</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>Walk down while there is one child.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-208" aria-label="Done"></td><td><a href="https://leetcode.com/problems/implement-trie-prefix-tree/">208. Implement Trie (Prefix Tree)</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>§ 3, exactly.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-720" aria-label="Done"></td><td><a href="https://leetcode.com/problems/longest-word-in-dictionary/">720. Longest Word in Dictionary</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>DFS only through end nodes.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-648" aria-label="Done"></td><td><a href="https://leetcode.com/problems/replace-words/">648. Replace Words</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Stop at the first end node on the walk.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-677" aria-label="Done"></td><td><a href="https://leetcode.com/problems/map-sum-pairs/">677. Map Sum Pairs</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td><code>pass</code> counts, but with values.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1268" aria-label="Done"></td><td><a href="https://leetcode.com/problems/search-suggestions-system/">1268. Search Suggestions System</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Autocomplete with k = 3.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-211" aria-label="Done"></td><td><a href="https://leetcode.com/problems/design-add-and-search-words-data-structure/">211. Design Add and Search Words</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>A wildcard branches into all children.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc287_e" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc287/tasks/abc287_e">ABC287 E. Karuta</a></td><td>AtCoder</td><td><span class="tag medium">500 pts</span></td><td>Longest common prefix = deepest node with pass ≥ 2.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc353_e" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc353/tasks/abc353_e">ABC353 E. Yet Another Sigma Problem</a></td><td>AtCoder</td><td><span class="tag medium">500 pts</span></td><td>Sum of all pairwise LCPs from <code>pass</code>.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-421" aria-label="Done"></td><td><a href="https://leetcode.com/problems/maximum-xor-of-two-numbers-in-an-array/">421. Maximum XOR of Two Numbers</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>The binary trie of § 4.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1731" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1731">Word Combinations</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>Trie walk inside a DP.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-706D" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/706/D">706D. Vasiliy's Multiset</a></td><td>Codeforces</td><td><span class="tag hard">1800</span></td><td>Binary trie with deletions (pass counts).</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-271D" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/271/D">271D. Good Substrings</a></td><td>Codeforces</td><td><span class="tag hard">1800</span></td><td>Count distinct substrings as trie nodes.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-212" aria-label="Done"></td><td><a href="https://leetcode.com/problems/word-search-ii/">212. Word Search II</a></td><td>LeetCode</td><td><span class="tag hard">Hard</span></td><td>Trie and grid DFS in step.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1707" aria-label="Done"></td><td><a href="https://leetcode.com/problems/maximum-xor-with-an-element-from-array/">1707. Maximum XOR With an Element From Array</a></td><td>LeetCode</td><td><span class="tag hard">Hard</span></td><td>Sort queries offline, insert as you go.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-455B" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/455/B">455B. A Lot of Games</a></td><td>Codeforces</td><td><span class="tag hard">1900</span></td><td>Win/lose analysis on the trie itself.</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 8</span>Go deeper</h2>
+	<ul>
+		<li><a href="https://cses.fi/book/book.pdf"><em>Competitive Programmer's Handbook</em></a>, Antti Laaksonen — §26.2, “Trie structure”. Two pages, including the flat-array layout.</li>
+		<li><a href="https://cp-algorithms.com/string/aho_corasick.html">cp-algorithms — Aho–Corasick</a>. Its first section builds a trie; the rest turns it into an automaton that finds many words in one pass. A preview of lesson 32.</li>
+	</ul>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've read this lesson and done the drills.</label>
+
+	<nav class="pager" aria-label="Lessons">
+		<a class="prev" href="18-heaps.html"><small>Previous</small>18 · Heaps &amp; priority queues</a>
+		<a class="next" href="20-graphs.html"><small>Next</small>20 · Graphs, BFS &amp; DFS</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+<script>
+(function () {
+	const lineIn = (code) => (str) => code.replace(/^\n+|\s+$/g, '').split('\n').findIndex((l) => l.includes(str)) + 1;
+	const parseWords = (s) => {
+		const w = (s || '').trim().toLowerCase().split(/[\s,]+/).filter(Boolean);
+		if (!w.length || w.length > 6 || w.some((x) => !/^[a-z]{1,6}$/.test(x)))
+			throw new Error('Use 1 to 6 words of 1 to 6 letters a–z, separated by spaces.');
+		return w;
+	};
+
+	/* the full trie for a word list, laid out once so nodes never move */
+	const DX = 50, DY = 54, TOPY = 84, R = 16;
+	function buildTrie(words) {
+		const nodes = [{ id: 0, ch: '', depth: 0, parent: -1, kids: {} }];
+		for (const w of words) {
+			let cur = 0;
+			for (const c of w) {
+				if (nodes[cur].kids[c] === undefined) {
+					nodes.push({ id: nodes.length, ch: c, depth: nodes[cur].depth + 1, parent: cur, kids: {} });
+					nodes[cur].kids[c] = nodes.length - 1;
+				}
+				cur = nodes[cur].kids[c];
+			}
+		}
+		let leaf = 0;
+		const place = (id) => {
+			const n = nodes[id], ks = Object.keys(n.kids).sort().map((c) => n.kids[c]);
+			if (!ks.length) n.x = leaf++ * DX;
+			else { ks.forEach(place); n.x = (nodes[ks[0]].x + nodes[ks.at(-1)].x) / 2; }
+			n.y = TOPY + n.depth * DY;
+		};
+		place(0);
+		return nodes;
+	}
+
+	const STY = {
+		cur: { fill: 'mark', stroke: 'ink', sw: 2 },
+		path: { fill: 'blueWash', stroke: 'blue', color: 'blue' },
+		new: { fill: 'mark', stroke: 'ink', sw: 2 },
+		miss: { fill: 'redWash', stroke: 'red', color: 'red', sw: 2 },
+		found: { fill: 'greenWash', stroke: 'green', color: 'green', sw: 2, weight: 600 },
+		sub: { fill: 'greenWash', stroke: 'green', color: 'green' },
+	};
+	function drawTrie(s, st) {
+		const T = st.T;
+		for (const id of st.made) {
+			const n = T[id];
+			if (id) {
+				const p = T[n.parent];
+				const onPath = st.hl[id] && st.hl[n.parent];
+				s.edge('e:' + id, p.x, p.y, n.x, n.y, { r1: id === 0 || n.parent === 0 ? 7 : R, r2: R, color: onPath ? 'blue' : 'ink', sw: onPath ? 1.8 : 1.1 });
+			}
+		}
+		for (const id of st.made) {
+			const n = T[id], sty = STY[st.hl[id]] || {};
+			if (id === 0) { s.node('n:0', n.x, n.y, '', { r: 7, ...sty, sw: sty.sw || 1.2 }); continue; }
+			s.node('n:' + id, n.x, n.y, n.ch, { r: R, ...sty, sw: sty.sw || 1.2 });
+			if (st.end.includes(id)) s.el('ring:' + id, 'circle', { cx: n.x, cy: n.y, r: R + 4, fill: 'none', stroke: Viz.C.green, 'stroke-width': 1.4 });
+		}
+		for (const id of st.made) {
+			const n = T[id];
+			s.text('pass:' + id, n.x + (id ? R + 10 : 14), n.y - (id ? R - 2 : 6), st.pass[id], { size: 10, fill: 'muted' });
+		}
+		// the word being processed, one cell per letter
+		const xs = T.map((n) => n.x), mid = (Math.min(...xs) + Math.max(...xs)) / 2;
+		const W = 30, G = 4, letters = [...st.word];
+		const x0 = mid - (letters.length * (W + G) - G) / 2;
+		s.array('w:' + st.wi, letters, {
+			x: x0, y: 4, w: W, h: W, gap: G, index: false, size: 14,
+			style: (c, i) => (i === st.k ? (st.miss ? STY.miss : STY.cur) : i < st.k ? STY.path : {}),
+		});
+		if (st.tag) s.text('tag', mid, 4 + W + 18, st.tag, { size: 12, fill: st.tagColor || 'muted' });
+	}
+
+	/* ---------- viz 1: inserting words one by one ---------- */
+	const codeI = `
+func (t *Trie) Insert(w string) {
+	cur := &t.root
+	cur.pass++
+	for i := 0; i < len(w); i++ {
+		c := w[i] - 'a'
+		if cur.next[c] == nil {
+			cur.next[c] = &Node{}
+		}
+		cur = cur.next[c]
+		cur.pass++
+	}
+	cur.end = true
+}`;
+	const LI = lineIn(codeI);
+	function traceInsert(input) {
+		const words = parseWords(input);
+		const T = buildTrie(words);
+		const made = [0], end = [], pass = { 0: 0 }, S = [];
+		const snap = (line, note, extra) => S.push({ T, made: made.slice(), end: end.slice(), pass: { ...pass }, line, note, hl: {}, k: -1, ...extra });
+		words.forEach((w, wi) => {
+			let cur = 0;
+			pass[0]++;
+			snap(LI('cur.pass++'), `Insert <b>${w}</b>. Start at the root, which stands for the empty string, a prefix of every word. Root <code>pass</code> becomes ${pass[0]}.`, { word: w, wi, hl: { 0: 'cur' }, vars: { w, i: 0 } });
+			[...w].forEach((c, k) => {
+				const next = T[cur].kids[c];
+				const path = {};
+				for (let p = cur; p >= 0; p = T[p].parent) path[p] = 'path';
+				if (!made.includes(next)) {
+					made.push(next);
+					pass[next] = 1;
+					snap([LI('cur.next[c] = &Node{}'), LI('cur = cur.next[c]')], `No child for <b>${c}</b> here: no earlier word starts with “${w.slice(0, k + 1)}”. Create it and step down. <code>pass</code> = 1.`, { word: w, wi, k, hl: { ...path, [next]: 'new' }, vars: { w, i: k, c } });
+					cur = next;
+					return;
+				}
+				pass[next]++;
+				snap(LI('cur = cur.next[c]'), `Child <b>${c}</b> already exists: ${pass[next] - 1} earlier word${pass[next] > 2 ? 's' : ''} start${pass[next] > 2 ? '' : 's'} with “${w.slice(0, k + 1)}”. Walk down, sharing the node. <code>pass</code> → ${pass[next]}.`, { word: w, wi, k, hl: { ...path, [next]: 'cur' }, vars: { w, i: k, c } });
+				cur = next;
+			});
+			const already = end.includes(cur);
+			if (!already) end.push(cur);
+			const path = {};
+			for (let p = cur; p >= 0; p = T[p].parent) path[p] = 'path';
+			snap(LI('cur.end = true'), already
+				? `“${w}” was already a word: <code>end</code> was already set. Only the <code>pass</code> counts grew, so it now counts twice.`
+				: `Last letter done. Set <code>end = true</code> (the green ring): a word stops exactly here${T[cur].kids && Object.keys(T[cur].kids).length ? ', even though longer words will continue past it' : ''}.`, { word: w, wi, k: w.length, hl: { ...path, [cur]: 'found' }, vars: { w } });
+		});
+		snap(0, `${words.length} word${words.length > 1 ? 's' : ''}, ${made.length - 1} node${made.length > 2 ? 's' : ''} besides the root, for ${words.join('').length} letter${words.join('').length > 1 ? 's' : ''} inserted. Every shared prefix is stored once.`, { word: '', wi: 'x' });
+		return S;
+	}
+	Viz.player('#viz-insert', {
+		width: 400, height: 460,
+		label: 'Inserting words into a trie',
+		code: codeI,
+		input: { label: 'Words', value: 'tea ten ted to in inn' },
+		build: traceInsert,
+		render: drawTrie,
+	});
+
+	/* ---------- viz 2: search, starts-with and prefix count ---------- */
+	const codeS = `
+func (t *Trie) walk(s string) *Node {
+	cur := &t.root
+	for i := 0; i < len(s); i++ {
+		cur = cur.next[s[i]-'a']
+		if cur == nil {
+			return nil
+		}
+	}
+	return cur
+}
+
+func (t *Trie) Search(w string) bool {
+	n := t.walk(w)
+	return n != nil && n.end
+}
+
+func (t *Trie) CountPrefix(p string) int {
+	n := t.walk(p)
+	if n == nil {
+		return 0
+	}
+	return n.pass
+}`;
+	const LS = lineIn(codeS);
+	function traceSearch(input) {
+		const [wp, qp] = (input || '').split('|');
+		const words = parseWords(wp);
+		const qs = (qp || '').trim().toLowerCase().split(/[\s,]+/).filter(Boolean);
+		if (!qs.length || qs.length > 5 || qs.some((x) => !/^[a-z]{1,6}$/.test(x))) throw new Error('After |, give 1 to 5 queries of 1 to 6 letters. e.g. tea ten | te tex');
+		const T = buildTrie(words);
+		const made = T.map((n) => n.id), end = [], pass = { 0: words.length };
+		for (const w of words) {
+			let cur = 0;
+			for (const c of w) { cur = T[cur].kids[c]; pass[cur] = (pass[cur] || 0) + 1; }
+			if (!end.includes(cur)) end.push(cur);
+		}
+		const S = [];
+		const snap = (line, note, extra) => S.push({ T, made, end, pass, line, note, hl: {}, k: -1, ...extra });
+		snap(0, `The trie for ${words.join(', ')}. Now the queries: ${qs.join(', ')}. Walking never creates nodes.`, { word: '', wi: 'none' });
+		qs.forEach((q, wi) => {
+			let cur = 0;
+			const path = { 0: 'path' };
+			snap(LS('cur := &t.root'), `Query <b>${q}</b>. Start at the root.`, { word: q, wi, hl: { 0: 'cur' }, vars: { s: q } });
+			let k = 0;
+			for (; k < q.length; k++) {
+				const c = q[k], next = T[cur].kids[c];
+				if (next === undefined) {
+					snap(LS('if cur == nil'), `No child <b>${c}</b> under ${k ? `“${q.slice(0, k)}”` : 'the root'}. The walk falls off the tree: no stored word starts with “${q.slice(0, k + 1)}”. Search → false, StartsWith → false, count → 0.`,
+						{ word: q, wi, k, miss: true, hl: { ...path, [cur]: 'miss' }, tag: 'not in the trie', tagColor: 'red', vars: { s: q, i: k, c } });
+					break;
+				}
+				cur = next;
+				path[cur] = 'path';
+				snap(LS('cur = cur.next[s[i]-'), `Follow <b>${c}</b>. ${pass[cur]} word${pass[cur] === 1 ? '' : 's'} pass${pass[cur] === 1 ? 'es' : ''} through here.`, { word: q, wi, k, hl: { ...path, [cur]: 'cur' }, vars: { s: q, i: k, c } });
+			}
+			if (k < q.length) return;
+			// survived: colour every word below this node
+			const hl = { ...path };
+			const below = (id) => { if (end.includes(id)) hl[id] = 'sub'; Object.values(T[id].kids).forEach(below); };
+			below(cur);
+			hl[cur] = end.includes(cur) ? 'found' : 'cur';
+			snap(LS('return n != nil && n.end'), end.includes(cur)
+				? `The walk ends on a node with <code>end = true</code>. <b>“${q}” is a word</b>: Search → true. <code>pass = ${pass[cur]}</code>: ${pass[cur]} stored word${pass[cur] === 1 ? '' : 's'} (in green) start${pass[cur] === 1 ? 's' : ''} with it, counting itself.`
+				: `The walk survives but ends on a node with <code>end = false</code>. “${q}” is <b>only a prefix</b>: Search → false, StartsWith → true. <code>pass = ${pass[cur]}</code>: that many stored words start with it (in green).`,
+				{ word: q, wi, k: q.length, hl, tag: end.includes(cur) ? 'a word' : 'a prefix, not a word', tagColor: end.includes(cur) ? 'green' : 'ink', vars: { s: q, end: end.includes(cur), pass: pass[cur] } });
+		});
+		return S;
+	}
+	Viz.player('#viz-search', {
+		width: 400, height: 460,
+		label: 'Searching a trie: word, prefix, or missing',
+		code: codeS,
+		input: { label: 'Words | queries', value: 'tea ten ted to in inn | te ten tex in' },
+		build: traceSearch,
+		render: drawTrie,
+	});
+})();
+</script>
+</body>
+</html>

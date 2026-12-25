@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Python — Bibliotheca</title>
+<meta name="description" content="An expert-track Python course: names and objects, the data model, generators, concurrency and NumPy, learned by hand with drills and three projects.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="courses/python">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="../dsa/index.html">DSA</a><a href="index.html" aria-current="page">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Courses</a> / Python</p>
+
+	<header class="hero">
+		<p class="kicker">Course · Expert track</p>
+		<h1>Python</h1>
+		<p class="dek">The language of ML, learned from the object model up, so that PyTorch code later reads like plain English.</p>
+		<div class="meta"><span>Weeks 1–4 and 9–12, then 13–17 alongside ML</span><span>≈ 4–6 h a week</span><span>≈ 50 h in all</span><span>Leads to: <a href="ml.html">ML</a>, <a href="data-science.html">Data science</a></span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>Why this, and what “good” looks like</h2>
+	<p>Go is your systems language. Python is where the models live: PyTorch, NumPy, every training script and every paper's reference code. You do not need to write Python <em>fast</em>. You need to read anyone's Python and know exactly what each line does to memory.</p>
+	<p>Most Python confusion comes from one wrong picture: that a variable is a box holding a value. In Python a variable is a <strong>name</strong>, a label tied to an <strong>object</strong> that lives elsewhere. Assignment ties a name to an object. It never copies.</p>
+
+	<figure>
+		<svg class="illus draw" viewBox="0 0 640 200" aria-labelledby="fig1">
+			<title id="fig1">Names a and b point to one list object; c and the list's last slot point to one int object</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+				<rect x="20" y="30" width="120" height="150" rx="3"/>
+				<line x1="60" y1="60" x2="255" y2="58"/><polyline points="247,54 255,58 247,62"/>
+				<line x1="60" y1="150" x2="281" y2="152"/><polyline points="273,148 281,152 273,156"/>
+				<rect x="260" y="40" width="150" height="36"/>
+				<line x1="310" y1="40" x2="310" y2="76"/><line x1="360" y1="40" x2="360" y2="76"/>
+				<circle cx="480" cy="32" r="16"/><circle cx="540" cy="92" r="16"/><circle cx="300" cy="152" r="18"/>
+				<path d="M285 50 Q 380 0 463 28"/><polyline points="454.1,29.2 463,28 456.7,21.6"/>
+				<path d="M335 62 Q 440 110 523 92"/><polyline points="516,97.6 523,92 514.4,89.8"/>
+				<path d="M385 64 Q 380 130 318 146"/><polyline points="324.8,140.1 318,146 326.8,147.9"/>
+			</g>
+			<g fill="none" stroke="#0000ee" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+				<line x1="60" y1="100" x2="255" y2="72"/><polyline points="246.5,69.2 255,72 247.7,77.1"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif">
+				<text x="20" y="22">names (a namespace)</text>
+				<text x="40" y="64">a</text><text x="40" y="104">b</text><text x="40" y="154">c</text>
+				<text x="262" y="92">one list object</text>
+				<text x="480" y="36" text-anchor="middle">1</text><text x="540" y="96" text-anchor="middle">2</text><text x="300" y="156" text-anchor="middle">42</text>
+				<text x="150" y="122" fill="#0000ee">b = a: one object, two names</text>
+				<text x="600" y="150" text-anchor="end">int objects</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — <code>a = [1, 2, 42]; b = a; c = a[2]</code>. Names on the left, objects on the right. Nothing was copied.</figcaption>
+	</figure>
+
+<pre><code class="language-python">a = [1, 2, 42]
+b = a          # b is tied to the same list
+c = a[2]       # c is tied to the int object 42
+b.append(7)    # mutates the one list: a sees it
+c += 1         # ints are immutable: c is re-tied to a new object, 43
+print(a, c)    # [1, 2, 42, 7] 43</code></pre>
+	<p>By week 12 you can do each of these without help, and each can be checked:</p>
+	<ul>
+		<li>Predict the output of any snippet that mixes aliasing, mutable default arguments, closures in loops and <code>is</code> against <code>==</code>, and draw the names-and-objects picture that explains it.</li>
+		<li>From a blank file in 30 minutes, write a CLI with <code>argparse</code>, a <code>dataclass</code>, file I/O and a passing <code>pytest</code> suite, using only <code>help()</code> and docs.python.org.</li>
+		<li>Write a class that supports <code>len</code>, indexing, slicing, iteration, <code>==</code>, hashing, <code>+</code> and <code>@</code>, and name the special method behind each.</li>
+		<li>Process a 1 GB log file with a generator pipeline in constant memory.</li>
+		<li>Choose threads, processes or <code>asyncio</code> for a workload, say why in one sentence, and write the <code>asyncio</code> version with a concurrency limit.</li>
+		<li>Replace a Python loop with NumPy and state the shape of every intermediate array before you run it.</li>
+	</ul>
+
+	<h2><span class="section-no">§ 2</span>The modules</h2>
+	<p>Do them in order. Each has a goal, exactly what to read, one thing to do by hand, and a question to answer from memory. Modules 1–6 are the weeks 1–4 refresh. Modules 7–10 are <em>Fluent Python</em> Parts I–II, weeks 9–12. Modules 11–13 have no weeks of their own: take one per week in weeks 13–17, before ML needs them.</p>
+
+	<h3><span class="section-no">Module 1 · Week 1</span>Running Python properly</h3>
+	<p><strong>Goal.</strong> A clean project you can create from nothing: interpreter, virtual environment, script, test.</p>
+	<p><strong>Read.</strong> The official tutorial, ch. 1–3 (“Whetting Your Appetite”, “Using the Python Interpreter”, “An Informal Introduction to Python”) and ch. 12, “Virtual Environments and Packages”.</p>
+	<p><strong>By hand.</strong> In an empty directory: <code>python3 -m venv .venv</code>, activate it, install <code>pytest</code>, write <code>main.py</code> and <code>test_main.py</code>, and get one test passing. No template, no generator.</p>
+	<details class="recall"><summary><span>Why <code>python -m pip install</code> rather than plain <code>pip install</code>?</span></summary><div class="a"><code>python -m pip</code> runs the pip that belongs to the interpreter you are invoking, so the package lands in that interpreter's environment. A bare <code>pip</code> is whichever one is first on <code>PATH</code>, which may be a different Python.</div></details>
+
+	<h3><span class="section-no">Module 2 · Weeks 1–2</span>Control flow and functions</h3>
+	<p><strong>Goal.</strong> Every way to pass an argument, and the one trap in defaults.</p>
+	<p><strong>Read.</strong> Tutorial ch. 4, “More Control Flow Tools”, all of it, including §4.8 on defining functions (default values, keyword arguments, <code>*args</code>, <code>**kwargs</code>, special parameters) and the <code>match</code> statement.</p>
+	<p><strong>By hand.</strong> Write <code>def f(a, b=2, /, c=3, *args, d, **kw)</code> and call it ten different ways. Predict each result, or the <code>TypeError</code>, before you run it.</p>
+	<details class="recall"><summary><span>Why does <code>def add(x, acc=[])</code> keep growing across calls?</span></summary><div class="a">The default is evaluated once, when <code>def</code> runs, and the same list object is reused on every call that omits <code>acc</code>. Use <code>acc=None</code> and create the list inside the function.</div></details>
+
+	<h3><span class="section-no">Module 3 · Week 2</span>Names, objects and references</h3>
+	<p><strong>Goal.</strong> The picture in Fig. 1, drawn correctly for any code.</p>
+	<p><strong>Read.</strong> Ned Batchelder, <em>Facts and myths about Python names and values</em> (whole article). Tutorial §9.2, “Python Scopes and Namespaces”.</p>
+	<p><strong>By hand.</strong> Five snippets of your own with aliasing, rebinding and mutation. Draw each on paper, then check the drawing in Python Tutor.</p>
+	<details class="recall"><summary><span>After <code>x = [[0] * 3] * 3</code> and <code>x[0][0] = 1</code>, what is <code>x</code>, and why?</span></summary><div class="a"><code>[[1, 0, 0], [1, 0, 0], [1, 0, 0]]</code>. The outer <code>* 3</code> copies the reference, not the inner list, so all three slots point to one list. Use <code>[[0] * 3 for _ in range(3)]</code>.</div></details>
+
+	<h3><span class="section-no">Module 4 · Week 3</span>The built-in collections</h3>
+	<p><strong>Goal.</strong> list, tuple, dict and set, their costs, and comprehensions.</p>
+	<p><strong>Read.</strong> Tutorial ch. 5, “Data Structures”, all sections. The <code>collections</code> module docs for <code>Counter</code>, <code>defaultdict</code> and <code>deque</code>.</p>
+	<p><strong>By hand.</strong> Count word frequencies from stdin three ways: a plain dict with <code>if k in d</code>, <code>dict.get</code>, and <code>Counter</code>. Print the top 10.</p>
+	<details class="recall"><summary><span>Why can a tuple be a dict key and a list cannot?</span></summary><div class="a">A key's hash must never change while it is in the dict. Lists are mutable, so <code>list.__hash__</code> is <code>None</code>. A tuple is hashable only if every item in it is hashable: <code>([1],)</code> is not.</div></details>
+
+	<h3><span class="section-no">Module 5 · Weeks 3–4</span>Modules, files and errors</h3>
+	<p><strong>Goal.</strong> Programs that import cleanly, read files safely and fail loudly.</p>
+	<p><strong>Read.</strong> Tutorial ch. 6 “Modules”, ch. 7 “Input and Output”, ch. 8 “Errors and Exceptions”.</p>
+	<p><strong>By hand.</strong> Start project 1 below: the <code>count</code> subcommand, with <code>with open(...)</code> and a clear error and exit code for a missing file.</p>
+	<details class="recall"><summary><span>What does <code>if __name__ == "__main__":</code> protect?</span></summary><div class="a">Code under it runs only when the file is executed as a script. When the file is imported, <code>__name__</code> is the module's name and that block is skipped, so importing it for tests has no side effects.</div></details>
+
+	<h3><span class="section-no">Module 6 · Week 4</span>Classes</h3>
+	<p><strong>Goal.</strong> Instances, class attributes, inheritance and the first special methods.</p>
+	<p><strong>Read.</strong> Tutorial ch. 9, “Classes”, §9.3–9.9 (to the end of “Generators”).</p>
+	<p><strong>By hand.</strong> A <code>Stack</code> class with <code>push</code>, <code>pop</code>, <code>__len__</code>, <code>__repr__</code> and <code>__iter__</code>, plus tests for the empty case.</p>
+	<details class="recall"><summary><span><code>class C: items = []</code>. Two instances each append to <code>self.items</code>. What happens?</span></summary><div class="a">Both append to the same list. <code>items</code> is a class attribute; <code>self.items</code> finds it on the class because the instance has none. Create per-instance state in <code>__init__</code>.</div></details>
+
+	<h3><span class="section-no">Module 7 · Week 9</span>The data model</h3>
+	<p><strong>Goal.</strong> Understand that <code>len(x)</code>, <code>x[i]</code>, <code>for</code>, <code>+</code> and <code>with</code> are calls to special methods you can write.</p>
+	<p><strong>Read.</strong> <em>Fluent Python</em> 2e ch. 1, “The Python Data Model”, and ch. 6, “Object References, Mutability, and Recycling”. The language reference, ch. 3 “Data model”, §3.1 and the parts of §3.3 “Special method names” that ch. 1 uses.</p>
+	<p><strong>By hand.</strong> A <code>Vector2d</code> with <code>__repr__</code>, <code>__eq__</code>, <code>__hash__</code>, <code>__abs__</code>, <code>__bool__</code>, <code>__add__</code>, <code>__mul__</code> and <code>__rmul__</code>. Test <code>3 * v</code> and <code>v * 3</code>.</p>
+	<details class="recall"><summary><span>If you define <code>__eq__</code> but not <code>__hash__</code>, what happens to your instances?</span></summary><div class="a">Python sets <code>__hash__</code> to <code>None</code>, so the instances become unhashable and cannot go in a set or be dict keys. Define <code>__hash__</code> from the same fields <code>__eq__</code> compares, and only if those fields never change.</div></details>
+
+	<h3><span class="section-no">Module 8 · Weeks 9–10</span>Sequences, dicts, sets and text</h3>
+	<p><strong>Goal.</strong> Know what the built-ins cost and how they work inside.</p>
+	<p><strong>Read.</strong> <em>Fluent Python</em> ch. 2 “An Array of Sequences”, ch. 3 “Dictionaries and Sets”, ch. 4 “Unicode Text Versus Bytes”.</p>
+	<p><strong>By hand.</strong> A 60-line hash map with open addressing and linear probing: <code>get</code>, <code>set</code>, <code>delete</code> (with tombstones) and resize at two-thirds full. Compare it with your Go version from DSA lesson 04.</p>
+	<details class="recall"><summary><span>Why do dicts keep insertion order?</span></summary><div class="a">Since CPython 3.6 a dict stores its entries in a dense array in insertion order, plus a sparse index table that maps hash slots to positions in that array. Iteration walks the dense array. Python 3.7 made the order part of the language guarantee.</div></details>
+
+	<h3><span class="section-no">Module 9 · Week 10</span>Data classes and type hints</h3>
+	<p><strong>Goal.</strong> Records without boilerplate, and types a checker can verify.</p>
+	<p><strong>Read.</strong> <em>Fluent Python</em> ch. 5 “Data Class Builders” and ch. 8 “Type Hints in Functions”.</p>
+	<p><strong>By hand.</strong> Turn the records in project 1 into a <code>@dataclass(frozen=True, slots=True)</code>, annotate every function, and make <code>mypy --strict</code> pass.</p>
+	<details class="recall"><summary><span>Why does <code>items: list = []</code> in a dataclass raise an error, and what fixes it?</span></summary><div class="a">It would be one list shared by every instance, the default-argument trap again, so <code>dataclass</code> raises <code>ValueError</code> for a mutable default. Use <code>field(default_factory=list)</code>, which builds a new list per instance.</div></details>
+
+	<h3><span class="section-no">Module 10 · Week 11</span>Functions as objects: closures and decorators</h3>
+	<p><strong>Goal.</strong> Read and write decorators, including ones that take arguments.</p>
+	<p><strong>Read.</strong> <em>Fluent Python</em> ch. 7 “Functions as First-Class Objects”, ch. 9 “Decorators and Closures”, ch. 10 “Design Patterns with First-Class Functions”.</p>
+	<p><strong>By hand.</strong> From memory: <code>@memoize</code>, then <code>@retry(times=3, base_delay=0.1)</code> with exponential backoff, both using <code>functools.wraps</code>.</p>
+	<details class="recall"><summary><span>Why does <code>[f() for f in [lambda: i for i in range(3)]]</code> give <code>[2, 2, 2]</code>?</span></summary><div class="a">Each lambda closes over the variable <code>i</code>, not its value at creation. By the time they are called the loop has finished and <code>i</code> is 2. Bind the value with a default argument: <code>lambda i=i: i</code>.</div></details>
+
+	<h3><span class="section-no">Module 11 · Week 13</span>Iterators, generators and context managers</h3>
+	<p><strong>Goal.</strong> Lazy pipelines and guaranteed cleanup, the shape of every data loader.</p>
+	<p><strong>Read.</strong> <em>Fluent Python</em> ch. 17 “Iterators, Generators, and Classic Coroutines” (to the section on classic coroutines) and ch. 18 “with, match, and else Blocks”.</p>
+	<p><strong>By hand.</strong> A pipeline <code>read_lines → parse → filter → batch(n)</code> made of generators over a large file. Then a timer as a class with <code>__enter__</code>/<code>__exit__</code>, and again with <code>@contextmanager</code>.</p>
+	<details class="recall"><summary><span>What is the difference between an iterable and an iterator?</span></summary><div class="a">An iterable has <code>__iter__</code>, which returns a new iterator each time. An iterator has <code>__next__</code>, and its <code>__iter__</code> returns itself. An iterator is used up after one pass; a list can be looped over many times.</div></details>
+
+	<h3><span class="section-no">Module 12 · Weeks 14–15</span>Concurrency: threads, processes, asyncio</h3>
+	<p><strong>Goal.</strong> Pick the right model, and know what the GIL does and does not stop.</p>
+	<p><strong>Read.</strong> <em>Fluent Python</em> ch. 19 “Concurrency Models in Python”, ch. 20 “Concurrent Executors”, ch. 21 “Asynchronous Programming”.</p>
+	<p><strong>By hand.</strong> Start project 3. First fetch 50 URLs one at a time, then with <code>ThreadPoolExecutor</code>, then with <code>asyncio</code> and a <code>Semaphore(10)</code>. Time all three.</p>
+	<details class="recall"><summary><span>Pure-Python CPU-bound work on 8 cores: threads or processes?</span></summary><div class="a">Processes. In the standard CPython build the GIL lets only one thread run Python bytecode at a time, so threads help with waiting (I/O), not with computing. NumPy and PyTorch release the GIL inside their C code, which is why threads can still help there.</div></details>
+
+	<h3><span class="section-no">Module 13 · Weeks 16–17</span>NumPy: arrays, shapes and broadcasting</h3>
+	<p><strong>Goal.</strong> Think in whole arrays and shapes, which is how PyTorch code is written.</p>
+	<p><strong>Read.</strong> NumPy docs, “NumPy: the absolute basics for beginners”, then “Broadcasting” in the user guide.</p>
+	<p><strong>By hand.</strong> Pairwise distances between 1,000 points: first with two loops, then with broadcasting and no loops. Write the shape of every intermediate on paper first.</p>
+	<details class="recall"><summary><span>What is the shape of <code>A + B</code> when <code>A</code> is <code>(3, 1)</code> and <code>B</code> is <code>(4,)</code>?</span></summary><div class="a"><code>(3, 4)</code>. Align shapes from the right: <code>B</code> becomes <code>(1, 4)</code>. Each dimension pair must be equal or contain a 1, and the 1 stretches: <code>(3, 1)</code> with <code>(1, 4)</code> gives <code>(3, 4)</code>.</div></details>
+
+	<h2><span class="section-no">§ 3</span>Projects, by hand</h2>
+	<p>Each project is pushed to GitHub with a README that explains the design in your own words. Tests first where you can.</p>
+
+	<h3><span class="section-no">Project 1 · Weeks 3–4</span><code>pytally</code>: wc and grep, again</h3>
+	<p><strong>Spec.</strong> <code>pytally count FILE...</code> prints lines, words and bytes like <code>wc</code>, with a total for several files. <code>pytally grep PATTERN FILE...</code> supports <code>-i</code>, <code>-n</code> and <code>-v</code>. Both read stdin when no file is given. Exit codes follow <code>grep</code>: 0 matched, 1 no match, 2 error.</p>
+	<p><strong>Milestones.</strong> (1) <code>count</code> on one file. (2) Several files and a total. (3) <code>grep</code> with <code>re</code>. (4) stdin. (5) A <code>pytest</code> suite using <code>tmp_path</code> and <code>capsys</code>.</p>
+	<p><strong>Stretch.</strong> Time it against your Go version on a 500 MB file, profile it with <code>cProfile</code>, and write down why the gap is what it is.</p>
+
+	<h3><span class="section-no">Project 2 · Weeks 9–11</span><code>Matrix</code>: a numeric type through the data model</h3>
+	<p><strong>Spec.</strong> A dense <code>Matrix</code> of floats, pure Python. <code>shape</code>; <code>m[i, j]</code> and row slices; <code>+</code> and <code>*</code> with scalars and matrices (and the reflected versions); <code>@</code> for matrix product; <code>==</code>; <code>.T</code>; a readable <code>repr</code>; iteration over rows. Wrong shapes raise <code>ValueError</code> with both shapes in the message.</p>
+	<p><strong>Milestones.</strong> (1) Construction, <code>repr</code>, <code>shape</code>. (2) Indexing and slicing. (3) Arithmetic with tests against NumPy on random inputs. (4) <code>@</code> and <code>.T</code>. (5) Type hints, <code>mypy --strict</code> clean.</p>
+	<p><strong>Stretch.</strong> Broadcasting a row vector over a matrix. Make <code>np.asarray(m)</code> work. Benchmark a 200×200 product against NumPy and explain the gap.</p>
+
+	<h3><span class="section-no">Project 3 · Weeks 14–15</span><code>batchcall</code>: an async batch client</h3>
+	<p><strong>Spec.</strong> Read a JSONL file of requests, each with an <code>id</code>. Send them to an HTTP endpoint with <code>asyncio</code> and <code>httpx.AsyncClient</code>, at most <em>N</em> in flight. Retry 429 and 5xx with exponential backoff and jitter, honour <code>Retry-After</code>, and write results as JSONL. If it is killed and restarted, it skips ids already written. This is the Python twin of the batch jobs you will run against LLM APIs.</p>
+	<p><strong>Milestones.</strong> (1) Sequential version. (2) Concurrency limit. (3) Retries, tested against a local fake server that fails on purpose. (4) Resume. (5) Clean shutdown on Ctrl-C: no half-written lines.</p>
+	<p><strong>Stretch.</strong> A token-bucket rate limit in requests per second. A progress line. Port it to Go and compare the code.</p>
+
+	<h2><span class="section-no">§ 4</span>Drill by hand</h2>
+	<div class="noai"><span class="label">Drill by hand · AI off</span>
+	<p>No assistant and no AI completion. Your editor may complete names from the language server; nothing that writes a line for you. You may use <code>help()</code>, <code>dir()</code> and docs.python.org, because reading docs fast is the skill. Type every book example; never paste. Before you run any snippet, write down what you expect it to print. A project gets AI review only after its tests pass, and you log what it said.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="drill-1" aria-label="Drill 1 done"><div><p><strong>Trace on paper.</strong> What does this print? Draw names and objects first.</p>
+<pre><code class="language-python">def add(item, bag=[]):
+    bag.append(item)
+    return bag
+
+a = add(1)
+b = add(2)
+c = add(3, [])
+fs = [lambda: i * 10 for i in range(3)]
+print(a, b, c, a is b, [f() for f in fs])</code></pre>
+		<details class="recall"><summary><span>Check your trace</span></summary><div class="a"><code>[1, 2] [1, 2] [3] True [20, 20, 20]</code>. <code>a</code> and <code>b</code> are the one default list; <code>c</code> got a fresh list; every lambda reads <code>i</code> after the loop ended.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-2" aria-label="Drill 2 done"><div><p><strong>Blank file, timed: 25 minutes.</strong> A word-frequency CLI: reads stdin or files, flags <code>--top N</code> and <code>--ignore-case</code>, prints a table, with three <code>pytest</code> tests including empty input.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-3" aria-label="Drill 3 done"><div><p><strong>From memory.</strong> <code>Vector2d</code> with the eight special methods of module 7. Then add <code>__iter__</code> so <code>x, y = v</code> works, and explain why that also makes <code>tuple(v)</code> work.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-4" aria-label="Drill 4 done"><div><p><strong>From memory.</strong> <code>batched(iterable, n)</code> as a generator that works on an infinite iterator, and a <code>@timed</code> decorator that keeps the wrapped function's name.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-5" aria-label="Drill 5 done"><div><p><strong>Explain it.</strong> Out loud, in order: what Python does to evaluate <code>x.attr</code> on an instance.</p>
+		<details class="recall"><summary><span>Check your answer</span></summary><div class="a"><code>type(x).__getattribute__</code> runs. It looks up <code>attr</code> along the class's MRO; if that finds a data descriptor (such as a <code>property</code>), it wins. Otherwise the instance's <code>__dict__</code> is checked. Otherwise a non-data descriptor (such as a function, which becomes a bound method) or plain class attribute from the MRO is used. If all fail, <code>__getattr__</code> is called if defined; else <code>AttributeError</code>.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-6" aria-label="Drill 6 done"><div><p><strong>Shapes on paper.</strong> For <code>X</code> of shape <code>(n, d)</code>, write the broadcasting expression for the <code>(n, n)</code> matrix of squared distances, then check it in NumPy for <code>n = 4, d = 3</code>.</p></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 5</span>Resources</h2>
+	<p>In the order you need them. You do not need anything else.</p>
+	<ol>
+		<li><a href="https://docs.python.org/3/tutorial/">The Python Tutorial</a> (docs.python.org). The spine of weeks 1–4: short, exact and free. Modules 1–6.</li>
+		<li><em>Python Crash Course</em> 3e, Eric Matthes, Part I. The plan's alternative to the tutorial if you want more exercises. Use one or the other, not both.</li>
+		<li><a href="https://nedbatchelder.com/text/names.html">Facts and myths about Python names and values</a>, Ned Batchelder. The clearest account of Fig. 1. Module 3.</li>
+		<li><a href="https://pythontutor.com/">Python Tutor</a>. Draws names and objects for you, to check the drawings you made first.</li>
+		<li><em>Fluent Python</em> 2e, Luciano Ramalho. The expert book. Parts I–II in weeks 9–12, ch. 17–21 in weeks 13–15. Read with a REPL open.</li>
+		<li><a href="https://docs.python.org/3/reference/datamodel.html">Language reference: Data model</a>. The ground truth behind <em>Fluent Python</em> ch. 1; look things up here, don't read it straight through.</li>
+		<li><a href="https://numpy.org/doc/stable/user/absolute_beginners.html">NumPy: the absolute basics</a> and <a href="https://numpy.org/doc/stable/user/basics.broadcasting.html">Broadcasting</a>. Module 13, just before ML.</li>
+		<li><a href="https://docs.pytest.org/">pytest documentation</a>. “Get started” and the fixtures page are enough for every project here.</li>
+	</ol>
+
+	<div class="note"><span class="label">Deep-dive tutorials (coming)</span>
+	<ul>
+		<li>Names and objects, one assignment at a time.</li>
+		<li>How a dict finds a key: hashing, probing and the compact layout.</li>
+		<li>A generator, frame by frame: what <code>yield</code> saves and restores.</li>
+	</ul></div>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've finished this course: modules, drills and projects.</label>
+
+	<nav class="pager" aria-label="Courses">
+		<a class="prev" href="index.html"><small>Back</small>All courses</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+</body>
+</html>

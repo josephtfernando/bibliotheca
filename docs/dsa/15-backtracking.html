@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Backtracking — Bibliotheca</title>
+<meta name="description" content="Backtracking from first principles: choose, explore, un-choose; subsets, permutations, combination sum and N-Queens; pruning, and reading the constraints that signal it. In Go, with step-through animations.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="dsa/15-backtracking">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Data structures &amp; algorithms</a> / Part IV / Lesson 15</p>
+
+	<header class="hero">
+		<p class="kicker">Lesson 15 · Recursion</p>
+		<h1>Backtracking</h1>
+		<p class="dek">How to try every possibility without writing every possibility: one three-line pattern that generates subsets, arrangements and puzzle solutions.</p>
+		<div class="meta"><span>Reading ≈ 30 min</span><span>Practice ≈ 5 h</span><span>Needs: <a href="14-recursion.html">Recursion</a>, <a href="02-arrays.html">Arrays &amp; slices</a></span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>The idea</h2>
+	<p>You are in a maze with a ball of thread tied to the entrance. At every fork you pick a path and keep unrolling. When you hit a dead end, you don't start again from the entrance: you wind the thread back to the last fork and take the path you haven't tried. You never walk a path twice, and you never lose your way back.</p>
+
+	<figure>
+		<svg class="illus draw" viewBox="0 0 640 210" aria-labelledby="fig1">
+			<title id="fig1">A path with two forks. Two branches end in dead ends; a dashed line walks back to the fork each time; the last branch reaches the goal.</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+				<circle cx="40" cy="110" r="5"/>
+				<line x1="45" y1="110" x2="170" y2="110"/>
+				<circle cx="170" cy="110" r="4"/>
+				<polyline points="170,110 260,50 360,50"/>
+				<polyline points="170,110 260,160 340,160"/>
+				<circle cx="340" cy="160" r="4"/>
+				<polyline points="340,160 420,115 500,115"/>
+				<polyline points="340,160 430,190 560,190"/>
+				<g stroke="#c8102e" stroke-width="1.6"><line x1="364" y1="44" x2="376" y2="56"/><line x1="376" y1="44" x2="364" y2="56"/><line x1="504" y1="109" x2="516" y2="121"/><line x1="516" y1="109" x2="504" y2="121"/></g>
+				<g stroke="#0000ee" stroke-dasharray="4 4"><path d="M352 62 Q250 92 186 108"/><path d="M492 128 Q420 150 356 158"/></g>
+				<circle cx="572" cy="190" r="9" stroke="#0000ee"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif" text-anchor="middle">
+				<text x="40" y="132">start</text>
+				<text x="170" y="134">fork</text><text x="340" y="182">fork</text>
+				<text x="370" y="34" fill="#c8102e">dead end</text><text x="510" y="100" fill="#c8102e">dead end</text>
+				<text x="292" y="114" fill="#0000ee">wind back</text><text x="452" y="172" fill="#0000ee">wind back</text>
+				<text x="572" y="172" fill="#0000ee">goal</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — Go forward until stuck, wind back to the last fork, try the next path. Every path is tried once.</figcaption>
+	</figure>
+
+	<p><strong>Backtracking</strong> is that, as an algorithm. You build an answer one decision at a time. At each step:</p>
+	<ol>
+		<li><strong>choose</strong>: make one decision (take a path, add an item);</li>
+		<li><strong>explore</strong>: recurse to make the remaining decisions;</li>
+		<li><strong>un-choose</strong>: undo the decision exactly, so the state is as it was before you chose, and try the next option.</li>
+	</ol>
+	<p>The recursion from <a href="14-recursion.html">lesson 14</a> is the ball of thread: the call stack remembers every fork on the way down, and returning from a call is winding back to the last one.</p>
+
+	<div class="note"><span class="label">Why un-choose?</span>
+	<p>All branches share one piece of state (the partial answer). If a branch doesn't undo its change before returning, the next branch starts from a corrupted state. Un-choose is what makes sharing safe.</p></div>
+
+	<h2><span class="section-no">§ 2</span>Watch it: every subset</h2>
+	<p>A <strong>subset</strong> of <code>[1 2 3]</code> is any selection of its elements, including none of them and all of them. Each element gets one yes/no decision, so there are 2 × 2 × 2 = 8 subsets. Draw the decisions as a tree: going left means “take this element”, going right means “skip it”. Each path from the top to the bottom is one subset. The <code>cur</code> row at the bottom is the shared partial answer; watch it grow on the way down and shrink on the way back.</p>
+	<div id="viz-subsets"></div>
+	<p>The tree is never stored anywhere. It exists only as the sequence of calls; at any moment the stack holds one path from the top (amber). That is why backtracking needs very little memory: <code>O(n)</code> for the stack and <code>cur</code>, however many answers there are.</p>
+
+	<h2><span class="section-no">§ 3</span>The code</h2>
+<pre><code class="language-go">func subsets(nums []int) [][]int {
+	var res [][]int
+	var cur []int
+	var dfs func(i int)
+	dfs = func(i int) {
+		if i == len(nums) { // every element decided: cur is one answer
+			res = append(res, slices.Clone(cur))
+			return
+		}
+		cur = append(cur, nums[i]) // choose: take nums[i]
+		dfs(i + 1)                 // explore
+		cur = cur[:len(cur)-1]     // un-choose
+		dfs(i + 1)                 // explore the other branch: skip nums[i]
+	}
+	dfs(0)
+	return res
+}</code></pre>
+	<p>Go needs <code>var dfs func(i int)</code> on its own line first, because a function literal can only call itself through a variable that already exists. Three details carry the correctness:</p>
+	<ol>
+		<li><strong><code>slices.Clone(cur)</code>, not <code>cur</code>.</strong> A slice is a view onto a shared array. Saving <code>cur</code> itself saves a view that later appends will overwrite. Without the clone, the function returns <code>[[3 3 3] [3 3] [3 3] [3] [3 3] [3] [3] []]</code>: the right lengths, all pointing at the same memory. This is the most common Go backtracking bug.</li>
+		<li><strong>Un-choose mirrors choose exactly.</strong> <code>append</code> adds one element; <code>cur[:len(cur)-1]</code> removes that one element. After the line runs, <code>cur</code> is exactly what it was when this call started.</li>
+		<li><strong>The base case is “all decisions made”</strong>, the index reaching <code>len(nums)</code>, not “<code>cur</code> is full”. Some answers are short.</li>
+	</ol>
+
+	<h2><span class="section-no">§ 4</span>Permutations: every order</h2>
+	<p>A <strong>permutation</strong> is an arrangement of all the elements in some order: <code>[1 2 3]</code> has 3 × 2 × 1 = 6. The decision is different: not “take or skip element i” but “which unused element goes in the next position?”. So each call loops over the options, and a <code>used</code> slice remembers which elements are already placed. Both <code>cur</code> and <code>used</code> are chosen and un-chosen together.</p>
+<pre><code class="language-go">func permute(nums []int) [][]int {
+	var res [][]int
+	cur := make([]int, 0, len(nums))
+	used := make([]bool, len(nums))
+	var dfs func()
+	dfs = func() {
+		if len(cur) == len(nums) {
+			res = append(res, slices.Clone(cur))
+			return
+		}
+		for i, x := range nums {
+			if used[i] {
+				continue
+			}
+			used[i] = true // choose
+			cur = append(cur, x)
+			dfs()                  // explore
+			cur = cur[:len(cur)-1] // un-choose
+			used[i] = false
+		}
+	}
+	dfs()
+	return res
+}</code></pre>
+	<p>For <code>[1 2 3]</code> it returns <code>[1 2 3] [1 3 2] [2 1 3] [2 3 1] [3 1 2] [3 2 1]</code>. Its tree has <code>n</code> branches at the top, <code>n−1</code> under each of those, and so on: <code>n!</code> leaves.</p>
+
+	<h2><span class="section-no">§ 5</span>Combination sum: choices with limits</h2>
+	<p><a href="https://leetcode.com/problems/combination-sum/">Combination Sum</a>: find every combination of candidates (each usable any number of times) that adds up to <code>target</code>. Candidates <code>[2 3 6 7]</code>, target 7: the answers are <code>[2 2 3]</code> and <code>[7]</code>.</p>
+<pre><code class="language-go">func combinationSum(cands []int, target int) [][]int {
+	slices.Sort(cands)
+	var res [][]int
+	var cur []int
+	var dfs func(start, left int)
+	dfs = func(start, left int) {
+		if left == 0 {
+			res = append(res, slices.Clone(cur))
+			return
+		}
+		for i := start; i &lt; len(cands); i++ {
+			if cands[i] &gt; left {
+				break // sorted: every later candidate is too big as well
+			}
+			cur = append(cur, cands[i])
+			dfs(i, left-cands[i]) // i, not i+1: the same number may be reused
+			cur = cur[:len(cur)-1]
+		}
+	}
+	dfs(0, target)
+	return res
+}</code></pre>
+	<p>Two ideas worth stealing:</p>
+	<ul>
+		<li><strong><code>start</code> stops duplicates.</strong> Each call only picks candidates at or after the last one picked, so the numbers in <code>cur</code> never decrease. <code>[2 2 3]</code> is produced; <code>[2 3 2]</code> and <code>[3 2 2]</code> never are. Pass <code>i</code> to allow reuse, <code>i+1</code> to use each candidate at most once.</li>
+		<li><strong>Sorting makes the cut-off a <code>break</code>.</strong> Once a candidate is bigger than what is left, every later one is too, so the whole rest of the loop is skipped.</li>
+	</ul>
+
+	<h2><span class="section-no">§ 6</span>N-Queens: when choices conflict</h2>
+	<p>Place <code>n</code> chess queens on an <code>n × n</code> board so that no two attack each other. A queen attacks along its row, its column and both diagonals. Two queens can't share a row, so put exactly one queen in each row, top to bottom: the decision at row <code>r</code> is which column. Before placing, check the queens already on the board. If the square is attacked, skip it at once: there is no point exploring a branch that is already broken. When no column in a row is safe, return: the row above moves its queen to its next column. That return is the backtrack.</p>
+	<div id="viz-queens"></div>
+	<p>A queen at <code>(r, c)</code> is on the same <code>/</code> diagonal as every square with the same <code>r + c</code>, and on the same <code>\</code> diagonal as every square with the same <code>r − c</code>. Three boolean slices then answer “is this square attacked?” in <code>O(1)</code>, with no scan over the placed queens:</p>
+<pre><code class="language-go">func totalNQueens(n int) int {
+	cols := make([]bool, n)
+	diag := make([]bool, 2*n) // r+c is constant along a "/" diagonal
+	anti := make([]bool, 2*n) // r-c+n is constant along a "\" diagonal
+	count := 0
+	var place func(r int)
+	place = func(r int) {
+		if r == n {
+			count++
+			return
+		}
+		for c := range n {
+			if cols[c] || diag[r+c] || anti[r-c+n] {
+				continue // attacked: prune this whole branch
+			}
+			cols[c], diag[r+c], anti[r-c+n] = true, true, true
+			place(r + 1)
+			cols[c], diag[r+c], anti[r-c+n] = false, false, false
+		}
+	}
+	place(0)
+	return count
+}</code></pre>
+	<p><code>r − c</code> can be negative, so the code adds <code>n</code> to keep the index in range. The counts for <code>n</code> = 1 to 8 are 1, 0, 0, 2, 10, 4, 40, 92.</p>
+
+	<h2><span class="section-no">§ 7</span>Pruning</h2>
+	<p><strong>Pruning</strong> means abandoning a branch as soon as you can prove it contains no answer. It doesn't change what the algorithm finds; it changes how much it looks at. For 8 queens, placing one queen per row with no checks would build 8⁸ ≈ 16.7 million boards. With the attack check before each placement, the search makes only 2,057 calls.</p>
+	<p>Typical prunes, from most to least common:</p>
+	<ul>
+		<li><strong>Invalid already:</strong> the partial answer breaks a rule (two queens attack, a sum went over target). Stop.</li>
+		<li><strong>Can't finish:</strong> even the best possible remaining choices can't reach a valid answer (not enough elements left to reach length <code>k</code>).</li>
+		<li><strong>Duplicate:</strong> this branch would produce answers already produced (sort, then skip an element equal to the one before it at the same depth, as in <a href="https://leetcode.com/problems/subsets-ii/">Subsets II</a>).</li>
+	</ul>
+	<p>Check as early as possible: a check at depth 2 removes a whole subtree; the same check at the leaves removes only one answer at a time.</p>
+
+	<h2><span class="section-no">§ 8</span>Reading the constraints</h2>
+	<p>Backtracking is exponential, so it only works for small inputs, and problem setters choose limits to tell you so. A computer does very roughly 10⁸ simple steps a second. Compare:</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th>If <code>n</code> is at most</th><th>You can afford</th><th>Think</th></tr></thead>
+		<tbody>
+			<tr><td>8 to 11</td><td><code>n!</code> (10! ≈ 3.6 million)</td><td>every permutation</td></tr>
+			<tr><td>15 to 20</td><td><code>2ⁿ</code> or <code>n · 2ⁿ</code> (2²⁰ ≈ 10⁶)</td><td>every subset</td></tr>
+			<tr><td>about 40</td><td><code>2^(n/2)</code></td><td>split in two halves (“meet in the middle”)</td></tr>
+			<tr><td>thousands or more</td><td>polynomial only</td><td>not plain backtracking: DP, greedy, a pattern</td></tr>
+		</tbody>
+	</table></div>
+	<p>The recognition cue: <strong>“find all…”, “list every…”, “how many ways…” with <code>n ≤ 20</code></strong>, or a puzzle (Sudoku, N-Queens, word search) where you place pieces under rules. If the problem asks only for a count and <code>n</code> is large, backtracking is the brute force you improve with DP later.</p>
+
+	<h2><span class="section-no">§ 9</span>The usual bugs</h2>
+	<ul>
+		<li><strong>Saving <code>cur</code> without cloning it.</strong> Every saved answer turns into the last state of the shared array. Always <code>slices.Clone</code>.</li>
+		<li><strong>Un-choose doesn't match choose.</strong> You set <code>used[i] = true</code> and <code>append</code>, but undo only one. The next branch starts in a state that never existed.</li>
+		<li><strong>Un-choose in the wrong place.</strong> An early <code>return</code> between choose and un-choose skips the undo. Keep the three lines together.</li>
+		<li><strong>Duplicates in the output</strong> from picking the same items in a different order. Use a <code>start</code> index when order doesn't matter.</li>
+		<li><strong>Pruning with a wrong condition.</strong> A prune that cuts a branch containing a valid answer silently loses answers. Test on a case small enough to count by hand.</li>
+	</ul>
+
+	<h2><span class="section-no">§ 10</span>Complexity</h2>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Problem</th><th>Answers</th><th>Time</th><th>Extra space</th></tr></thead>
+		<tbody>
+			<tr><td>All subsets</td><td><code>2ⁿ</code></td><td><code>O(n · 2ⁿ)</code>: each answer is copied</td><td><code>O(n)</code> plus the output</td></tr>
+			<tr><td>All permutations</td><td><code>n!</code></td><td><code>O(n · n!)</code></td><td><code>O(n)</code> plus the output</td></tr>
+			<tr><td>Combinations of size <code>k</code></td><td><code>C(n, k)</code></td><td><code>O(k · C(n, k))</code></td><td><code>O(k)</code></td></tr>
+			<tr><td>N-Queens</td><td>few</td><td>below <code>O(n!)</code>; pruning cuts most of it</td><td><code>O(n)</code></td></tr>
+		</tbody>
+	</table></div>
+	<p>When you must output every answer, the size of the output is a floor no algorithm can beat. Backtracking's job is to not waste time on top of it.</p>
+
+	<h2><span class="section-no">§ 11</span>Check yourself</h2>
+	<p>Answer out loud before you open each one.</p>
+	<details class="recall"><summary><span>Name the three steps of backtracking, and why the third one exists.</span></summary><div class="a">Choose, explore, un-choose. All branches share one partial answer; un-choosing restores it so the next branch starts from the right state.</div></details>
+	<details class="recall"><summary><span>Why does <code>res = append(res, cur)</code> produce garbage in Go?</span></summary><div class="a"><code>cur</code> is a slice header pointing at a shared array. Every saved header points at the same memory, which later appends and truncations keep overwriting. <code>slices.Clone(cur)</code> saves a private copy.</div></details>
+	<details class="recall"><summary><span>Subsets of <code>n</code> elements, permutations of <code>n</code> elements: how many of each?</span></summary><div class="a"><code>2ⁿ</code> subsets (one yes/no per element) and <code>n!</code> permutations (<code>n</code> choices for the first slot, <code>n−1</code> for the next, …).</div></details>
+	<details class="recall"><summary><span>In combination sum, what changes if you call <code>dfs(i+1, …)</code> instead of <code>dfs(i, …)</code>?</span></summary><div class="a">Each candidate can then be used at most once per combination, instead of any number of times.</div></details>
+	<details class="recall"><summary><span>A problem says <code>1 ≤ n ≤ 18</code> and asks for the best way to split items into two groups. What do you try first?</span></summary><div class="a">Try all 2¹⁸ ≈ 262,000 ways to assign items to the groups: backtracking (or a bitmask loop) over subsets. The small limit is the hint.</div></details>
+
+	<div class="noai"><span class="label">Drill by hand · AI off</span>
+	<p>Do these with no assistant, no autocomplete, and no peeking at the code above. Paper is fine for the traces. Tick each one as you finish; your progress is saved on this device.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="drill-1" aria-label="Drill 1 done"><div><p><strong>Trace on paper.</strong> Draw the take/skip tree for subsets of <code>[a b c]</code>, then list the answers in the exact order <code>subsets</code> records them. Then list the order <code>permute</code> produces for <code>[1 2 3]</code>.</p>
+		<details class="recall"><summary><span>Check your trace</span></summary><div class="a">Subsets: <code>[a b c] [a b] [a c] [a] [b c] [b] [c] []</code>. Permutations: <code>[1 2 3] [1 3 2] [2 1 3] [2 3 1] [3 1 2] [3 2 1]</code>.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-2" aria-label="Drill 2 done"><div><p><strong>Blank file, twenty minutes.</strong> Write <code>subsets</code> and <code>permute</code> from memory in one file. Test both on <code>[]</code> (each should return one empty answer), on one element, and on three.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-3" aria-label="Drill 3 done"><div><p><strong>Break it, then explain it.</strong> Remove <code>slices.Clone</code> from <code>subsets</code>, run it on <code>[1 2 3]</code>, and explain the output line by line in writing.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-4" aria-label="Drill 4 done"><div><p><strong>Combinations.</strong> Write <code>combine(n, k)</code>: every size-<code>k</code> subset of <code>1..n</code>. Add the “can't finish” prune: stop when fewer numbers are left than slots to fill. Count calls with and without it for <code>n = 20, k = 3</code>.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-5" aria-label="Drill 5 done"><div><p><strong>N-Queens.</strong> Write <code>totalNQueens</code> from memory and print the counts for <code>n</code> = 1 to 10. Check the first eight against § 6.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-6" aria-label="Drill 6 done"><div><p><strong>Explain it.</strong> In five sentences, explain why the <code>start</code> index in combination sum produces each combination exactly once.</p></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 12</span>Problems</h2>
+	<p>Do them in order. Give each one 30–45 minutes of honest effort before reading any hint. For every problem, write the choose / explore / un-choose lines as comments before writing code.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th></th><th>Problem</th><th>Where</th><th>Level</th><th>Why it's here</th></tr></thead>
+		<tbody>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-78" aria-label="Done"></td><td><a href="https://leetcode.com/problems/subsets/">78. Subsets</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>§ 3 from memory.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-46" aria-label="Done"></td><td><a href="https://leetcode.com/problems/permutations/">46. Permutations</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>The <code>used</code> slice.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-77" aria-label="Done"></td><td><a href="https://leetcode.com/problems/combinations/">77. Combinations</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>A <code>start</code> index and a size limit.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-39" aria-label="Done"></td><td><a href="https://leetcode.com/problems/combination-sum/">39. Combination Sum</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>§ 5, now alone.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-17" aria-label="Done"></td><td><a href="https://leetcode.com/problems/letter-combinations-of-a-phone-number/">17. Letter Combinations of a Phone Number</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>A different number of options per level.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-22" aria-label="Done"></td><td><a href="https://leetcode.com/problems/generate-parentheses/">22. Generate Parentheses</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Prune with two counters.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1622" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1622">Creating Strings</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>Permutations with repeated letters.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1623" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1623">Apple Division</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>2ⁿ splits, <code>n ≤ 20</code>.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc165_c" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc165/tasks/abc165_c">ABC165 C. Many Requirements</a></td><td>AtCoder</td><td><span class="tag medium">300 pts</span></td><td>Generate every non-decreasing sequence.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-1097B" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/1097/B">1097B. Petr and a Combination Lock</a></td><td>Codeforces</td><td><span class="tag medium">1200</span></td><td>Two choices per step, <code>n ≤ 15</code>.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-40" aria-label="Done"></td><td><a href="https://leetcode.com/problems/combination-sum-ii/">40. Combination Sum II</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>The skip-duplicates prune.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-79" aria-label="Done"></td><td><a href="https://leetcode.com/problems/word-search/">79. Word Search</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Backtracking on a grid: mark, explore, unmark.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-131" aria-label="Done"></td><td><a href="https://leetcode.com/problems/palindrome-partitioning/">131. Palindrome Partitioning</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Choose where the next cut goes.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-550B" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/550/B">550B. Preparing Olympiad</a></td><td>Codeforces</td><td><span class="tag medium">1400</span></td><td>Count subsets that pass several rules.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1624" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1624">Chessboard and Queens</a></td><td>CSES</td><td><span class="tag hard">Hard</span></td><td>N-Queens with blocked squares.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-51" aria-label="Done"></td><td><a href="https://leetcode.com/problems/n-queens/">51. N-Queens</a></td><td>LeetCode</td><td><span class="tag hard">Hard</span></td><td>§ 6, printing the boards.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-37" aria-label="Done"></td><td><a href="https://leetcode.com/problems/sudoku-solver/">37. Sudoku Solver</a></td><td>LeetCode</td><td><span class="tag hard">Hard</span></td><td>The same pattern, more rules.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1625" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1625">Grid Paths</a></td><td>CSES</td><td><span class="tag hard">Hard</span></td><td>Only passes with clever pruning. Come back to it.</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 13</span>Go deeper</h2>
+	<ul>
+		<li><a href="https://cses.fi/book/book.pdf"><em>Competitive Programmer's Handbook</em></a>, Antti Laaksonen — chapter 5, “Complete search”: generating subsets and permutations (§5.1–5.2), backtracking with N-Queens (§5.3), pruning on the Grid Paths problem (§5.4), and meet in the middle (§5.5).</li>
+		<li><a href="https://usaco.guide/bronze/complete-rec">USACO Guide — Complete search with recursion</a>. More generate-everything problems, graded by difficulty.</li>
+		<li><a href="https://pkg.go.dev/slices#Clone"><code>slices.Clone</code></a>. Read the one-paragraph doc, and why a clone is shallow.</li>
+	</ul>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've read this lesson and done the drills.</label>
+
+	<nav class="pager" aria-label="Lessons">
+		<a class="prev" href="14-recursion.html"><small>Previous</small>14 · Recursion &amp; the call stack</a>
+		<a class="next" href="16-trees.html"><small>Next</small>16 · Binary trees &amp; traversals</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+<script>
+(function () {
+	/* ---------- viz 1: the subsets decision tree ---------- */
+	function traceSubsets(input) {
+		const nums = String(input).trim().split(/[\s,]+/).filter(Boolean).map(Number);
+		if (!nums.length || nums.length > 4 || nums.some((x) => !Number.isInteger(x) || Math.abs(x) > 99)) throw new Error('Use 1 to 4 whole numbers. e.g. 1 2 3');
+		const n = nums.length;
+		const S = [];
+		const cur = [];
+		const res = [];
+		const st = {}; // heap index -> run | wait | done | leaf
+		const path = [];
+		const snap = (line, note, extra = {}) =>
+			S.push({ nums, n, st: { ...st }, cur: cur.slice(), at: path[path.length - 1], line, note, hot: extra.hot ?? null,
+				vars: { i: path.length - 1, cur: `[${cur.join(' ')}]`, res: res.length ? res.map((r) => `[${r.join(' ')}]`).join(' ') : '[]' } });
+		const dfs = (i, node) => {
+			if (path.length) st[path[path.length - 1]] = 'wait';
+			path.push(node);
+			if (i === n) {
+				res.push(cur.slice());
+				st[node] = 'leaf';
+				snap(3, `<code>i == ${n}</code>: every element has been decided. Save a <b>copy</b> of <code>cur = [${cur.join(' ')}]</code> as answer ${res.length}, then return.`);
+				path.pop();
+				return;
+			}
+			st[node] = 'run';
+			snap(2, `<code>dfs(${i})</code>: decide about <code>nums[${i}] = ${nums[i]}</code>. Two branches: take it, or skip it.`);
+			cur.push(nums[i]);
+			snap(6, `<b>Choose:</b> take ${nums[i]}. <code>cur</code> becomes [${cur.join(' ')}]. Now explore everything that can follow this choice.`, { hot: cur.length - 1 });
+			dfs(i + 1, 2 * node + 1);
+			st[node] = 'run';
+			const gone = cur.pop();
+			snap(8, `Back in <code>dfs(${i})</code>. <b>Un-choose:</b> remove ${gone}, so <code>cur</code> is [${cur.join(' ')}] again, exactly as when we arrived. Now the other branch: skip ${nums[i]}.`);
+			dfs(i + 1, 2 * node + 2);
+			st[node] = 'done';
+			path.pop();
+		};
+		dfs(0, 0);
+		S.push({ nums, n, st: { ...st }, cur: [], at: null, line: null, hot: null,
+			vars: { res: res.map((r) => `[${r.join(' ')}]`).join(' ') },
+			note: `Done: all <b>${res.length}</b> = 2<sup>${n}</sup> subsets, each found at a different leaf. The deepest the stack ever got was ${n + 1} calls.` });
+		return S;
+	}
+
+	function renderSubsets(s, st) {
+		const { n, nums } = st;
+		const leaves = 2 ** n;
+		const W = leaves * 50;
+		const pos = (i) => s.heapPos(i, { width: W, top: 20, gap: 70 });
+		const label = (i) => {
+			// rebuild the subset that node i stands for from its path
+			const take = [];
+			let k = i;
+			while (k > 0) {
+				const p = Math.floor((k - 1) / 2);
+				take.push(k === 2 * p + 1);
+				k = p;
+			}
+			take.reverse();
+			const set = nums.filter((_, d) => take[d]);
+			return set.length ? set.join(' ') : '∅';
+		};
+		for (const key of Object.keys(st.st)) {
+			const i = +key;
+			const state = st.st[i];
+			const p = pos(i);
+			if (i > 0) {
+				const par = Math.floor((i - 1) / 2);
+				const q = pos(par);
+				const isTake = i === 2 * par + 1;
+				const depth = Math.floor(Math.log2(par + 1));
+				const onPath = state === 'wait' || state === 'run' || st.at === i;
+				s.edge(`e:${i}`, q.x, q.y + 13, p.x, p.y - 13, {
+					color: onPath ? 'amber' : 'rule', sw: onPath ? 1.8 : 1.2, dash: isTake ? null : '4 3',
+					label: isTake ? `+${nums[depth]}` : undefined, labelColor: 'blue',
+				});
+			}
+			const look =
+				st.at === i && state !== 'leaf' ? { fill: 'mark', stroke: 'ink', sw: 2 } :
+				state === 'leaf' ? { fill: 'greenWash', stroke: 'green', color: 'green', sw: st.at === i ? 2.4 : 1.2 } :
+				state === 'wait' || state === 'run' ? { fill: 'amberWash', stroke: 'amber' } :
+				{ fill: 'wash', stroke: 'rule', color: 'muted' };
+			s.cell(`n:${i}`, p.x - 22, p.y - 13, label(i), { w: 44, h: 26, size: 12, ...look });
+		}
+		// the shared partial answer
+		const y = 20 + n * 70 + 50;
+		const cw = 38, x0 = W / 2 - (Math.max(st.cur.length, 1) * (cw + 5) - 5) / 2;
+		s.text('cur-l', x0 - 30, y + cw / 2, 'cur', { size: 12, fill: 'muted' });
+		if (!st.cur.length) s.text('cur-empty', x0 + cw / 2, y + cw / 2, '[ ]', { size: 13, fill: 'muted' });
+		s.array('cur', st.cur, { x: x0, y, w: cw, h: cw, gap: 5, index: false,
+			style: (v, k) => (k === st.hot ? { fill: 'mark', stroke: 'ink', sw: 2 } : { fill: 'blueWash', stroke: 'blue' }) });
+	}
+
+	Viz.player('#viz-subsets', {
+		width: 560, height: 380,
+		label: 'The subsets decision tree, explored by backtracking',
+		code: `
+func dfs(i int) {
+	if i == len(nums) {
+		res = append(res, slices.Clone(cur))
+		return
+	}
+	cur = append(cur, nums[i]) // choose
+	dfs(i + 1)                 // explore
+	cur = cur[:len(cur)-1]     // un-choose
+	dfs(i + 1)                 // explore, skipping it
+}`,
+		input: { label: 'Numbers (1 to 4)', value: '1 2 3' },
+		build: traceSubsets,
+		render: renderSubsets,
+	});
+
+	/* ---------- viz 2: N-Queens, first solution ---------- */
+	function traceQueens(input) {
+		if (!/^\s*\d+\s*$/.test(String(input)) || +input < 4 || +input > 6) throw new Error('Board size from 4 to 6.');
+		const n = +input;
+		const S = [];
+		const queen = Array(n).fill(-1);
+		let tries = 0, backs = 0;
+		const snap = (line, note, extra = {}) =>
+			S.push({ n, queen: queen.slice(), line, note, tryAt: extra.tryAt ?? null, hit: extra.hit ?? null, solved: !!extra.solved, dead: extra.dead ?? null,
+				vars: { tries, backtracks: backs } });
+		const attacker = (r, c) => {
+			for (let q = 0; q < r; q++) {
+				const qc = queen[q];
+				if (qc === c) return [q, qc, 'column'];
+				if (q + qc === r + c) return [q, qc, '/ diagonal'];
+				if (q - qc === r - c) return [q, qc, '\\ diagonal'];
+			}
+			return null;
+		};
+		snap(1, `Empty ${n} × ${n} board. One queen per row, top to bottom; for each row, try the columns left to right.`);
+		const place = (r) => {
+			if (r === n) {
+				snap(3, `Row ${n} doesn't exist: every row has a queen and none attack each other. <b>Solved</b> after ${tries} tries and ${backs} backtracks.`, { solved: true });
+				return true;
+			}
+			for (let c = 0; c < n; c++) {
+				tries++;
+				const a = attacker(r, c);
+				if (a) {
+					snap([6, 7], `Row ${r}, column ${c}: attacked by the queen at (${a[0]}, ${a[1]}) along the ${a[2]}. Skip it: nothing below this square could work.`, { tryAt: [r, c], hit: a });
+					continue;
+				}
+				queen[r] = c;
+				snap(9, `Row ${r}, column ${c} is safe. <b>Choose:</b> place a queen, then <b>explore</b> row ${r + 1}.`, { tryAt: [r, c] });
+				if (place(r + 1)) return true;
+				queen[r] = -1;
+				backs++;
+				snap(13, `Every column in row ${r + 1} failed, so this queen can't be part of a solution. <b>Un-choose:</b> lift the queen off (${r}, ${c}) and try the next column of row ${r}.`, { tryAt: [r, c], dead: r + 1 });
+			}
+			return false;
+		};
+		place(0);
+		return S;
+	}
+
+	function renderQueens(s, st) {
+		const n = st.n, C = 52;
+		for (let r = 0; r < n; r++) {
+			s.text(`rl:${r}`, -16, r * C + C / 2, r, { size: 11, fill: 'muted' });
+			for (let c = 0; c < n; c++) {
+				const hit = st.hit && st.tryAt && st.tryAt[0] === r && st.tryAt[1] === c;
+				const dead = st.dead === r;
+				s.rect(`b:${r}:${c}`, { x: c * C, y: r * C, w: C, h: C, rx: 0, fill: hit ? 'redWash' : dead ? 'wash' : (r + c) % 2 ? 'wash' : 'paper', stroke: dead ? 'red' : 'rule' });
+			}
+		}
+		for (let c = 0; c < n; c++) s.text(`cl:${c}`, c * C + C / 2, -14, c, { size: 11, fill: 'muted' });
+		st.queen.forEach((c, r) => {
+			if (c < 0) return;
+			const isNew = st.tryAt && st.tryAt[0] === r && st.tryAt[1] === c && !st.hit && st.dead === null;
+			const isAttacker = st.hit && st.hit[0] === r;
+			s.node(`q:${r}`, c * C + C / 2, r * C + C / 2, 'Q', {
+				r: 17, weight: 600,
+				...(st.solved ? { fill: 'greenWash', stroke: 'green', color: 'green', sw: 2 } :
+					isAttacker ? { fill: 'redWash', stroke: 'red', color: 'red', sw: 2 } :
+					isNew ? { fill: 'mark', stroke: 'ink', sw: 2 } : { fill: 'ink', stroke: 'ink', color: 'paper' }),
+			});
+		});
+		if (st.tryAt && (st.hit || st.dead !== null)) {
+			const [r, c] = st.tryAt;
+			s.node('try', c * C + C / 2, r * C + C / 2, st.hit ? '×' : '', { r: 17, fill: 'paper', stroke: st.hit ? 'red' : 'muted', color: 'red', size: 18, sw: 1.4 });
+			if (st.hit) {
+				// drawn on the front layer: board squares (node layer) would hide an ordinary edge
+				const x1 = st.hit[1] * C + C / 2, y1 = st.hit[0] * C + C / 2, x2 = c * C + C / 2, y2 = r * C + C / 2;
+				const d = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / d, uy = (y2 - y1) / d;
+				s.el('ray', 'line', { x1: x1 + ux * 18, y1: y1 + uy * 18, x2: x2 - ux * 20, y2: y2 - uy * 20, stroke: s.color('red'), 'stroke-width': 1.8, 'marker-end': `url(#${s.id}-arrow-red)` }, { layer: 'front' });
+			}
+		}
+	}
+
+	Viz.player('#viz-queens', {
+		width: 360, height: 360,
+		label: 'N-Queens by backtracking',
+		code: `
+func place(r int) bool {
+	if r == n {
+		return true // all placed
+	}
+	for c := range n {
+		if attacked(r, c) {
+			continue // prune
+		}
+		queen[r] = c // choose
+		if place(r + 1) { // explore
+			return true
+		}
+		queen[r] = -1 // un-choose
+	}
+	return false
+}`,
+		input: { label: 'Board size (4 to 6)', value: '4' },
+		build: traceQueens,
+		render: renderQueens,
+	});
+})();
+</script>
+</body>
+</html>

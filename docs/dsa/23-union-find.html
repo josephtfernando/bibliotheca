@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Union–find — Bibliotheca</title>
+<meta name="description" content="Union–find (disjoint set union) from first principles: a forest of parent pointers, path compression, union by size, components and cycle detection. In Go, with step-through animations.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="dsa/23-union-find">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Data structures &amp; algorithms</a> / Part VI / Lesson 23</p>
+
+	<header class="hero">
+		<p class="kicker">Lesson 23 · Graphs</p>
+		<h1>Union–find</h1>
+		<p class="dek">Twenty lines of Go that answer “are these two connected?” in what is, for every input you will ever see, constant time.</p>
+		<div class="meta"><span>Reading ≈ 25 min</span><span>Practice ≈ 5 h</span><span>Needs: <a href="20-graphs.html">Graphs, BFS &amp; DFS</a>, <a href="16-trees.html">Binary trees</a></span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>The idea</h2>
+	<p>A party. People arrive alone, and every so often two people discover they are in the same friend group, which merges their groups. At any moment someone may ask: <em>are Ana and Ben in the same group?</em> You could run a BFS over the friendships each time, but with a million people and a million questions that's far too slow.</p>
+	<p>Instead, give every group a <strong>leader</strong>. Each person remembers one other person in their group: their <strong>parent</strong>. Follow parents and you always end at the leader, who is their own parent. Two people are in the same group exactly when they reach the same leader. To merge two groups, the leader of one simply starts pointing at the leader of the other.</p>
+
+	<figure>
+		<svg class="illus draw" viewBox="0 0 440 200" aria-labelledby="fig1">
+			<title id="fig1">Two trees of parent pointers. Every arrow points toward the root, which points at itself.</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+				<circle cx="120" cy="40" r="15" stroke="#0000ee"/>
+				<circle cx="60" cy="110" r="15"/><circle cx="120" cy="110" r="15"/><circle cx="180" cy="110" r="15"/><circle cx="180" cy="175" r="15"/>
+				<line x1="70" y1="98" x2="109" y2="52"/><polyline points="100,54 109,52 108,61"/>
+				<line x1="120" y1="95" x2="120" y2="56"/><polyline points="114,63 120,56 126,63"/>
+				<line x1="170" y1="98" x2="131" y2="52"/><polyline points="132,61 131,52 140,54"/>
+				<line x1="180" y1="160" x2="180" y2="126"/><polyline points="174,133 180,126 186,133"/>
+				<path d="M131,29 C150,0 95,0 109,29" stroke="#0000ee"/><polyline points="104,22 109,29 112,21" stroke="#0000ee"/>
+				<circle cx="340" cy="40" r="15" stroke="#0000ee"/><circle cx="340" cy="110" r="15"/>
+				<line x1="340" y1="95" x2="340" y2="56"/><polyline points="334,63 340,56 346,63"/>
+				<path d="M351,29 C370,0 315,0 329,29" stroke="#0000ee"/><polyline points="324,22 329,29 332,21" stroke="#0000ee"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif" text-anchor="middle">
+				<text x="120" y="44" fill="#0000ee">0</text><text x="60" y="114">1</text><text x="120" y="114">2</text><text x="180" y="114">3</text><text x="180" y="179">4</text>
+				<text x="340" y="44" fill="#0000ee">5</text><text x="340" y="114">6</text>
+				<text x="250" y="44" fill="#0000ee">roots point at themselves</text>
+				<text x="40" y="179">set {0, 1, 2, 3, 4}</text><text x="340" y="160">set {5, 6}</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — Two sets as two trees. Find(4) walks 4 → 3 → 0; Find(6) walks 6 → 5. Different roots, different sets.</figcaption>
+	</figure>
+
+	<p>This structure is called <strong>union–find</strong>, or <strong>DSU</strong> (disjoint set union). <strong>Disjoint sets</strong> are groups that never share a member. The whole thing is one slice, <code>parent</code>, which stores a <strong>forest</strong>: a collection of trees, one per set, where every arrow points up toward the root. It supports two operations:</p>
+	<ul>
+		<li><strong>Find(x)</strong>: follow parents from <code>x</code> to the root. The root is the set's name.</li>
+		<li><strong>Union(a, b)</strong>: find both roots; if they differ, make one root point at the other.</li>
+	</ul>
+	<div class="note"><span class="label">The one limit</span>
+	<p>Sets can merge but never split. If a problem removes edges, union–find can't follow along, unless you process the removals backwards so they become additions (a classic trick, see the problems).</p></div>
+
+	<h2><span class="section-no">§ 2</span>Watch it</h2>
+	<p>Eight people, 0 to 7, each alone. Write <code>a-b</code> for Union and <code>?x</code> for Find. Arrows point from a node to its parent; the row underneath is the actual <code>parent</code> slice. Watch the arrows: during a Find, every node on the walked path gets re-pointed straight at the root. That is <strong>path compression</strong>. Watch the sizes too: the smaller tree always goes under the larger.</p>
+	<div id="viz-dsu"></div>
+	<p>Notice the height. After seven merges, eight people, no one is more than two steps from the root, and the <code>?6</code> made it one step. The final <code>0-6</code> finds the same root twice and does nothing: those two were already connected.</p>
+
+	<h2><span class="section-no">§ 3</span>The code</h2>
+<pre><code class="language-go">// DSU is a disjoint-set union (union–find) over the elements 0..n-1.
+type DSU struct {
+	parent []int
+	size   []int // size[r] is only meaningful when r is a root
+	count  int   // number of sets
+}
+
+func NewDSU(n int) *DSU {
+	d := &amp;DSU{parent: make([]int, n), size: make([]int, n), count: n}
+	for i := range n {
+		d.parent[i] = i // every element starts as its own root
+		d.size[i] = 1
+	}
+	return d
+}
+
+// Find returns the root of x's set, pointing every node on the way at it.
+func (d *DSU) Find(x int) int {
+	root := x
+	for d.parent[root] != root {
+		root = d.parent[root]
+	}
+	for x != root { // second pass: path compression
+		next := d.parent[x]
+		d.parent[x] = root
+		x = next
+	}
+	return root
+}
+
+// Union merges the sets of a and b. It returns false if they were
+// already in the same set.
+func (d *DSU) Union(a, b int) bool {
+	ra, rb := d.Find(a), d.Find(b)
+	if ra == rb {
+		return false
+	}
+	if d.size[ra] &lt; d.size[rb] {
+		ra, rb = rb, ra // hang the smaller tree under the bigger one
+	}
+	d.parent[rb] = ra
+	d.size[ra] += d.size[rb]
+	d.count--
+	return true
+}
+
+func (d *DSU) Same(a, b int) bool { return d.Find(a) == d.Find(b) }</code></pre>
+	<p>Three details carry the correctness:</p>
+	<ol>
+		<li><strong>Link roots, never the nodes themselves.</strong> <code>parent[a] = b</code> is the classic bug: it cuts <code>a</code> away from its own tree and loses everyone below it. Always <code>parent[Find(a)] = Find(b)</code>.</li>
+		<li><strong><code>parent[i] = i</code> marks a root.</strong> A zero-filled slice would say everyone's parent is 0, which is a valid but wrong forest. <code>NewDSU</code> must set it.</li>
+		<li><strong><code>Union</code> returns whether it merged.</strong> That one bool gives you component counting and cycle detection for free (§ 5 and § 6).</li>
+	</ol>
+
+	<h2><span class="section-no">§ 4</span>Why the two tricks matter</h2>
+	<p>Without them, union–find can be as slow as a linked list. Link roots carelessly and the trees become a chain; then each Find walks the whole chain. Here are the plain versions building that chain, then one Find with path compression switched on:</p>
+	<div id="viz-chain"></div>
+	<p><strong>Union by size</strong> stops the chain from forming. A node only gets one level deeper when its tree goes under a tree at least as big, so its tree at least doubles in size. A size can double at most <code>log₂ n</code> times, so no node is ever deeper than <code>log₂ n</code>: about 20 for a million. <strong>Union by rank</strong> is the same idea with <code>rank</code>, an upper bound on the tree's height, in place of size: link the lower rank under the higher, and add one to the rank only on a tie. Either is fine. Size is more useful because problems often ask how big a group is.</p>
+	<p><strong>Path compression</strong> fixes trees after the fact. Every Find flattens the path it walked, so an expensive Find pays for many cheap ones later. With both tricks, any sequence of <code>m</code> operations on <code>n</code> elements costs <code>O(m · α(n))</code>. <code>α</code> is the <strong>inverse Ackermann function</strong>. It grows so slowly that <code>α(n) ≤ 4</code> for any <code>n</code> that fits in the universe. So each operation is constant time <strong>amortised</strong>: averaged over the whole sequence, even if one single call is slower.</p>
+
+	<h2><span class="section-no">§ 5</span>Counting components</h2>
+	<p>Every successful <code>Union</code> turns two sets into one, so the number of sets drops by exactly one. Start at <code>n</code>, subtract one per merge, and <code>count</code> is the number of <strong>connected components</strong> of the graph built so far. No BFS, and it stays correct as edges keep arriving.</p>
+<pre><code class="language-go">d := NewDSU(n)
+for _, e := range edges {
+	d.Union(e[0], e[1])
+}
+fmt.Println(d.count) // components; to connect them all you need d.count-1 more edges</code></pre>
+
+	<h2><span class="section-no">§ 6</span>Detecting a cycle in an undirected graph</h2>
+	<p>Add the edges one by one. If an edge joins two nodes that are already connected, there was already a path between them, and this edge closes a loop.</p>
+<pre><code class="language-go">// hasCycle reports whether an undirected graph contains a cycle.
+func hasCycle(n int, edges [][2]int) bool {
+	d := NewDSU(n)
+	for _, e := range edges {
+		if !d.Union(e[0], e[1]) {
+			return true // both ends were already connected: this edge closes a loop
+		}
+	}
+	return false
+}</code></pre>
+	<p>This only works for undirected graphs. In a directed graph, <code>a → b</code> and <code>c → b</code> share a node without forming a cycle; for directed cycles use the DFS colours or Kahn's algorithm from <a href="21-topo-sort.html">lesson 21</a>. The same check is the heart of Kruskal's algorithm in <a href="24-mst.html">lesson 24</a>.</p>
+
+	<h2><span class="section-no">§ 7</span>Patterns and cues</h2>
+	<ul>
+		<li><strong>“Groups merge over time; are x and y together?”</strong> → union–find. Friend circles, accounts sharing an email, equations like <code>a == b</code>.</li>
+		<li><strong>The items aren't numbers.</strong> Give each a number first with a <code>map[string]int</code>, then use the DSU on the numbers.</li>
+		<li><strong>A grid.</strong> Cell <code>(r, c)</code> is element <code>r*cols + c</code>.</li>
+		<li><strong>Edges get deleted.</strong> Read the operations backwards: deletions become additions. Answer the questions in reverse and print them in the right order.</li>
+		<li><strong>“Minimum number of edges to add to connect everything”</strong> → <code>count − 1</code>.</li>
+		<li><strong>Need the size of x's group</strong> → <code>size[Find(x)]</code>, never <code>size[x]</code>.</li>
+	</ul>
+	<p>Common bugs: linking <code>a</code> and <code>b</code> instead of their roots; comparing <code>parent[a] == parent[b]</code> instead of <code>Find(a) == Find(b)</code> (two nodes can have different parents and the same root); forgetting <code>parent[i] = i</code>; reading <code>size</code> at a non-root.</p>
+
+	<h2><span class="section-no">§ 8</span>Complexity</h2>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Version</th><th>Find / Union</th><th>Space</th></tr></thead>
+		<tbody>
+			<tr><td>Plain (no tricks)</td><td><code>O(n)</code> worst case</td><td><code>O(n)</code></td></tr>
+			<tr><td>Union by size or rank only</td><td><code>O(log n)</code></td><td><code>O(n)</code></td></tr>
+			<tr><td>Path compression only</td><td><code>O(log n)</code> amortised</td><td><code>O(n)</code></td></tr>
+			<tr><td>Both</td><td><code>O(α(n))</code> amortised, effectively <code>O(1)</code></td><td><code>O(n)</code></td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 9</span>Check yourself</h2>
+	<p>Answer out loud before you open each one.</p>
+	<details class="recall"><summary>How does a node know it is a root?</summary><div class="a">Its parent is itself: <code>parent[r] == r</code>. Every element starts that way.</div></details>
+	<details class="recall"><summary>Why must Union link the two <em>roots</em>?</summary><div class="a">If you set <code>parent[a] = b</code> and <code>a</code> isn't a root, <code>a</code> leaves its old parent and everything else in that tree stays behind. The two sets don't merge, and <code>a</code>'s old set loses a member.</div></details>
+	<details class="recall"><summary>With union by size, why is no node deeper than <code>log₂ n</code>?</summary><div class="a">A node gets deeper only when its root goes under another root whose tree is at least as big. Then the node's tree at least doubles. Starting at size 1, it can double at most <code>log₂ n</code> times before reaching <code>n</code>.</div></details>
+	<details class="recall"><summary>What does <code>Union</code> returning <code>false</code> tell you about an undirected graph?</summary><div class="a">That the two endpoints were already connected, so this edge closes a cycle. In Kruskal's algorithm, it means: skip this edge.</div></details>
+	<details class="recall"><summary>What does “amortised <code>O(α(n))</code>” promise, and what doesn't it promise?</summary><div class="a">That <code>m</code> operations take <code>O(m · α(n))</code> in total, so the average per operation is effectively constant. It doesn't promise every single call is fast: one Find can walk a long path, but it flattens that path, so later calls are cheaper.</div></details>
+
+	<div class="noai"><span class="label">Drill by hand · AI off</span>
+	<p>Do these with no assistant, no autocomplete, and no peeking at the code above. Paper is fine for the traces. Tick each one as you finish; your progress is saved on this device.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="drill-1" aria-label="Drill 1 done"><div><p><strong>Trace on paper.</strong> Nine elements, 0–8, union by size (ties: the first argument's root stays root) and path compression. Run <code>0-1, 2-3, 3-4, 5-6, 1-4, 7-8, 6-8, 4-8, ?2</code>. Write the <code>parent</code> slice after every operation, and the final <code>count</code>.</p>
+		<details class="recall"><summary>Check your trace</summary><div class="a">0-1: p[1]=0. 2-3: p[3]=2. 3-4: root 2 (size 2) beats 4: p[4]=2. 5-6: p[6]=5. 1-4: roots 0 (size 2) and 2 (size 3): p[0]=2. 7-8: p[8]=7. 6-8: roots 5 and 7, both size 2: p[7]=5. 4-8: Find(4)=2; Find(8) walks 8→7→5, compresses p[8]=5; sizes 5 and 4: p[5]=2. ?2: already a root. Final parent = [2 0 2 2 2 2 5 5 5], count = 1.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-2" aria-label="Drill 2 done"><div><p><strong>Blank file, fifteen minutes.</strong> Write the whole <code>DSU</code> type from memory: <code>NewDSU</code>, <code>Find</code> with compression, <code>Union</code> by size returning a bool, and <code>count</code>. Test: one element; union of a node with itself; a chain of unions; <code>count</code> after each.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-3" aria-label="Drill 3 done"><div><p><strong>Recursive Find.</strong> Write <code>Find</code> as a two-line recursive function that also compresses (hint: <code>parent[x] = Find(parent[x])</code>). Explain why it compresses the whole path, not just one link.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-4" aria-label="Drill 4 done"><div><p><strong>Count the work.</strong> Add a counter to <code>Find</code> for every parent step. Union <code>(0, i)</code> for <code>i = 1..n-1</code> with <code>n = 100000</code>, then run 100000 random <code>Find</code>s. Compare four versions: no tricks, size only, compression only, both.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-5" aria-label="Drill 5 done"><div><p><strong>Strings, not numbers.</strong> Given pairs of names that are friends, print the size of the largest friend group. Map names to ids with a <code>map[string]int</code> as you read them.</p></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 10</span>Problems</h2>
+	<p>Do them in order. Give each one 30–45 minutes of honest effort before reading any hint. If you read a solution, close it, wait a day, then solve it again from scratch.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th></th><th>Problem</th><th>Where</th><th>Level</th><th>Why it's here</th></tr></thead>
+		<tbody>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1971" aria-label="Done"></td><td><a href="https://leetcode.com/problems/find-if-path-exists-in-graph/">1971. Find if Path Exists in Graph</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>One <code>Same</code> query.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-practice2_a" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/practice2/tasks/practice2_a">Practice2 A. Disjoint Set Union</a></td><td>AtCoder</td><td><span class="tag easy">Practice</span></td><td>Your DSU against 200,000 queries.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1666" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1666">Building Roads</a></td><td>CSES</td><td><span class="tag easy">Easy</span></td><td><code>count − 1</code>, and which roads.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-547" aria-label="Done"></td><td><a href="https://leetcode.com/problems/number-of-provinces/">547. Number of Provinces</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Counting components.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-684" aria-label="Done"></td><td><a href="https://leetcode.com/problems/redundant-connection/">684. Redundant Connection</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>§ 6 exactly.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1319" aria-label="Done"></td><td><a href="https://leetcode.com/problems/number-of-operations-to-make-network-connected/">1319. Number of Operations to Make Network Connected</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Spare edges versus components.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-990" aria-label="Done"></td><td><a href="https://leetcode.com/problems/satisfiability-of-equality-equations/">990. Satisfiability of Equality Equations</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>All the <code>==</code> first, then check the <code>!=</code>.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1676" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1676">Road Construction</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>Count and largest size after every edge.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc177_d" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc177/tasks/abc177_d">ABC177 D. Friends</a></td><td>AtCoder</td><td><span class="tag medium">400 pts</span></td><td>The answer is a set size.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-1167C" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/1167/C">1167C. News Distribution</a></td><td>Codeforces</td><td><span class="tag medium">1400</span></td><td>Union within each group, then sizes.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-277A" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/277/A">277A. Learning Languages</a></td><td>Codeforces</td><td><span class="tag medium">1400</span></td><td>Union people through languages; mind the edge case.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-721" aria-label="Done"></td><td><a href="https://leetcode.com/problems/accounts-merge/">721. Accounts Merge</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Strings mapped to ids.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-947" aria-label="Done"></td><td><a href="https://leetcode.com/problems/most-stones-removed-with-same-row-or-column/">947. Most Stones Removed with Same Row or Column</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Union rows with columns.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc120_d" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc120/tasks/abc120_d">ABC120 D. Decayed Bridges</a></td><td>AtCoder</td><td><span class="tag medium">400 pts</span></td><td>Deletions, processed backwards.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1579" aria-label="Done"></td><td><a href="https://leetcode.com/problems/remove-max-number-of-edges-to-keep-graph-fully-traversable/">1579. Remove Max Number of Edges to Keep Graph Fully Traversable</a></td><td>LeetCode</td><td><span class="tag hard">Hard</span></td><td>Two DSUs, shared edges first.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-25D" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/25/D">25D. Roads not only in Berland</a></td><td>Codeforces</td><td><span class="tag hard">1900</span></td><td>Find redundant edges, reuse them as bridges.</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 11</span>Go deeper</h2>
+	<ul>
+		<li><a href="https://cses.fi/book/book.pdf"><em>Competitive Programmer's Handbook</em></a>, Antti Laaksonen — §15.2, “Union-find structure”.</li>
+		<li><a href="https://cp-algorithms.com/data_structures/disjoint_set_union.html">cp-algorithms — Disjoint Set Union</a>. The complexity argument, and DSU tricks like storing extra data at the root.</li>
+		<li><a href="https://usaco.guide/gold/dsu">USACO Guide — Disjoint Set Union</a>. More problems, sorted by difficulty.</li>
+		<li><a href="https://visualgo.net/en/ufds">VisuAlgo — Union-Find Disjoint Sets</a>. Play with bigger forests.</li>
+	</ul>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've read this lesson and done the drills.</label>
+
+	<nav class="pager" aria-label="Lessons">
+		<a class="prev" href="22-shortest-paths.html"><small>Previous</small>22 · Shortest paths</a>
+		<a class="next" href="24-mst.html"><small>Next</small>24 · Minimum spanning trees</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+<script>
+(function () {
+	const SLOT = 46, GAP = 58, TOP = 40, R = 17;
+
+	/* tidy forest layout: leaves take slots left to right, a parent sits over the middle
+	   of its children, and the whole forest is centred on x = cx */
+	function layout(parent, cx) {
+		const n = parent.length, kids = parent.map(() => []);
+		parent.forEach((p, i) => { if (p !== i) kids[p].push(i); });
+		const pos = [];
+		let slot = 0;
+		const place = (v, d) => {
+			if (!kids[v].length) pos[v] = { x: slot++ * SLOT, y: TOP + d * GAP };
+			else {
+				kids[v].forEach((c) => place(c, d + 1));
+				pos[v] = { x: (pos[kids[v][0]].x + pos[kids[v].at(-1)].x) / 2, y: TOP + d * GAP };
+			}
+		};
+		for (let i = 0; i < n; i++) if (parent[i] === i) { place(i, 0); slot += 0.25; }
+		const shift = cx - ((slot - 1.25) * SLOT) / 2;
+		pos.forEach((p) => (p.x += shift));
+		return pos;
+	}
+
+	function renderForest(s, st, { cx, arrY }) {
+		const pos = layout(st.parent, cx);
+		const n = st.parent.length;
+		st.parent.forEach((p, i) => {
+			if (p === i) return;
+			const hot = st.hotArrows && st.hotArrows.includes(i);
+			s.edge('par:' + i, pos[i].x, pos[i].y, pos[p].x, pos[p].y, { arrow: true, r1: R + 1, r2: R + 2, color: hot ? 'blue' : 'ink2', sw: hot ? 2 : 1.3 });
+		});
+		st.parent.forEach((p, i) => {
+			const role = st.roles[i];
+			let style = {};
+			if (role === 'x') style = { fill: 'mark', stroke: 'ink', sw: 2 };
+			else if (role === 'path') style = { fill: 'amberWash', stroke: 'amber' };
+			else if (role === 'root') style = { fill: 'blueWash', stroke: 'blue', color: 'blue', sw: 2, weight: 600 };
+			else if (role === 'same') style = { fill: 'redWash', stroke: 'red', color: 'red', sw: 2 };
+			else if (role === 'done') style = { fill: 'greenWash', stroke: 'green', color: 'green', sw: 2, weight: 600 };
+			s.node('n:' + i, pos[i].x, pos[i].y, i, { r: R, size: 15, ...style });
+			if (p === i && st.size) s.text('sz:' + i, pos[i].x, pos[i].y - R - 11, 'size ' + st.size[i], { size: 11, fill: 'muted' });
+		});
+		// the parent slice itself, keyed by index: values change in place
+		const w = 34, g = 4, x0 = cx - (n * (w + g) - g) / 2;
+		s.text('p-lbl', x0 - 30, arrY + w / 2, 'parent', { size: 11, fill: 'muted' });
+		s.array('p', st.parent, { x: x0, y: arrY, w, h: w, gap: g, size: 14, style: (v, i) => (st.changed && st.changed.includes(i) ? { fill: 'mark', sw: 2 } : st.parent[i] === i ? { color: 'blue' } : {}) });
+	}
+
+	/* ---------- viz 1: union by size + path compression ---------- */
+	function traceDSU(input) {
+		const ops = input.split(',').map((t) => t.trim()).filter(Boolean).map((t) => {
+			let m = t.match(/^([0-8])\s*-\s*([0-8])$/);
+			if (m) return { kind: 'u', a: +m[1], b: +m[2] };
+			m = t.match(/^\?\s*([0-8])$/);
+			if (m) return { kind: 'f', a: +m[1] };
+			throw new Error(`Can't read “${t}”. Use a-b for Union and ?x for Find, with digits 0–8, separated by commas.`);
+		});
+		if (!ops.length) throw new Error('Give at least one operation, e.g. 0-1, ?1');
+		if (ops.length > 14) throw new Error('Up to 14 operations, please.');
+		const n = Math.max(8, ...ops.flatMap((o) => (o.kind === 'u' ? [o.a, o.b] : [o.a])).map((v) => v + 1)); // 8 or 9
+		const parent = [...Array(n).keys()], size = Array(n).fill(1);
+		let count = n;
+		const S = [];
+		const snap = (line, note, ex = {}) => {
+			const roles = Array(n).fill('');
+			for (const [k, v] of Object.entries(ex.roles || {})) roles[k] = v;
+			S.push({ parent: parent.slice(), size: size.slice(), roles, hotArrows: ex.hot || [], changed: ex.changed || [], line, note, vars: { count, ...(ex.vars || {}) } });
+		};
+		const find = (x, op) => {
+			const path = [x];
+			let root = x;
+			while (parent[root] !== root) { root = parent[root]; path.push(root); }
+			const roles = {};
+			path.forEach((v) => (roles[v] = 'path'));
+			roles[x] = 'x'; roles[root] = 'root';
+			snap([3, 4], path.length === 1
+				? `${op}Find(${x}): <code>parent[${x}] == ${x}</code>, so ${x} is already a root.`
+				: `${op}Find(${x}): follow the arrows ${path.join(' → ')}. <code>parent[${root}] == ${root}</code>, so <b>${root}</b> is the root.`,
+				{ roles, hot: path.slice(0, -1), vars: { x, root } });
+			const moved = path.slice(0, -1).filter((v) => parent[v] !== root);
+			if (moved.length) {
+				moved.forEach((v) => (parent[v] = root));
+				snap([6, 7, 8, 9], `Path compression: point ${moved.join(' and ')} straight at ${root}. Same set, shorter walk next time.`, { roles: { [root]: 'root', ...Object.fromEntries(moved.map((v) => [v, 'path'])) }, hot: moved, changed: moved, vars: { x, root } });
+			}
+			return root;
+		};
+		snap(null, `${n} elements, each its own root: <code>parent[i] == i</code>. ${n} sets.`);
+		for (const o of ops) {
+			if (o.kind === 'f') {
+				const r = find(o.a, '');
+				snap(11, `Find(${o.a}) returns <b>${r}</b>: the name of ${o.a}'s set.`, { roles: { [r]: 'root' } });
+				continue;
+			}
+			const { a, b } = o;
+			const tag = `Union(${a}, ${b}). `;
+			let ra = find(a, tag), rb = find(b, tag);
+			if (ra === rb) {
+				snap([16, 17], `${tag}Both roots are <b>${ra}</b>: ${a} and ${b} are already in the same set. Nothing to do; return false. (In a graph, this edge would close a cycle.)`, { roles: { [a]: 'same', [b]: 'same', [ra]: 'root' } });
+				continue;
+			}
+			let why;
+			if (size[ra] < size[rb]) { why = `size[${ra}] = ${size[ra]} &lt; size[${rb}] = ${size[rb]}, so swap: the bigger tree's root stays root.`; [ra, rb] = [rb, ra]; }
+			else why = size[ra] === size[rb] ? `Sizes tie at ${size[ra]}, so keep ${ra} as root.` : `size[${ra}] = ${size[ra]} ≥ size[${rb}] = ${size[rb]}.`;
+			parent[rb] = ra; size[ra] += size[rb]; count--;
+			snap([22, 23, 24], `${tag}${why} Link <code>parent[${rb}] = ${ra}</code>; size[${ra}] becomes ${size[ra]}. ${count} set${count === 1 ? '' : 's'} left.`, { roles: { [ra]: 'root' }, hot: [rb], changed: [rb] });
+		}
+		const roots = parent.filter((p, i) => p === i).length;
+		snap(null, `Done: ${roots} set${roots === 1 ? '' : 's'}. Every arrow points toward a root, and no node is far from one.`, { roles: Object.fromEntries(parent.map((p, i) => [i, p === i ? 'done' : ''])) });
+		return S;
+	}
+
+	Viz.player('#viz-dsu', {
+		width: 440, height: 320,
+		label: 'Union–find with union by size and path compression',
+		code: `
+func (d *DSU) Find(x int) int {
+	root := x
+	for d.parent[root] != root {
+		root = d.parent[root]
+	}
+	for x != root {
+		next := d.parent[x]
+		d.parent[x] = root
+		x = next
+	}
+	return root
+}
+
+func (d *DSU) Union(a, b int) bool {
+	ra, rb := d.Find(a), d.Find(b)
+	if ra == rb {
+		return false
+	}
+	if d.size[ra] < d.size[rb] {
+		ra, rb = rb, ra
+	}
+	d.parent[rb] = ra
+	d.size[ra] += d.size[rb]
+	d.count--
+	return true
+}`,
+		input: { label: 'Operations: a-b union, ?x find (0–8)', value: '0-1, 2-3, 4-5, 6-7, 1-3, 5-7, 3-7, ?6, 0-6' },
+		build: traceDSU,
+		render: (s, st) => renderForest(s, st, { cx: 200, arrY: 250 }),
+	});
+
+	/* ---------- viz 2: the chain, then one compressing find ---------- */
+	function traceChain(input) {
+		const n = Number(String(input).trim());
+		if (!Number.isInteger(n) || n < 3 || n > 8) throw new Error('Give a whole number of elements from 3 to 8.');
+		const parent = [...Array(n).keys()];
+		const S = [];
+		let hops = 0;
+		const snap = (note, ex = {}) => {
+			const roles = Array(n).fill('');
+			for (const [k, v] of Object.entries(ex.roles || {})) roles[k] = v;
+			S.push({ parent: parent.slice(), roles, hotArrows: ex.hot || [], changed: ex.changed || [], note, vars: { 'total hops': hops } });
+		};
+		const walk = (x) => { const p = [x]; while (parent[p.at(-1)] !== p.at(-1)) p.push(parent[p.at(-1)]); return p; };
+		snap(`${n} elements, no tricks: Union just does <code>parent[Find(a)] = Find(b)</code>. We union element 0 with each other element in turn.`);
+		for (let i = 1; i < n; i++) {
+			const p = walk(0), r = p.at(-1);
+			hops += p.length - 1;
+			const roles = Object.fromEntries(p.map((v) => [v, 'path']));
+			roles[0] = 'x'; roles[r] = 'root';
+			snap(`Union(0, ${i}): Find(0) walks ${p.join(' → ')}: <b>${p.length - 1}</b> hop${p.length === 2 ? '' : 's'}. No compression, so the path stays.`, { roles, hot: p.slice(0, -1) });
+			parent[r] = i;
+			snap(`Link <code>parent[${r}] = ${i}</code>. The careless direction: the big tree goes under a single node, and the chain grows by one.`, { roles: { [i]: 'root' }, hot: [r], changed: [r] });
+		}
+		const p = walk(0), r = p.at(-1);
+		snap(`A chain of ${n}: ${hops} hops spent on ${n - 1} unions, and it grows like n²/2. Union by size would have put each single node under the chain instead. Now turn on path compression and call Find(0).`, { roles: { [r]: 'root' } });
+		hops += p.length - 1;
+		const roles = Object.fromEntries(p.map((v) => [v, 'path']));
+		roles[0] = 'x'; roles[r] = 'root';
+		snap(`Find(0) walks ${p.join(' → ')}: ${p.length - 1} hops, the whole chain, one last time.`, { roles, hot: p.slice(0, -1) });
+		for (const v of p.slice(0, -2)) {
+			parent[v] = r;
+			snap(`Second pass: point ${v} straight at the root ${r}. It moves up alone: the node that was below it was re-pointed a step ago.`, { roles: { [v]: 'x', [r]: 'root' }, hot: [v], changed: [v] });
+		}
+		snap(`Flat. Every Find from now on is one hop. One slow Find paid for all the fast ones after it: that is what amortised means.`, { roles: Object.fromEntries(parent.map((q, i) => [i, q === i ? 'done' : ''])) });
+		return S;
+	}
+
+	Viz.player('#viz-chain', {
+		width: 440, height: 520,
+		label: 'Careless unions build a chain; path compression flattens it',
+		input: { label: 'Number of elements (3–8)', value: '7' },
+		build: traceChain,
+		render: (s, st) => renderForest(s, st, { cx: 200, arrY: TOP + (st.parent.length - 1) * GAP + 50 }),
+	});
+})();
+</script>
+</body>
+</html>

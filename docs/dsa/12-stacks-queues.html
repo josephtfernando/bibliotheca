@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Stacks &amp; queues — Bibliotheca</title>
+<meta name="description" content="Stacks and queues in Go: slices as stacks, queues with a head index or a ring buffer, why q = q[1:] can hold on to memory, matching brackets, postfix evaluation, a BFS preview, and a queue made from two stacks. With step-through animations.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="dsa/12-stacks-queues">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Data structures &amp; algorithms</a> / Part III / Lesson 12</p>
+
+	<header class="hero">
+		<p class="kicker">Lesson 12 · Linear structures</p>
+		<h1>Stacks &amp; queues</h1>
+		<p class="dek">Two ways to wait in line: the last to arrive leaves first, or the first does. Pick the right one and brackets, calculators and shortest paths fall out.</p>
+		<div class="meta"><span>Reading ≈ 25 min</span><span>Practice ≈ 4 h</span><span>Needs: <a href="02-arrays.html">Arrays</a>, <a href="11-linked-lists.html">Linked lists</a></span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>The idea</h2>
+	<p>A pile of plates in a kitchen: you put a clean plate on top, and you take the top plate. The plate at the bottom has been there longest and is used last. That is a <strong>stack</strong>: <strong>last in, first out</strong> (LIFO). Adding is called <strong>push</strong>, removing is <strong>pop</strong>, and you can only touch the top.</p>
+	<p>The line at a shop counter is the opposite. New people join at the back, the person at the front is served next, and whoever came first leaves first. That is a <strong>queue</strong>: <strong>first in, first out</strong> (FIFO). Adding is <strong>enqueue</strong> (or push), removing is <strong>dequeue</strong> (or pop).</p>
+
+	<figure>
+		<svg class="illus draw" viewBox="0 0 640 206" aria-labelledby="fig1">
+			<title id="fig1">A stack of plates, pushed and popped at the top; a queue of people, joining at the back and leaving at the front</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+				<line x1="50" y1="168" x2="210" y2="168"/>
+				<rect x="70" y="152" width="120" height="14" rx="7"/><rect x="70" y="134" width="120" height="14" rx="7"/><rect x="70" y="116" width="120" height="14" rx="7"/><rect x="70" y="98" width="120" height="14" rx="7"/>
+				<line x1="110" y1="34" x2="110" y2="88" stroke="#0000ee"/><polyline points="105,81 110,88 115,81" stroke="#0000ee"/>
+				<line x1="150" y1="88" x2="150" y2="34" stroke="#0000ee"/><polyline points="145,41 150,34 155,41" stroke="#0000ee"/>
+				<rect x="324" y="82" width="22" height="86" rx="2"/>
+				<circle cx="384" cy="104" r="11"/><line x1="384" y1="115" x2="384" y2="152"/><line x1="384" y1="152" x2="376" y2="168"/><line x1="384" y1="152" x2="392" y2="168"/>
+				<circle cx="430" cy="104" r="11"/><line x1="430" y1="115" x2="430" y2="152"/><line x1="430" y1="152" x2="422" y2="168"/><line x1="430" y1="152" x2="438" y2="168"/>
+				<circle cx="476" cy="104" r="11"/><line x1="476" y1="115" x2="476" y2="152"/><line x1="476" y1="152" x2="468" y2="168"/><line x1="476" y1="152" x2="484" y2="168"/>
+				<circle cx="522" cy="104" r="11"/><line x1="522" y1="115" x2="522" y2="152"/><line x1="522" y1="152" x2="514" y2="168"/><line x1="522" y1="152" x2="530" y2="168"/>
+				<line x1="380" y1="62" x2="336" y2="62" stroke="#c8102e"/><polyline points="343,57 336,62 343,67" stroke="#c8102e"/>
+				<line x1="612" y1="62" x2="540" y2="62" stroke="#0000ee"/><polyline points="547,57 540,62 547,67" stroke="#0000ee"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif">
+				<text x="102" y="50" text-anchor="end" fill="#0000ee">push</text><text x="158" y="50" fill="#0000ee">pop</text>
+				<text x="130" y="28" text-anchor="middle">only the top</text>
+				<text x="130" y="192" text-anchor="middle">stack: last in, first out</text>
+				<text x="358" y="50" text-anchor="middle" fill="#c8102e">dequeue</text><text x="576" y="50" text-anchor="middle" fill="#0000ee">enqueue</text>
+				<text x="384" y="184" text-anchor="middle">front</text><text x="522" y="184" text-anchor="middle">back</text>
+				<text x="453" y="202" text-anchor="middle">queue: first in, first out</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — A stack is used from one end; a queue is filled at one end and emptied at the other.</figcaption>
+	</figure>
+
+	<p>Neither is a new kind of memory. They are <em>rules</em> about which item you may take next, and the rules are what make them useful. A stack remembers unfinished business, most recent first: open brackets waiting to be closed, function calls waiting to return, the path back through a maze. A queue processes things in arrival order: requests to a server, and, in graphs, places to visit in order of distance.</p>
+
+	<h2><span class="section-no">§ 2</span>A stack in Go is a slice</h2>
+<pre><code class="language-go">var stack []int
+stack = append(stack, 1, 2, 3) // push
+top := stack[len(stack)-1]     // peek: 3
+stack = stack[:len(stack)-1]   // pop</code></pre>
+	<p>The top is the <em>end</em> of the slice, because that is where <code>append</code> and re-slicing are both <code>O(1)</code> (append is <code>O(1)</code> amortised: an occasional resize copies everything, but doubling makes that rare). Popping does not shrink the backing array, so the capacity stays ready for the next push. The one rule: check <code>len(stack) &gt; 0</code> before you peek or pop. Indexing an empty slice panics.</p>
+
+	<h2><span class="section-no">§ 3</span>Watch: matching brackets</h2>
+	<p>Is <code>{[()()]}</code> balanced? Every closing bracket must close the <em>most recently opened</em> bracket that is still open. “Most recent first” is a stack. Push every opener. On a closer, the top of the stack must be its partner: pop it. At the end, the stack must be empty, or something was never closed.</p>
+	<div id="viz-parens"></div>
+<pre><code class="language-go">// isValid reports whether every bracket is closed by the right kind, in the right order.
+func isValid(s string) bool {
+	pair := map[byte]byte{')': '(', ']': '[', '}': '{'}
+	var stack []byte
+	for i := 0; i &lt; len(s); i++ {
+		c := s[i]
+		if open, ok := pair[c]; ok { // a closer
+			if len(stack) == 0 || stack[len(stack)-1] != open {
+				return false
+			}
+			stack = stack[:len(stack)-1]
+		} else {
+			stack = append(stack, c)
+		}
+	}
+	return len(stack) == 0 // leftovers were never closed
+}</code></pre>
+	<p>Three ways to fail, three checks: a closer with an empty stack (<code>")("</code>), a closer that does not match the top (<code>"([)]"</code>), and openers left over at the end (<code>"(("</code>). If you only had one kind of bracket, a counter would do; with three kinds, you need to know <em>which</em> one is open, which is why the stack holds the characters.</p>
+
+	<h2><span class="section-no">§ 4</span>Postfix: a calculator in ten lines</h2>
+	<p>We write <code>(2 + 1) × 3</code>. In <strong>postfix</strong> notation (also called reverse Polish), the operator comes after its operands: <code>2 1 + 3 ×</code>. It needs no brackets and no precedence rules, and a stack evaluates it in one pass: numbers are pushed; an operator pops two, computes, and pushes the result.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Token</th><th>Action</th><th>Stack after</th></tr></thead>
+		<tbody>
+			<tr><td><code>2</code></td><td>push</td><td><code>[2]</code></td></tr>
+			<tr><td><code>1</code></td><td>push</td><td><code>[2 1]</code></td></tr>
+			<tr><td><code>+</code></td><td>pop 1 and 2, push 2 + 1</td><td><code>[3]</code></td></tr>
+			<tr><td><code>3</code></td><td>push</td><td><code>[3 3]</code></td></tr>
+			<tr><td><code>*</code></td><td>pop 3 and 3, push 3 × 3</td><td><code>[9]</code></td></tr>
+		</tbody>
+	</table></div>
+<pre><code class="language-go">// evalRPN evaluates postfix tokens such as ["2" "1" "+" "3" "*"].
+func evalRPN(tokens []string) int {
+	var st []int
+	for _, t := range tokens {
+		switch t {
+		case "+", "-", "*", "/":
+			b, a := st[len(st)-1], st[len(st)-2] // b was pushed last: it is the right operand
+			st = st[:len(st)-2]
+			var r int
+			switch t {
+			case "+":
+				r = a + b
+			case "-":
+				r = a - b
+			case "*":
+				r = a * b
+			case "/":
+				r = a / b // Go truncates toward zero
+			}
+			st = append(st, r)
+		default:
+			n, _ := strconv.Atoi(t)
+			st = append(st, n)
+		}
+	}
+	return st[0]
+}</code></pre>
+	<p>The trap is operand order. The top of the stack is the <em>right</em> operand: <code>7 2 -</code> is <code>7 − 2 = 5</code>, not <code>−5</code>. Compilers and the JVM run on this same idea: a stack machine.</p>
+
+	<h2><span class="section-no">§ 5</span>A queue in Go, and the <code>q = q[1:]</code> trap</h2>
+	<p>The obvious queue is a slice: <code>q = append(q, x)</code> to enqueue, <code>x, q = q[0], q[1:]</code> to dequeue. It works, and it is <code>O(1)</code>. But look at what <code>q[1:]</code> does: it moves the slice's start one slot to the right in the <em>same backing array</em>. Nothing is freed. The slots in front of the new start are invisible to you but still part of the array, and so are the values in them.</p>
+	<p>The array is only dropped when a later <code>append</code> runs out of capacity and copies the live items into a fresh one. Until then, two things go wrong in long-running code:</p>
+	<ul>
+		<li>if the items are pointers (or hold pointers: strings, slices, structs with pointers), every dequeued item stays reachable through its dead slot, so the garbage collector cannot free it;</li>
+		<li>after a burst (a million items in, then all but a few out), the whole big array can stay alive for as long as the small queue does.</li>
+	</ul>
+	<p>Inside one function call, such as a BFS, this does not matter: the queue dies when the function returns, and <code>q[1:]</code> is the idiom everyone uses. For a queue that lives for the whole program, do one of these:</p>
+<pre><code class="language-go">// Queue is a FIFO queue on a slice with a head index.
+type Queue struct {
+	items []int
+	head  int // items[head:] are still waiting
+}
+
+func (q *Queue) Push(v int) { q.items = append(q.items, v) }
+func (q *Queue) Len() int   { return len(q.items) - q.head }
+
+func (q *Queue) Pop() int {
+	v := q.items[q.head]
+	q.head++
+	if q.head &gt; 32 &amp;&amp; q.head*2 &gt; len(q.items) { // mostly dead space: compact
+		q.items = append([]int(nil), q.items[q.head:]...)
+		q.head = 0
+	}
+	return v
+}</code></pre>
+	<p>The head index makes the dead prefix explicit, and compacting when it is more than half the slice keeps memory proportional to the live items; each item is copied at most a constant number of times on average, so <code>Pop</code> stays <code>O(1)</code> amortised. (With pointer items, also set <code>q.items[q.head] = nil</code> before moving the head.) If the queue has a known maximum size, a <strong>ring buffer</strong> reuses the same slots forever, with no allocation at all:</p>
+<pre><code class="language-go">// Ring is a fixed-capacity queue that reuses its slots.
+type Ring struct {
+	buf        []int
+	head, size int
+}
+
+func NewRing(capacity int) *Ring { return &amp;Ring{buf: make([]int, capacity)} }
+
+func (r *Ring) Push(v int) bool {
+	if r.size == len(r.buf) {
+		return false // full
+	}
+	r.buf[(r.head+r.size)%len(r.buf)] = v
+	r.size++
+	return true
+}
+
+func (r *Ring) Pop() int {
+	v := r.buf[r.head]
+	r.head = (r.head + 1) % len(r.buf)
+	r.size--
+	return v
+}</code></pre>
+	<p>The <code>% len(r.buf)</code> wraps the index from the last slot back to slot 0, so the queue chases its own tail around the array. Keeping <code>size</code> separately avoids the classic ambiguity of <code>head == tail</code> meaning both “empty” and “full”. Go's buffered channels are ring buffers inside.</p>
+
+	<h2><span class="section-no">§ 6</span>Watch: a queue made of two stacks</h2>
+	<p>A favourite interview question, and a lesson in <strong>amortised</strong> cost. Keep an <code>in</code> stack and an <code>out</code> stack. Enqueue pushes onto <code>in</code>. Dequeue pops from <code>out</code>; if <code>out</code> is empty, first pour <em>all</em> of <code>in</code> into <code>out</code>, which reverses it, putting the oldest item on top. Numbers are pushes; <code>pop</code> is a dequeue.</p>
+	<div id="viz-twostack"></div>
+<pre><code class="language-go">// TwoStackQueue is a queue built from two stacks.
+type TwoStackQueue struct {
+	in, out []int
+}
+
+func (q *TwoStackQueue) Push(v int) { q.in = append(q.in, v) }
+
+func (q *TwoStackQueue) Pop() int {
+	if len(q.out) == 0 { // refill only when out is empty, or the order breaks
+		for len(q.in) &gt; 0 {
+			q.out = append(q.out, q.in[len(q.in)-1])
+			q.in = q.in[:len(q.in)-1]
+		}
+	}
+	v := q.out[len(q.out)-1]
+	q.out = q.out[:len(q.out)-1]
+	return v
+}</code></pre>
+	<p>A single <code>Pop</code> can cost <code>O(n)</code>, when it pours. But follow one item instead of one call: it is pushed onto <code>in</code> once, moved to <code>out</code> once, and popped from <code>out</code> once. Never more. So <code>n</code> operations cost at most about <code>3n</code> stack steps in total: <code>O(1)</code> each <strong>on average over the sequence</strong>. That is what amortised means. It is a guarantee about the total, not a hope about luck.</p>
+
+	<h2><span class="section-no">§ 7</span>Preview: BFS runs on a queue</h2>
+	<p>Drop a stone in a pond: the ripple reaches everything 1 step away, then everything 2 steps away, and so on. <strong>Breadth-first search</strong> (BFS) explores a grid or a graph exactly like that, and the queue is what keeps the order: places found first (nearer) are processed first. Here it finds the fewest moves from the top-left to every open cell of a grid:</p>
+<pre><code class="language-go">// steps returns the fewest moves from (0,0) to every open cell; -1 if unreachable.
+func steps(grid []string) [][]int {
+	h, w := len(grid), len(grid[0])
+	dist := make([][]int, h)
+	for r := range dist {
+		dist[r] = make([]int, w)
+		for c := range dist[r] {
+			dist[r][c] = -1
+		}
+	}
+	type cell struct{ r, c int }
+	queue := []cell{{0, 0}}
+	dist[0][0] = 0
+	for len(queue) &gt; 0 {
+		cur := queue[0]
+		queue = queue[1:] // fine here: the queue dies when the function returns
+		for _, d := range []cell{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
+			r, c := cur.r+d.r, cur.c+d.c
+			if r &gt;= 0 &amp;&amp; r &lt; h &amp;&amp; c &gt;= 0 &amp;&amp; c &lt; w &amp;&amp; grid[r][c] == '.' &amp;&amp; dist[r][c] == -1 {
+				dist[r][c] = dist[cur.r][cur.c] + 1
+				queue = append(queue, cell{r, c})
+			}
+		}
+	}
+	return dist
+}</code></pre>
+	<p>Swap the queue for a stack and the same loop becomes a depth-first search: it still visits everything, but the distances are wrong. <a href="20-graphs.html">Lesson 20</a> does this properly.</p>
+
+	<h2><span class="section-no">§ 8</span>Patterns and bugs</h2>
+	<p>Recognition cues:</p>
+	<ul>
+		<li><strong>Nesting or matching</strong> (brackets, tags, “decode <code>3[ab]</code>”, undo): a stack.</li>
+		<li><strong>“Process the most recent unfinished thing first”</strong>, or something cancels its neighbour (adjacent duplicates, colliding asteroids): a stack of survivors.</li>
+		<li><strong>Expressions</strong>: postfix with one stack; infix with two (numbers and operators) or by converting to postfix first.</li>
+		<li><strong>“Fewest steps”, “level by level”, “nearest”</strong> on a grid or graph: BFS with a queue.</li>
+		<li><strong>Events in arrival order</strong>, or a fixed window of recent items: a queue, often a ring buffer.</li>
+		<li><strong>A stack that also answers “minimum so far”</strong> in <code>O(1)</code>: store <code>(value, min below and including it)</code> pairs (problem 155).</li>
+	</ul>
+	<p>Common bugs: peeking or popping an empty stack (a panic); popping operands in the wrong order; forgetting the final “is the stack empty?” check; refilling <code>out</code> while it still has items, which breaks the FIFO order; and confusing which end of the slice is the top.</p>
+
+	<h2><span class="section-no">§ 9</span>Complexity</h2>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Structure</th><th>Push</th><th>Pop</th><th>Peek</th><th>Memory</th></tr></thead>
+		<tbody>
+			<tr><td>Stack (slice)</td><td><code>O(1)</code> amortised</td><td><code>O(1)</code></td><td><code>O(1)</code></td><td>live items + spare capacity</td></tr>
+			<tr><td>Queue, <code>q = q[1:]</code></td><td><code>O(1)</code> amortised</td><td><code>O(1)</code></td><td><code>O(1)</code></td><td>can hold dead slots until the next resize</td></tr>
+			<tr><td>Queue, head index + compaction</td><td><code>O(1)</code> amortised</td><td><code>O(1)</code> amortised</td><td><code>O(1)</code></td><td><code>O(live items)</code></td></tr>
+			<tr><td>Ring buffer, capacity <code>k</code></td><td><code>O(1)</code></td><td><code>O(1)</code></td><td><code>O(1)</code></td><td>exactly <code>k</code> slots</td></tr>
+			<tr><td>Queue from two stacks</td><td><code>O(1)</code></td><td><code>O(1)</code> amortised, <code>O(n)</code> worst</td><td>same as pop</td><td><code>O(live items)</code></td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 10</span>Check yourself</h2>
+	<p>Answer out loud before you open each one.</p>
+	<details class="recall"><summary>Why is the top of a slice-based stack at the end, not at index 0?</summary><div class="a">Adding and removing at the end is <code>O(1)</code> (<code>append</code>, <code>s[:len(s)-1]</code>). At index 0, every push would shift all the items: <code>O(n)</code>.</div></details>
+	<details class="recall"><summary>Name the three ways <code>isValid</code> can return false.</summary><div class="a">A closer arrives with an empty stack; a closer doesn't match the top; openers are left on the stack at the end.</div></details>
+	<details class="recall"><summary>What does <code>q = q[1:]</code> fail to free, and when does that matter?</summary><div class="a">The backing array and the dead slots in front of the new start, including whatever those slots point to. It is all released only when an <code>append</code> reallocates. It matters for long-lived queues of pointer-holding items, or after a big burst; inside one BFS it doesn't.</div></details>
+	<details class="recall"><summary>Why is a two-stack queue's <code>Pop</code> amortised <code>O(1)</code> even though one call can move <code>n</code> items?</summary><div class="a">Each item is moved from <code>in</code> to <code>out</code> at most once in its life. So over any sequence of <code>n</code> operations, the total work is at most about <code>3n</code>: one push, one move, one pop per item.</div></details>
+	<details class="recall"><summary>Evaluate <code>4 13 5 / +</code>.</summary><div class="a"><code>13 / 5 = 2</code> (integer division), then <code>4 + 2 = 6</code>.</div></details>
+
+	<div class="noai"><span class="label">Drill by hand · AI off</span>
+	<p>Do these with no assistant, no autocomplete, and no peeking at the code above. Paper is fine for the traces. Tick each one as you finish; your progress is saved on this device.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="drill-1" aria-label="Drill 1 done"><div><p><strong>Trace on paper.</strong> Run <code>isValid</code> on <code>{[]([)]}</code>. Write the stack after each character, and the step where it fails.</p>
+		<details class="recall"><summary>Check your trace</summary><div class="a"><code>{</code> → <code>{</code>; <code>[</code> → <code>{[</code>; <code>]</code> → <code>{</code>; <code>(</code> → <code>{(</code>; <code>[</code> → <code>{([</code>; <code>)</code>: the top is <code>[</code>, not <code>(</code>, so return false at index 5.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-2" aria-label="Drill 2 done"><div><p><strong>Trace the two stacks.</strong> Operations: push 1, push 2, pop, push 3, push 4, pop, pop, pop. Write <code>in</code>, <code>out</code> and each popped value.</p>
+		<details class="recall"><summary>Check your trace</summary><div class="a">After the pushes: in [1 2]. Pop: pour → out [2 1], pop 1. Push 3, 4: in [3 4], out [2]. Pop: 2. Pop: out empty, pour → out [4 3], pop 3. Pop: 4. Output 1 2 3 4: first in, first out.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-3" aria-label="Drill 3 done"><div><p><strong>Blank file, ten minutes.</strong> Write <code>isValid</code> and <code>evalRPN</code> from memory. Test <code>""</code>, <code>"("</code>, <code>")"</code>, <code>"([)]"</code>, and <code>7 2 -</code>, <code>4 13 5 / +</code>.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-4" aria-label="Drill 4 done"><div><p><strong>Blank file, fifteen minutes.</strong> Write the ring buffer from memory, then make it grow: when full, copy the items in order into a buffer twice the size. Test by pushing and popping in a random pattern against a plain slice.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-5" aria-label="Drill 5 done"><div><p><strong>Two stacks.</strong> Write <code>TwoStackQueue</code> from memory, with a <code>Peek</code>. Then do the reverse: a stack built from one queue (problem 225).</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-6" aria-label="Drill 6 done"><div><p><strong>Explain it.</strong> Out loud, in under a minute: why BFS needs a queue rather than a stack to find shortest paths in a grid.</p></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 11</span>Problems</h2>
+	<p>Do them in order. Give each one 30–45 minutes of honest effort before reading any hint. Before coding, say which structure it needs and why.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th></th><th>Problem</th><th>Where</th><th>Level</th><th>Why it's here</th></tr></thead>
+		<tbody>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-20" aria-label="Done"></td><td><a href="https://leetcode.com/problems/valid-parentheses/">20. Valid Parentheses</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>§ 3, now alone.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1047" aria-label="Done"></td><td><a href="https://leetcode.com/problems/remove-all-adjacent-duplicates-in-string/">1047. Remove All Adjacent Duplicates In String</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>A stack of survivors.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-232" aria-label="Done"></td><td><a href="https://leetcode.com/problems/implement-queue-using-stacks/">232. Implement Queue using Stacks</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>§ 6, now alone.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-225" aria-label="Done"></td><td><a href="https://leetcode.com/problems/implement-stack-using-queues/">225. Implement Stack using Queues</a></td><td>LeetCode</td><td><span class="tag easy">Easy</span></td><td>The mirror image; notice it is not amortised.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-381A" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/381/A">381A. Sereja and Dima</a></td><td>Codeforces</td><td><span class="tag easy">800</span></td><td>Taking from both ends: a deque.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-155" aria-label="Done"></td><td><a href="https://leetcode.com/problems/min-stack/">155. Min Stack</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Store the answer alongside each item.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-150" aria-label="Done"></td><td><a href="https://leetcode.com/problems/evaluate-reverse-polish-notation/">150. Evaluate Reverse Polish Notation</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>§ 4, now alone.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-622" aria-label="Done"></td><td><a href="https://leetcode.com/problems/design-circular-queue/">622. Design Circular Queue</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>The ring buffer, with all its edge cases.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc240_d" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc240/tasks/abc240_d">ABC240 D. Strange Balls</a></td><td>AtCoder</td><td><span class="tag medium">400 pts</span></td><td>A stack of runs, <code>(value, count)</code>.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-abc328_d" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/abc328/tasks/abc328_d">ABC328 D. Take ABC</a></td><td>AtCoder</td><td><span class="tag medium">425 pts</span></td><td>Deleting a pattern as it forms, with a stack.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-71" aria-label="Done"></td><td><a href="https://leetcode.com/problems/simplify-path/">71. Simplify Path</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td><code>..</code> is a pop.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-735" aria-label="Done"></td><td><a href="https://leetcode.com/problems/asteroid-collision/">735. Asteroid Collision</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Survivors fight the newcomer from the top down.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-394" aria-label="Done"></td><td><a href="https://leetcode.com/problems/decode-string/">394. Decode String</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Nesting: push the context, pop on <code>]</code>.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-994" aria-label="Done"></td><td><a href="https://leetcode.com/problems/rotting-oranges/">994. Rotting Oranges</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>BFS from many starts at once: § 7 in action.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-5C" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/5/C">5C. Longest Regular Bracket Sequence</a></td><td>Codeforces</td><td><span class="tag hard">1900</span></td><td>A stack of indices, not characters.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-224" aria-label="Done"></td><td><a href="https://leetcode.com/problems/basic-calculator/">224. Basic Calculator</a></td><td>LeetCode</td><td><span class="tag hard">Hard</span></td><td>Infix with brackets: save the running sign and total.</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 12</span>Go deeper</h2>
+	<ul>
+		<li><a href="https://cses.fi/book/book.pdf"><em>Competitive Programmer's Handbook</em></a> — §4.5, “Other structures”: deque, stack, queue and priority queue in two pages.</li>
+		<li><a href="https://go.dev/blog/slices-intro">Go blog — Go Slices: usage and internals</a>. What a slice header is, and why re-slicing keeps the whole array alive.</li>
+		<li><a href="https://cp-algorithms.com/data_structures/stack_queue_modification.html">cp-algorithms — Minimum stack / Minimum queue</a>. The min-stack trick, then a min-queue from two of them.</li>
+		<li><a href="https://visualgo.net/en/list">VisuAlgo — Linked list, stack, queue, deque</a>. Pick the mode at the top.</li>
+	</ul>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've read this lesson and done the drills.</label>
+
+	<nav class="pager" aria-label="Lessons">
+		<a class="prev" href="11-linked-lists.html"><small>Previous</small>11 · Linked lists</a>
+		<a class="next" href="13-monotonic-stack.html"><small>Next</small>13 · Monotonic stack &amp; deque</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+<script>
+(function () {
+	const W = 38, G = 6;
+
+	/* ---------- viz 1: matching brackets; each character keeps its identity ---------- */
+	function traceParens(input) {
+		const s = String(input).replace(/\s+/g, '');
+		if (s.length > 12 || /[^()[\]{}]/.test(s)) throw new Error('Use up to 12 bracket characters: ( ) [ ] { }');
+		const pair = { ')': '(', ']': '[', '}': '{' };
+		const state = [...s].map(() => 'wait'); // wait | stack | ok | bad
+		const stack = [];
+		const S = [];
+		const snap = (line, note, ex = {}) =>
+			S.push({ s, state: state.slice(), stack: stack.slice(), look: ex.look ?? null, result: ex.result ?? null, line, note,
+				vars: { i: ex.look ?? '–', stack: stack.length ? stack.map((k) => s[k]).join(' ') : 'empty' } });
+		if (!s.length) {
+			snap(15, 'The empty string has nothing unclosed: <b>valid</b>.', { result: true });
+			return S;
+		}
+		snap(3, 'Read left to right. The stack holds the openers that are still waiting for their closer, newest on top (right).');
+		for (let i = 0; i < s.length; i++) {
+			const c = s[i];
+			if (pair[c]) {
+				if (!stack.length) {
+					state[i] = 'bad';
+					snap([7, 8], `<code>${c}</code> is a closer, but the stack is empty: there is nothing open for it to close. <b>Invalid.</b>`, { look: i, result: false });
+					return S;
+				}
+				const top = stack[stack.length - 1];
+				if (s[top] !== pair[c]) {
+					state[i] = 'bad';
+					state[top] = 'bad';
+					snap([7, 8], `<code>${c}</code> must close the most recent opener, but that is <code>${s[top]}</code> (index ${top}). The brackets cross. <b>Invalid.</b>`, { look: i, result: false });
+					return S;
+				}
+				stack.pop();
+				state[i] = 'ok';
+				state[top] = 'ok';
+				snap(10, `<code>${c}</code> closes the opener on top, <code>${s[top]}</code> from index ${top}. Pop it: that pair is done.`, { look: i });
+			} else {
+				stack.push(i);
+				state[i] = 'stack';
+				snap(12, `<code>${c}</code> opens something. We can't check it until its closer comes, so push it.`, { look: i });
+			}
+		}
+		if (stack.length) {
+			for (const k of stack) state[k] = 'bad';
+			snap(15, `The string is over, but ${stack.length} opener${stack.length > 1 ? 's were' : ' was'} never closed. <code>len(stack) != 0</code>: <b>invalid</b>.`, { result: false });
+		} else snap(15, 'The string is over and the stack is empty: every opener found its closer, in order. <b>Valid.</b>', { result: true });
+		return S;
+	}
+
+	function renderParens(s, st) {
+		const n = st.s.length;
+		const y0 = 0, y1 = 96;
+		s.text('lbl-s', -34, y0 + W / 2, 'string', { size: 11, fill: 'muted' });
+		s.text('lbl-st', -34, y1 + W / 2, 'stack', { size: 11, fill: 'muted' });
+		s.edge('base', -6, y1 - 6, -6, y1 + W + 6, { color: 'ink', sw: 2 }); // the stack's closed bottom
+		for (let i = 0; i < n; i++) {
+			s.rect(`slot:${i}`, { x: i * (W + G), y: y0, w: W, h: W, fill: 'wash', stroke: 'rule' });
+			s.text(`idx:${i}`, i * (W + G) + W / 2, y0 + W + 12, i, { size: 10, fill: 'muted' });
+		}
+		st.state.forEach((k, i) => {
+			let x = i * (W + G), y = y0, style = {};
+			if (k === 'stack' || (k === 'bad' && st.stack.includes(i))) {
+				x = st.stack.indexOf(i) * (W + G);
+				y = y1;
+				style = { fill: 'amberWash', stroke: 'amber' };
+			}
+			if (k === 'ok') style = { fill: 'greenWash', stroke: 'green', color: 'green' };
+			if (k === 'bad') style = { fill: 'redWash', stroke: 'red', color: 'red', sw: 2 };
+			if (i === st.look && k !== 'bad') style = { ...style, fill: k === 'ok' ? 'greenWash' : 'mark', sw: 2 };
+			if (st.result === true) style = { fill: 'greenWash', stroke: 'green', color: 'green', weight: 600 };
+			s.cell(`ch:${i}`, x, y, st.s[i], { w: W, h: W, size: 17, ...style });
+		});
+		if (st.stack.length) s.pointer('top', (st.stack.length - 1) * (W + G) + W / 2, y1 + W, 'top', { color: 'ink', len: 16 });
+		if (st.look != null) s.pointer('i', st.look * (W + G) + W / 2, y0, 'i', { color: 'blue', from: 'above', len: 14 });
+	}
+
+	Viz.player('#viz-parens', {
+		width: 560, height: 190,
+		label: 'Matching brackets with a stack, step by step',
+		code: `
+func isValid(s string) bool {
+	pair := map[byte]byte{')': '(', ']': '[', '}': '{'}
+	var stack []byte
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if open, ok := pair[c]; ok {
+			if len(stack) == 0 || stack[len(stack)-1] != open {
+				return false
+			}
+			stack = stack[:len(stack)-1]
+		} else {
+			stack = append(stack, c)
+		}
+	}
+	return len(stack) == 0
+}`,
+		input: { label: 'Brackets (up to 12)', value: '{[()()]}(' },
+		build: traceParens,
+		render: renderParens,
+	});
+
+	/* ---------- viz 2: a queue from two stacks; items keep their identity ---------- */
+	function traceTwo(input) {
+		const toks = String(input).trim().split(/[\s,]+/).filter(Boolean);
+		if (!toks.length || toks.length > 16) throw new Error('Up to 16 operations: numbers to push, "pop" to dequeue. e.g. 1 2 pop 3 pop');
+		const items = [];
+		const inS = [], outS = [], done = [];
+		let moves = 0, ops = 0;
+		const S = [];
+		const snap = (line, note, ex = {}) =>
+			S.push({ items, inS: inS.slice(), outS: outS.slice(), done: done.slice(), hl: ex.hl ?? null, line, note,
+				vars: { in: inS.map((k) => items[k]), out: outS.map((k) => items[k]), operations: ops, 'item moves': moves } });
+		snap(null, 'Two empty stacks. Their tops are on the right. Pushes go to <code>in</code>; pops come from <code>out</code>.');
+		for (const t of toks) {
+			if (/^(pop|x|-)$/i.test(t)) {
+				if (!inS.length && !outS.length) throw new Error('A pop on an empty queue. Push something first.');
+				ops++;
+				if (!outS.length) {
+					const k = inS.length;
+					while (inS.length) { outS.push(inS.pop()); moves++; }
+					snap([10, 11, 12, 13], `Pop, but <code>out</code> is empty. Pour all ${k} item${k > 1 ? 's' : ''} from <code>in</code> into <code>out</code>, one at a time. That reverses them: the oldest, ${items[outS[outS.length - 1]]}, is now on top. This step is the expensive one, and it can only happen to each item once.`, { hl: 'pour' });
+				}
+				const id = outS.pop();
+				done.push(id);
+				moves++;
+				snap([16, 17, 18], `Pop from the top of <code>out</code>: <b>${items[id]}</b>, the oldest item still waiting. First in, first out.`, { hl: id });
+			} else {
+				const v = Number(t);
+				if (!Number.isInteger(v) || Math.abs(v) > 99) throw new Error(`"${t}" is neither a number (−99 to 99) nor "pop".`);
+				ops++;
+				items.push(v);
+				inS.push(items.length - 1);
+				moves++;
+				snap(6, `Push ${v} onto <code>in</code>: one append, <code>O(1)</code>.`, { hl: items.length - 1 });
+			}
+		}
+		snap(null, `Done: ${ops} operation${ops === 1 ? '' : 's'} took ${moves} item move${moves === 1 ? '' : 's'} in total, never more than 3 per item: pushed, poured, popped. Dequeued in order: ${done.map((k) => items[k]).join(', ') || 'nothing'}.`);
+		return S;
+	}
+
+	function renderTwo(s, st) {
+		const rows = { in: 0, out: 70, done: 140 };
+		s.text('l-in', -34, rows.in + W / 2, 'in', { size: 12, fill: 'muted' });
+		s.text('l-out', -34, rows.out + W / 2, 'out', { size: 12, fill: 'muted' });
+		s.text('l-done', -34, rows.done + W / 2, 'popped', { size: 11, fill: 'muted' });
+		s.edge('b-in', -6, rows.in - 6, -6, rows.in + W + 6, { sw: 2 });
+		s.edge('b-out', -6, rows.out - 6, -6, rows.out + W + 6, { sw: 2 });
+		s.edge('sep', -60, rows.done - 16, 8 * (W + G), rows.done - 16, { color: 'rule' });
+		const draw = (list, y, kind) => list.forEach((id, k) => {
+			let style = {};
+			if (kind === 'done') style = { fill: 'greenWash', stroke: 'green', color: 'green' };
+			else if (kind === 'out') style = { fill: 'blueWash', stroke: 'blue' };
+			if (st.hl === id) style = { ...style, fill: kind === 'done' ? 'greenWash' : 'mark', sw: 2 };
+			if (st.hl === 'pour' && kind === 'out') style = { fill: 'mark', stroke: 'blue', sw: 2 };
+			s.cell(`it:${id}`, k * (W + G), y, st.items[id], { w: W, h: W, ...style });
+		});
+		draw(st.inS, rows.in, 'in');
+		draw(st.outS, rows.out, 'out');
+		draw(st.done, rows.done, 'done');
+	}
+
+	Viz.player('#viz-twostack', {
+		width: 520, height: 200,
+		label: 'A queue built from two stacks, step by step',
+		code: `
+type TwoStackQueue struct {
+	in, out []int
+}
+
+func (q *TwoStackQueue) Push(v int) {
+	q.in = append(q.in, v)
+}
+
+func (q *TwoStackQueue) Pop() int {
+	if len(q.out) == 0 {
+		for len(q.in) > 0 {
+			q.out = append(q.out, q.in[len(q.in)-1])
+			q.in = q.in[:len(q.in)-1]
+		}
+	}
+	v := q.out[len(q.out)-1]
+	q.out = q.out[:len(q.out)-1]
+	return v
+}`,
+		input: { label: 'Numbers to push, pop to dequeue', value: '1 2 3 pop 4 5 pop pop pop 6 pop pop' },
+		build: traceTwo,
+		render: renderTwo,
+	});
+})();
+</script>
+</body>
+</html>

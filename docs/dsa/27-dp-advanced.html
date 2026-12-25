@@ -1,0 +1,676 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dynamic programming III: intervals, bitmasks, trees — Bibliotheca</title>
+<meta name="description" content="Contest DP: interval DP filled by length, bitmask DP over subsets (TSP), DP on trees from children's results, and a first look at digit DP. In Go, with step-through animations.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body data-page="dsa/27-dp-advanced">
+<header class="site-head"><div class="inner">
+	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
+</div></header>
+
+<main>
+<article class="prose">
+	<p class="crumbs"><a href="index.html">Data structures &amp; algorithms</a> / Part VII / Lesson 27</p>
+
+	<header class="hero">
+		<p class="kicker">Lesson 27 · DP &amp; greedy</p>
+		<h1>Dynamic programming III: intervals, bitmasks, trees</h1>
+		<p class="dek">The same recipe, with stranger states: a stretch of a sequence, a set of things already used, a subtree. Once you can name the state, contest DP is the DP you already know.</p>
+		<div class="meta"><span>Reading ≈ 40 min</span><span>Practice ≈ 8 h</span><span>Needs: <a href="26-dp-2d.html">DP II</a>, <a href="16-trees.html">Trees</a></span></div>
+	</header>
+
+	<h2><span class="section-no">§ 1</span>The idea</h2>
+	<p>In Lessons 25 and 26 every state was a <em>prefix</em>: the first <code>i</code> houses, the first <code>i</code> letters, the first <code>i</code> items. Prefixes are easy to order: shorter first. But some problems don't shrink from the end. They shrink from the middle, or by crossing things off a list, or by cutting off a branch. Each gives a new kind of state:</p>
+
+	<figure>
+		<svg class="illus draw" viewBox="0 0 640 150" aria-labelledby="fig1">
+			<title id="fig1">Three shapes of state. An interval i to j split at k into two shorter intervals. A set of visited cities written as the bitmask 1011. A tree whose root combines answers from its children.</title>
+			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round">
+				<line x1="20" y1="40" x2="200" y2="40"/><line x1="20" y1="33" x2="20" y2="47"/><line x1="200" y1="33" x2="200" y2="47"/>
+				<line x1="110" y1="26" x2="110" y2="54" stroke="#c8102e" stroke-dasharray="3 3"/>
+				<g stroke="#0000ee"><line x1="20" y1="76" x2="104" y2="76"/><line x1="20" y1="70" x2="20" y2="82"/><line x1="104" y1="70" x2="104" y2="82"/>
+				<line x1="116" y1="76" x2="200" y2="76"/><line x1="116" y1="70" x2="116" y2="82"/><line x1="200" y1="70" x2="200" y2="82"/></g>
+				<circle cx="270" cy="40" r="12" stroke="#0000ee"/><circle cx="370" cy="40" r="12" stroke="#0000ee"/><circle cx="270" cy="100" r="12"/><circle cx="370" cy="100" r="12" stroke="#0000ee"/>
+				<line x1="282" y1="40" x2="358" y2="40" stroke="#0000ee"/><line x1="370" y1="52" x2="370" y2="88" stroke="#0000ee"/>
+				<circle cx="530" cy="30" r="12"/><circle cx="470" cy="95" r="12"/><circle cx="530" cy="95" r="12"/><circle cx="590" cy="95" r="12"/>
+				<line x1="478" y1="86" x2="522" y2="39"/><line x1="530" y1="83" x2="530" y2="42"/><line x1="582" y1="86" x2="538" y2="39"/>
+				<path d="M606 90 C 622 60, 600 34, 548 28" stroke="#c8102e"/><polyline points="555,23 548,28 555,33" stroke="#c8102e"/>
+			</g>
+			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif" text-anchor="middle">
+				<text x="20" y="22">i</text><text x="200" y="22">j</text><text x="110" y="20" fill="#c8102e">k</text>
+				<text x="62" y="98" fill="#0000ee">dp[i][k]</text><text x="158" y="98" fill="#0000ee">dp[k+1][j]</text>
+				<text x="270" y="44">0</text><text x="370" y="44">1</text><text x="270" y="104">2</text><text x="370" y="104">3</text>
+				<text x="530" y="34">v</text>
+				<text x="110" y="140">an interval, split at k</text>
+				<text x="320" y="140" fill="#0000ee">a set: mask = 1011</text>
+				<text x="530" y="140">a subtree: children first</text>
+			</g>
+		</svg>
+		<figcaption>Fig. 1 — Three new shapes of state. Each one still answers the five questions of the recipe; what changes is how you name the subproblem and in which order you fill.</figcaption>
+	</figure>
+
+	<ul>
+		<li><strong>Interval DP</strong>: <code>dp[i][j]</code> describes the stretch from <code>i</code> to <code>j</code>. The last decision splits it into two shorter stretches. Fill by <em>length</em>.</li>
+		<li><strong>Bitmask DP</strong>: the state contains a <em>set</em> of things already used, stored as the bits of an integer. Fill in increasing numeric order: removing an element always makes the number smaller.</li>
+		<li><strong>Tree DP</strong>: <code>dp[v]</code> describes the subtree under <code>v</code>, built from its children's answers. Fill in post-order: children before parents.</li>
+	</ul>
+	<p>None of this is a new algorithm. It is the recipe from <a href="25-dp-intro.html">Lesson 25</a> with a state you haven't seen yet. The hard part of contest DP is the first question: <em>what is the state?</em> This lesson gives you three new answers to it.</p>
+
+	<h2><span class="section-no">§ 2</span>Interval DP: matrix-chain multiplication</h2>
+	<p>Multiplying an <code>a×b</code> matrix by a <code>b×c</code> matrix costs <code>a·b·c</code> scalar multiplications. Matrix products are associative, so the order of the brackets doesn't change the result. It changes the cost enormously. With <code>A</code> 10×30, <code>B</code> 30×5, <code>C</code> 5×60:</p>
+	<ul>
+		<li><code>(AB)C</code>: 10·30·5 + 10·5·60 = 1,500 + 3,000 = <strong>4,500</strong>.</li>
+		<li><code>A(BC)</code>: 30·5·60 + 10·30·60 = 9,000 + 18,000 = <strong>27,000</strong>.</li>
+	</ul>
+	<p>Given a chain of <code>n</code> matrices, find the cheapest bracketing. The recipe:</p>
+	<ol>
+		<li><strong>State.</strong> <code>dp[i][j]</code> = the cheapest way to multiply matrices <code>i</code> through <code>j</code>.</li>
+		<li><strong>Transition.</strong> The <em>last</em> multiplication joins two blocks: <code>(i..k)</code> times <code>(k+1..j)</code>, for some split <code>k</code>. Its cost is the two blocks' best costs plus joining a <code>rows(i) × cols(k)</code> matrix with a <code>rows(k+1) × cols(j)</code> one. Try every <code>k</code>, keep the minimum.</li>
+		<li><strong>Base case.</strong> <code>dp[i][i] = 0</code>: one matrix, nothing to multiply.</li>
+		<li><strong>Order.</strong> Both blocks are <em>shorter</em> than <code>i..j</code>. So fill all intervals of length 2, then length 3, and so on. Filling row by row would read cells that aren't ready.</li>
+		<li><strong>Answer.</strong> <code>dp[0][n-1]</code>, the whole chain.</li>
+	</ol>
+	<p>The table is a triangle: only <code>i ≤ j</code> makes sense. Filling by length sweeps it diagonal by diagonal, from the main diagonal out to the top-right corner. Watch each cell try every split; the two blue cells are the two blocks it reads.</p>
+	<div id="viz-interval"></div>
+<pre><code class="language-go">// matrixChain: matrix i is dims[i] × dims[i+1]. Returns the fewest scalar multiplications.
+func matrixChain(dims []int) int {
+	n := len(dims) - 1
+	dp := make([][]int, n) // dp[i][j] = cheapest way to multiply matrices i..j
+	for i := range dp {
+		dp[i] = make([]int, n) // dp[i][i] = 0: one matrix, nothing to do
+	}
+	for length := 2; length &lt;= n; length++ { // short intervals first
+		for i := 0; i+length-1 &lt; n; i++ {
+			j := i + length - 1
+			dp[i][j] = 1 &lt;&lt; 62
+			for k := i; k &lt; j; k++ { // the last multiplication splits at k
+				cost := dp[i][k] + dp[k+1][j] + dims[i]*dims[k+1]*dims[j+1]
+				dp[i][j] = min(dp[i][j], cost)
+			}
+		}
+	}
+	return dp[0][n-1]
+}</code></pre>
+	<p><code>O(n²)</code> states, <code>O(n)</code> splits each: <code>O(n³)</code>. That's fine up to <code>n ≈ 500</code>, which is why interval problems have small <code>n</code>. When you see <code>n ≤ 400</code> and a sequence that gets merged, cut or removed piece by piece, think interval DP.</p>
+	<div class="note"><span class="label">The last-step trick</span>
+	<p>In <a href="https://leetcode.com/problems/burst-balloons/">Burst Balloons</a>, bursting a balloon changes who its neighbours are, so “which balloon first?” leads nowhere. Ask instead <em>which balloon in <code>(i, j)</code> bursts last</em>. While it is still standing, it walls off the left part from the right part, so they become independent intervals. Choosing the <em>last</em> event rather than the first is the standard move whenever the first one disturbs everything else.</p></div>
+
+	<h2><span class="section-no">§ 3</span>Bitmask DP: travelling salesman</h2>
+	<p>A salesman starts in city 0, must visit every city exactly once, and return. Trying every order is <code>(n−1)!</code>: for 16 cities that's 1.3 × 10¹². But look at a half-finished tour. To continue it, you don't need the <em>order</em> of the cities visited so far, only <em>which</em> cities they were and where you're standing now. That's the state, and it collapses all those orders into one.</p>
+	<p>A set of cities is stored as an integer, its <strong>bitmask</strong>: bit <code>v</code> is 1 if city <code>v</code> is in the set. With 4 cities, <code>1011</code> (binary, 11 in decimal) is the set {0, 1, 3}; read the bits from the right. The operations you need:</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Question</th><th>Go</th></tr></thead>
+		<tbody>
+			<tr><td>is <code>v</code> in the set?</td><td><code>mask&amp;(1&lt;&lt;v) != 0</code></td></tr>
+			<tr><td>add <code>v</code></td><td><code>mask | 1&lt;&lt;v</code></td></tr>
+			<tr><td>remove <code>v</code> (if present)</td><td><code>mask ^ 1&lt;&lt;v</code> or <code>mask &amp;^ (1&lt;&lt;v)</code></td></tr>
+			<tr><td>the full set of <code>n</code></td><td><code>1&lt;&lt;n - 1</code></td></tr>
+			<tr><td>size of the set</td><td><code>bits.OnesCount(uint(mask))</code></td></tr>
+		</tbody>
+	</table></div>
+	<p>(Lesson 29 covers bit tricks in depth.) Mind Go's precedence: <code>&amp;</code> and <code>&lt;&lt;</code> bind equally tight, left to right, so <code>mask&amp;1&lt;&lt;v</code> means <code>(mask&amp;1)&lt;&lt;v</code>. Always bracket <code>(1&lt;&lt;v)</code> after <code>&amp;</code>.</p>
+	<p>Now the recipe. <strong>State</strong>: <code>dp[mask][v]</code> = shortest path that starts at 0, visits exactly the cities in <code>mask</code>, and ends at <code>v</code>. <strong>Transition</strong>: the last step came into <code>v</code> from some <code>u</code>, when the set was <code>mask</code> without <code>v</code>. <strong>Base</strong>: <code>dp[{0}][0] = 0</code>. <strong>Order</strong>: <code>mask</code> without <code>v</code> is a smaller number than <code>mask</code>, so plain increasing order works. <strong>Answer</strong>: <code>min over v of dp[full][v] + d[v][0]</code>, closing the loop.</p>
+	<div id="viz-tsp"></div>
+<pre><code class="language-go">// tsp returns the length of the shortest tour from city 0 through every city and back.
+func tsp(d [][]int) int {
+	n := len(d)
+	if n == 1 {
+		return 0
+	}
+	const inf = 1 &lt;&lt; 60
+	full := 1&lt;&lt;n - 1
+	dp := make([][]int, 1&lt;&lt;n) // dp[mask][v] = shortest path from 0 through mask, ending at v
+	for mask := range dp {
+		dp[mask] = make([]int, n)
+		for v := range n {
+			dp[mask][v] = inf
+		}
+	}
+	dp[1][0] = 0 // only city 0 visited, standing on it
+	// odd masks only: city 0 is always in the set
+	for mask := 3; mask &lt;= full; mask += 2 {
+		for v := 1; v &lt; n; v++ {
+			if mask&amp;(1&lt;&lt;v) == 0 {
+				continue // v must be in the set
+			}
+			prev := mask ^ 1&lt;&lt;v // the set before we stepped onto v: a smaller number
+			for u := range n {
+				if prev&amp;(1&lt;&lt;u) != 0 &amp;&amp; dp[prev][u] &lt; inf {
+					dp[mask][v] = min(dp[mask][v], dp[prev][u]+d[u][v])
+				}
+			}
+		}
+	}
+	best := inf
+	for v := 1; v &lt; n; v++ {
+		best = min(best, dp[full][v]+d[v][0]) // close the loop
+	}
+	return best
+}</code></pre>
+	<p><code>2ⁿ · n</code> states, <code>n</code> predecessors each: <code>O(2ⁿ · n²)</code>. For <code>n = 20</code> that's about 4 × 10⁸ simple steps, a couple of seconds in Go. Memory is <code>2ⁿ · n</code> ints: 160 MB at <code>n = 20</code> with <code>int</code>, so use <code>int32</code> there. <strong>The cue is <code>n ≤ 20</code></strong> (sometimes 16, 18 or 24): a limit that small exists only to allow <code>2ⁿ</code>.</p>
+	<p>Bitmask DP isn't only about paths. <a href="https://atcoder.jp/contests/dp/tasks/dp_o">DP Contest O</a> matches men to women: <code>dp[mask]</code> = ways to pair the first <code>popcount(mask)</code> men with the women in <code>mask</code>. The state is “which ones are used up”, whatever “ones” are.</p>
+
+	<h2><span class="section-no">§ 4</span>DP on trees</h2>
+	<p>Pick as many nodes of a tree as you can, with no two picked nodes joined by an edge. That's a <strong>maximum independent set</strong>; on a general graph it's hopelessly hard, on a tree it's a DFS.</p>
+	<p>A subtree's best answer depends on one thing its parent cares about: <em>is its root picked?</em> If the root is picked, its children can't be. So give every node two numbers:</p>
+	<ul>
+		<li><code>take[v]</code> = best in <code>v</code>'s subtree with <code>v</code> picked = <code>1 + Σ skip[c]</code> over children <code>c</code>.</li>
+		<li><code>skip[v]</code> = best with <code>v</code> not picked = <code>Σ max(take[c], skip[c])</code>: each child is free to choose.</li>
+	</ul>
+	<p>The order is <strong>post-order</strong>: a node is computed after all its children, which a DFS does naturally on its way back up. The answer is <code>max(take[root], skip[root])</code>. Below, each node shows <code>take | skip</code>.</p>
+	<div id="viz-tree"></div>
+<pre><code class="language-go">// mis returns the size of the largest independent set of a tree given as adjacency lists.
+func mis(adj [][]int) int {
+	var dfs func(v, parent int) (take, skip int)
+	dfs = func(v, parent int) (int, int) {
+		take, skip := 1, 0
+		for _, c := range adj[v] {
+			if c == parent {
+				continue
+			}
+			ct, cs := dfs(c, v)
+			take += cs          // v taken: children must be skipped
+			skip += max(ct, cs) // v skipped: each child chooses freely
+		}
+		return take, skip
+	}
+	t, s := dfs(0, -1)
+	return max(t, s)
+}</code></pre>
+	<p>Every node is visited once and every edge looked at twice: <code>O(n)</code>. The <code>parent</code> argument is how you walk an undirected tree without going back up. Go's goroutine stacks grow on demand (up to 1 GB by default on 64-bit systems), so recursing down a 2·10⁵-node path is fine, unlike in C++ with its fixed stack.</p>
+	<h3>Tree diameter: combine the two best children</h3>
+	<p>The <strong>diameter</strong> is the longest path between any two nodes. Every path has a highest node where it bends; there it goes down into two different child subtrees. So each node returns its <em>depth</em> (longest path down) to its parent, and on the way it checks the best path bending at itself: its two deepest child branches added together.</p>
+<pre><code class="language-go">// diameter returns the number of edges on the longest path in a tree.
+func diameter(adj [][]int) int {
+	best := 0
+	var depth func(v, parent int) int
+	depth = func(v, parent int) int {
+		top1, top2 := 0, 0 // the two deepest child branches
+		for _, c := range adj[v] {
+			if c == parent {
+				continue
+			}
+			h := depth(c, v) + 1
+			if h &gt; top1 {
+				top1, top2 = h, top1
+			} else if h &gt; top2 {
+				top2 = h
+			}
+		}
+		best = max(best, top1+top2) // the longest path that bends at v
+		return top1
+	}
+	depth(0, -1)
+	return best
+}</code></pre>
+	<p>The pattern to keep: <strong>return what the parent needs, record what the whole problem needs</strong>. The return value (depth) and the answer (diameter) are different quantities. Mixing them up is the classic tree DP bug. When every node needs an answer “as if it were the root” (sum of distances to all nodes, say), do two DFS passes: one up, then one down that pushes the parent's side into each child. That's called <strong>rerooting</strong>; <a href="https://cses.fi/problemset/task/1133">CSES Tree Distances II</a> is the classic.</p>
+
+	<h2><span class="section-no">§ 5</span>Digit DP, briefly</h2>
+	<p>“How many integers from 1 to <code>N</code> have a digit sum divisible by <code>D</code>?” with <code>N</code> up to 10¹⁰⁰⁰⁰ (<a href="https://atcoder.jp/contests/dp/tasks/dp_s">DP Contest S</a>). You can't loop over the numbers. Build them digit by digit instead, left to right, and remember only what the future needs:</p>
+	<ul>
+		<li>the digit sum so far, mod <code>D</code>;</li>
+		<li>whether the digits so far are exactly <code>N</code>'s prefix (<strong>tight</strong>). If they are, the next digit can't exceed <code>N</code>'s next digit; once you've placed a smaller digit, every later digit is free (0–9).</li>
+	</ul>
+<pre><code class="language-go">// countDigitSum counts x in [1, N] whose digit sum is a multiple of d (DP Contest S).
+func countDigitSum(N string, d int) int {
+	const mod = 1_000_000_007
+	// dp[s][tight]: ways to fill the digits so far with digit sum ≡ s (mod d)
+	dp := make([][2]int, d)
+	dp[0][1] = 1 // no digits yet: sum 0, still equal to N's prefix
+	for _, ch := range N {
+		lim := int(ch - '0')
+		next := make([][2]int, d)
+		for s := range d {
+			for tight := range 2 {
+				ways := dp[s][tight]
+				if ways == 0 {
+					continue
+				}
+				hi := 9
+				if tight == 1 {
+					hi = lim // still on N's prefix: cannot exceed its digit
+				}
+				for dig := 0; dig &lt;= hi; dig++ {
+					nt := 0
+					if tight == 1 &amp;&amp; dig == lim {
+						nt = 1
+					}
+					ns := (s + dig) % d
+					next[ns][nt] = (next[ns][nt] + ways) % mod
+				}
+			}
+		}
+		dp = next
+	}
+	// every number in [0, N] with sum ≡ 0, minus the number 0 itself
+	return (dp[0][0] + dp[0][1] - 1 + mod) % mod
+}</code></pre>
+	<p>Leading zeros are allowed here because they don't change a digit sum: <code>007</code> is just 7. Problems where they matter (“no two equal adjacent digits”, <a href="https://cses.fi/problemset/task/2220">CSES Counting Numbers</a>) add a third flag, “have we started yet?”. For a range <code>[L, R]</code>, compute <code>f(R) − f(L−1)</code>.</p>
+
+	<h2><span class="section-no">§ 6</span>Which one is it?</h2>
+	<div class="table-wrap"><table>
+		<thead><tr><th>When the problem says…</th><th>Think</th></tr></thead>
+		<tbody>
+			<tr><td><code>n ≤ 400</code>; merge adjacent piles, remove from either end, cut a stick, bracket an expression</td><td>interval DP, fill by length, <code>O(n³)</code></td></tr>
+			<tr><td>two players take from the ends of a row, both play optimally</td><td>interval DP on “score difference for the player to move”</td></tr>
+			<tr><td><code>n ≤ 20</code>; visit all, assign each to one, “every subset”</td><td>bitmask DP, <code>O(2ⁿ · n)</code> or <code>O(2ⁿ · n²)</code></td></tr>
+			<tr><td>a tree, and choose or colour nodes with a rule between neighbours</td><td>tree DP, a few values per node, post-order</td></tr>
+			<tr><td>a tree, and an answer for every node as root</td><td>rerooting: two DFS passes</td></tr>
+			<tr><td>count numbers in <code>[L, R]</code> with a digit property, <code>R</code> up to 10¹⁸ or more</td><td>digit DP with a tight flag</td></tr>
+		</tbody>
+	</table></div>
+	<ul>
+		<li><strong>Interval DP filled by <code>i</code> and <code>j</code> in plain loops.</strong> <code>dp[i][j]</code> reads <code>dp[k+1][j]</code>, a row <em>below</em>. Loop by length, or loop <code>i</code> downwards.</li>
+		<li><strong>Bit precedence.</strong> <code>mask&amp;1&lt;&lt;v</code> is wrong in Go; write <code>mask&amp;(1&lt;&lt;v)</code>.</li>
+		<li><strong>Bitmask memory.</strong> <code>2²⁰ × 20</code> <code>int</code>s = 160 MB. Use <code>int32</code>, or check whether you really need the second index.</li>
+		<li><strong>Tree DP going back up.</strong> Forgetting <code>if c == parent { continue }</code> recurses forever on an undirected tree.</li>
+		<li><strong>Digit DP off-by-one.</strong> Decide whether 0 counts, and whether you want <code>[1, N]</code> or <code>[0, N]</code>, before writing the answer line.</li>
+	</ul>
+
+	<h2><span class="section-no">§ 7</span>Complexity</h2>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Technique</th><th>States</th><th>Per state</th><th>Time</th><th>Typical limit</th></tr></thead>
+		<tbody>
+			<tr><td>Interval DP (matrix chain)</td><td><code>n²</code></td><td><code>O(n)</code></td><td><code>O(n³)</code></td><td><code>n ≤ 500</code></td></tr>
+			<tr><td>Bitmask DP (TSP)</td><td><code>2ⁿ · n</code></td><td><code>O(n)</code></td><td><code>O(2ⁿ · n²)</code></td><td><code>n ≤ 20</code></td></tr>
+			<tr><td>Tree DP (independent set, diameter)</td><td><code>n</code> (× a few)</td><td>children</td><td><code>O(n)</code></td><td><code>n ≤ 2·10⁵</code></td></tr>
+			<tr><td>Digit DP (DP Contest S)</td><td><code>len · D · 2</code></td><td><code>O(10)</code></td><td><code>O(len · D · 10)</code></td><td><code>len ≤ 10⁴</code></td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 8</span>Check yourself</h2>
+	<p>Answer out loud before you open each one.</p>
+	<details class="recall"><summary>Why must interval DP be filled by length, and not row by row from <code>i = 0</code>?</summary><div class="a"><code>dp[i][j]</code> reads <code>dp[k+1][j]</code>, which is in a <em>later</em> row. Row-by-row from the top would read it before it's filled. Both blocks are strictly shorter, so increasing length is always safe (so is looping <code>i</code> from <code>n−1</code> down to 0 with <code>j</code> going up).</div></details>
+	<details class="recall"><summary>Which set is <code>mask = 13</code> with 4 cities, and which mask is “13 without city 2”?</summary><div class="a">13 = <code>1101</code>, so {0, 2, 3}. Removing city 2: <code>13 ^ 4 = 9</code> = <code>1001</code>, {0, 3}. It is smaller, which is why increasing order works.</div></details>
+	<details class="recall"><summary>What is the time complexity of the TSP DP, and what input limit does it signal?</summary><div class="a"><code>O(2ⁿ · n²)</code>: <code>2ⁿ · n</code> states, each trying <code>n</code> previous cities. It signals <code>n ≤ 20</code> or so.</div></details>
+	<details class="recall"><summary>In the independent-set DP, why does each node need two values and not one?</summary><div class="a">The parent's choice depends on whether the child's root is picked: a picked parent needs the child's best <em>without</em> its root. One number (the child's best overall) loses that information.</div></details>
+	<details class="recall"><summary>In the diameter code, why does the function return <code>top1</code> but update <code>best</code> with <code>top1 + top2</code>?</summary><div class="a">The parent can only extend a path that goes straight down through <code>v</code>, so it needs the single deepest branch. A path bending at <code>v</code> uses two branches, but it can't be extended upwards, so it is recorded as a candidate answer instead of returned.</div></details>
+
+	<div class="noai"><span class="label">Drill by hand · AI off</span>
+	<p>Do these with no assistant, no autocomplete, and no peeking at the code above. Paper is fine for the traces. Tick each one as you finish; your progress is saved on this device.</p></div>
+	<ol class="drills">
+		<li><input type="checkbox" class="check" data-k="drill-1" aria-label="Drill 1 done"><div><p><strong>Trace on paper.</strong> Matrix chain with <code>dims = [40 20 30 10 30]</code> (four matrices). Fill the triangle by length and give the best bracketing.</p>
+		<details class="recall"><summary>Check your table</summary><div class="a">Length 2: <code>dp[0][1] = 24000</code>, <code>dp[1][2] = 6000</code>, <code>dp[2][3] = 9000</code>. Length 3: <code>dp[0][2] = 14000</code> (split after 0), <code>dp[1][3] = 12000</code> (split after 2). Length 4: <code>dp[0][3] = 26000</code>, split after matrix 2: <code>(A(BC))D</code>.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-2" aria-label="Drill 2 done"><div><p><strong>Masks by hand.</strong> With 5 cities, write in binary and decimal: the set {0, 2}; {0, 1, 4}; the full set. For each, list the masks it is computed from in the TSP DP.</p>
+		<details class="recall"><summary>Check your answers</summary><div class="a">{0,2} = <code>00101</code> = 5, from 1 ({0}). {0,1,4} = <code>10011</code> = 19, from 17 (<code>10001</code>, without 1) and 3 (<code>00011</code>, without 4). Full = <code>11111</code> = 31, from 29, 27, 23 and 15.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-3" aria-label="Drill 3 done"><div><p><strong>Blank file, twenty minutes.</strong> Write the TSP DP from memory. Test it on the 4-city matrix in § 3 (answer 80), on 2 cities, and on 1 city.</p></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-4" aria-label="Drill 4 done"><div><p><strong>Blank file, fifteen minutes.</strong> Read a tree as <code>n</code> and <code>n−1</code> edges from standard input, build adjacency lists, and print both the maximum independent set and the diameter. Test a single node, a path of 4, and a star of 5.</p>
+		<details class="recall"><summary>Expected answers</summary><div class="a">Single node: MIS 1, diameter 0. Path of 4: MIS 2, diameter 3. Star of 5 (one centre, four leaves): MIS 4, diameter 2.</div></details></div></li>
+		<li><input type="checkbox" class="check" data-k="drill-5" aria-label="Drill 5 done"><div><p><strong>Explain it.</strong> In five sentences, explain why TSP over 16 cities is hopeless by brute force but fine with a bitmask DP. Use the words “order” and “set”.</p></div></li>
+	</ol>
+
+	<h2><span class="section-no">§ 9</span>Problems</h2>
+	<p>Contest-oriented and hard; expect several to take more than one sitting. The DP Contest's problems are all worth 100 points, so their level tag is my estimate. CSES's “Dynamic Programming” and “Tree Algorithms” sections are the other spine of this list. Write the recipe on paper first, every time.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th></th><th>Problem</th><th>Where</th><th>Level</th><th>Why it's here</th></tr></thead>
+		<tbody>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-516" aria-label="Done"></td><td><a href="https://leetcode.com/problems/longest-palindromic-subsequence/">516. Longest Palindromic Subsequence</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>The gentlest interval DP.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1674" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1674">Subordinates</a></td><td>CSES</td><td><span class="tag easy">Easy</span></td><td>The simplest tree DP: subtree sizes.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1131" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1131">Tree Diameter</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>§ 4: return depth, record the bend.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-dp_p" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/dp/tasks/dp_p">DP Contest P. Independent Set</a></td><td>AtCoder</td><td><span class="tag medium">100 pts</span></td><td>Take/skip per node, but counting colourings.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-337" aria-label="Done"></td><td><a href="https://leetcode.com/problems/house-robber-iii/">337. House Robber III</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Lesson 25's robber, on a binary tree.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1130" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1130">Tree Matching</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>Two values per node, a subtler transition.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-dp_l" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/dp/tasks/dp_l">DP Contest L. Deque</a></td><td>AtCoder</td><td><span class="tag medium">100 pts</span></td><td>Two-player game as interval DP.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1097" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1097">Removal Game</a></td><td>CSES</td><td><span class="tag medium">Medium</span></td><td>The same game, <code>n = 5000</code>.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-dp_n" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/dp/tasks/dp_n">DP Contest N. Slimes</a></td><td>AtCoder</td><td><span class="tag medium">100 pts</span></td><td>Matrix chain with a different join cost.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-1039" aria-label="Done"></td><td><a href="https://leetcode.com/problems/minimum-score-triangulation-of-polygon/">1039. Minimum Score Triangulation of Polygon</a></td><td>LeetCode</td><td><span class="tag medium">Medium</span></td><td>Interval DP on a polygon's vertices.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-dp_o" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/dp/tasks/dp_o">DP Contest O. Matching</a></td><td>AtCoder</td><td><span class="tag medium">100 pts</span></td><td>Bitmask DP where the mask is “women used”.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1690" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1690">Hamiltonian Flights</a></td><td>CSES</td><td><span class="tag hard">Hard</span></td><td>§ 3, counting paths, <code>n = 20</code>.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1132" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1132">Tree Distances I</a></td><td>CSES</td><td><span class="tag hard">Hard</span></td><td>Rerooting: an answer for every node.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:ac-dp_s" aria-label="Done"></td><td><a href="https://atcoder.jp/contests/dp/tasks/dp_s">DP Contest S. Digit Sum</a></td><td>AtCoder</td><td><span class="tag hard">100 pts</span></td><td>§ 5, alone.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:lc-312" aria-label="Done"></td><td><a href="https://leetcode.com/problems/burst-balloons/">312. Burst Balloons</a></td><td>LeetCode</td><td><span class="tag hard">Hard</span></td><td>The last-step trick.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cf-1114D" aria-label="Done"></td><td><a href="https://codeforces.com/problemset/problem/1114/D">1114D. Flood Fill</a></td><td>Codeforces</td><td><span class="tag hard">1900</span></td><td>Interval DP after compressing runs.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-1653" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/1653">Elevator Rides</a></td><td>CSES</td><td><span class="tag hard">Hard</span></td><td>Bitmask DP storing a pair per mask.</td></tr>
+			<tr><td><input type="checkbox" class="check" data-k="p:cses-2220" aria-label="Done"></td><td><a href="https://cses.fi/problemset/task/2220">Counting Numbers</a></td><td>CSES</td><td><span class="tag hard">Hard</span></td><td>Digit DP where leading zeros matter.</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2><span class="section-no">§ 10</span>Go deeper</h2>
+	<ul>
+		<li><a href="https://cses.fi/book/book.pdf"><em>Competitive Programmer's Handbook</em></a> — §10.5 “Dynamic programming” (bitmasks: permutations into subsets), §14.2 “Diameter” and §14.3 “All longest paths” (rerooting).</li>
+		<li><a href="https://usaco.guide/gold/dp-bitmasks">USACO Guide — Bitmask DP</a>, <a href="https://usaco.guide/gold/dp-trees">DP on Trees</a> and <a href="https://usaco.guide/plat/range-dp">Range DP</a>. Graded problem lists for each technique.</li>
+		<li><a href="https://atcoder.jp/contests/dp">AtCoder Educational DP Contest</a>. Finish all 26. P–Z here are the bridge from this lesson to real contests.</li>
+	</ul>
+
+	<label class="complete"><input type="checkbox" class="check" data-k="complete"> I've read this lesson and done the drills.</label>
+
+	<nav class="pager" aria-label="Lessons">
+		<a class="prev" href="26-dp-2d.html"><small>Previous</small>26 · DP II: grids, LCS, knapsack</a>
+		<a class="next" href="28-greedy.html"><small>Next</small>28 · Greedy algorithms</a>
+	</nav>
+</article>
+</main>
+
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/viz.js"></script>
+<script>
+(function () {
+	// site.css forces text-anchor: middle on viz text, which beats the attribute; restate it inline
+	const textFn = Viz.Scene.prototype.text;
+	Viz.Scene.prototype.text = function (...a) {
+		const node = textFn.apply(this, a);
+		node.style.textAnchor = (a[4] && a[4].anchor) || 'middle';
+		return node;
+	};
+	const nums = (s) => String(s).trim().split(/[\s,]+/).filter(Boolean).map(Number);
+
+	/* ---------- viz 1: matrix chain, filled by length ---------- */
+	function traceChain(input) {
+		const dims = nums(input);
+		if (dims.length < 3 || dims.length > 7 || dims.some((x) => !Number.isInteger(x) || x < 1 || x > 99))
+			throw new Error('3 to 7 dimensions from 1 to 99 (that is 2 to 6 matrices). e.g. 10 30 5 60');
+		const n = dims.length - 1;
+		const dp = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? 0 : null)));
+		const split = Array.from({ length: n }, () => Array(n).fill(null));
+		const S = [];
+		const snap = (line, note, extra = {}) => S.push({ dims, n, dp: dp.map((r) => r.slice()), line, note, cur: null, k: null, reads: [], ...extra });
+		snap(4, `${n} matrices; matrix <code>i</code> is <code>dims[i] × dims[i+1]</code>. The diagonal <code>dp[i][i] = 0</code>: a single matrix costs nothing. Only <code>i ≤ j</code> is used, so the table is a triangle.`, { vars: { n } });
+		for (let len = 2; len <= n; len++) {
+			for (let i = 0; i + len - 1 < n; i++) {
+				const j = i + len - 1;
+				for (let k = i; k < j; k++) {
+					const join = dims[i] * dims[k + 1] * dims[j + 1];
+					const cost = dp[i][k] + dp[k + 1][j] + join;
+					const better = dp[i][j] == null || cost < dp[i][j];
+					const before = dp[i][j];
+					if (better) { dp[i][j] = cost; split[i][j] = k; }
+					snap(12, `Length ${len}, cell (${i}, ${j}), split after matrix <b>${k}</b>: (A${i}…A${k})(A${k + 1}…A${j}). Blocks cost ${dp[i][k]} + ${dp[k + 1][j]}, joining a ${dims[i]}×${dims[k + 1]} with a ${dims[k + 1]}×${dims[j + 1]} costs ${join}. Total <b>${cost}</b>${before == null ? '.' : better ? `, better than ${before}.` : `, not better than ${dp[i][j]}.`}`,
+						{ cur: [i, j], k, reads: [[i, k], [k + 1, j]], better, vars: { len, i, j, k, cost } });
+				}
+			}
+		}
+		const paren = (i, j) => (i === j ? `A${i}` : `(${paren(i, split[i][j])}${paren(split[i][j] + 1, j)})`);
+		const p = paren(0, n - 1);
+		snap(16, `The whole chain is the top-right cell: <b>${dp[0][n - 1]}</b> multiplications, bracketed as <code>${n === 1 ? p : p.slice(1, -1)}</code>. Every cell read only shorter intervals, all filled earlier.`, { final: true, vars: { answer: dp[0][n - 1] } });
+		return S;
+	}
+
+	function renderChain(s, st) {
+		const n = st.n, w = 64, h = 40, g = 4, x0 = 60, y0 = 110;
+		const X = (j) => x0 + j * (w + g), Y = (i) => y0 + i * (h + g);
+		const on = (i, j) => st.reads.some(([p, q]) => p === i && q === j);
+		// the matrices themselves, aligned with the columns
+		for (let m = 0; m < n; m++) {
+			const inL = st.cur && m >= st.cur[0] && m <= st.k, inR = st.cur && m > st.k && m <= st.cur[1];
+			s.cell('m:' + m, X(m) + 8, 20, 'A' + m, { w: w - 16, h: 30, size: 13, fill: inL || inR ? 'blueWash' : 'paper', stroke: inL || inR ? 'blue' : 'ink', weight: 600 });
+			s.text('md:' + m, X(m) + w / 2, 64, `${st.dims[m]}×${st.dims[m + 1]}`, { size: 11, fill: 'muted' });
+		}
+		if (st.cur) {
+			const xs = X(st.k + 1) - g / 2;
+			s.edge('split', xs, 12, xs, 58, { color: 'red', sw: 2, dash: '4 3' });
+		}
+		for (let j = 0; j < n; j++) s.text('hj:' + j, X(j) + w / 2, y0 - 12, 'j=' + j, { size: 11, fill: 'muted' });
+		for (let i = 0; i < n; i++) {
+			s.text('hi:' + i, x0 - 10, Y(i) + h / 2, 'i=' + i, { size: 11, fill: 'muted', anchor: 'end' });
+			for (let j = i; j < n; j++) {
+				const v = st.dp[i][j];
+				let style = {};
+				if (st.final && i === 0 && j === n - 1) style = { fill: 'greenWash', stroke: 'green', color: 'green', sw: 2, weight: 600 };
+				else if (st.cur && st.cur[0] === i && st.cur[1] === j) style = { fill: 'mark', sw: 2 };
+				else if (on(i, j)) style = { fill: 'blueWash', stroke: 'blue' };
+				else if (v == null) style = { fill: 'wash', stroke: 'rule' };
+				else if (i === j) style = { color: 'muted' };
+				s.cell(`c:${i}:${j}`, X(j), Y(i), v == null ? '' : v, { w, h, size: 13, ...style });
+			}
+		}
+	}
+
+	Viz.player('#viz-interval', {
+		width: 520, height: 400,
+		label: 'Matrix-chain multiplication: the table filled by increasing interval length',
+		code: `
+func matrixChain(dims []int) int {
+	n := len(dims) - 1
+	dp := table(n, n)
+	// dp[i][i] = 0
+	for length := 2; length <= n; length++ {
+		for i := 0; i+length-1 < n; i++ {
+			j := i + length - 1
+			dp[i][j] = inf
+			for k := i; k < j; k++ {
+				cost := dp[i][k] + dp[k+1][j] +
+					dims[i]*dims[k+1]*dims[j+1]
+				dp[i][j] = min(dp[i][j], cost)
+			}
+		}
+	}
+	return dp[0][n-1]
+}`,
+		input: { label: 'Dimensions (n matrices need n+1 numbers)', value: '30 35 15 5 10 20' },
+		build: traceChain,
+		render: renderChain,
+	});
+
+	/* ---------- viz 2: TSP over subsets, masks in binary ---------- */
+	function traceTSP(input) {
+		const rows = String(input).split(';').map((r) => nums(r));
+		const n = rows.length;
+		if (n < 3 || n > 5 || rows.some((r) => r.length !== n || r.some((x) => !Number.isInteger(x) || x < 0 || x > 99)))
+			throw new Error('A square distance matrix, 3 to 5 cities, rows separated by ; and numbers 0 to 99. e.g. 0 1 2; 1 0 3; 2 3 0');
+		const d = rows, full = (1 << n) - 1, INF = Infinity;
+		const dp = Array.from({ length: 1 << n }, () => Array(n).fill(null));
+		const bin = (m) => m.toString(2).padStart(n, '0');
+		const S = [];
+		const snap = (line, note, extra = {}) => S.push({ d, n, dp: dp.map((r) => r.slice()), line, note, mask: null, v: null, reads: [], best: null, tour: null, ...extra });
+		dp[1][0] = 0;
+		snap(16, `Rows are sets of visited cities, written in binary: bit <code>v</code> (from the right) is city <code>v</code>. Every tour starts at city 0, so only sets containing 0 appear. Base case: <code>dp[${bin(1)}][0] = 0</code>.`, { mask: 1, v: 0, vars: { n } });
+		for (let mask = 3; mask <= full; mask += 2) {
+			for (let v = 1; v < n; v++) {
+				if (!(mask & (1 << v))) continue;
+				const prev = mask ^ (1 << v);
+				let best = INF, bu = null;
+				const reads = [];
+				for (let u = 0; u < n; u++) {
+					if (!(prev & (1 << u)) || dp[prev][u] == null || dp[prev][u] === INF) continue;
+					reads.push([prev, u]);
+					if (dp[prev][u] + d[u][v] < best) { best = dp[prev][u] + d[u][v]; bu = u; }
+				}
+				dp[mask][v] = best;
+				const opts = reads.map(([, u]) => `from ${u}: ${dp[prev][u]} + ${d[u][v]}`).join(', ');
+				snap(25, `<code>dp[${bin(mask)}][${v}]</code>: the set without city ${v} is <code>${bin(prev)}</code>, a smaller number, so its row is done. ${opts}. Best: <b>${best}</b>${reads.length > 1 ? `, arriving from ${bu}` : ''}.`,
+					{ mask, v, reads, best: [prev, bu], vars: { mask: bin(mask), v, prev: bin(prev) } });
+			}
+		}
+		let best = INF, bv = null;
+		const reads = [];
+		for (let v = 1; v < n; v++) { reads.push([full, v]); if (dp[full][v] + d[v][0] < best) { best = dp[full][v] + d[v][0]; bv = v; } }
+		// rebuild the tour by walking back through the table
+		const tour = [0];
+		let m = full, v = bv;
+		while (v !== 0) {
+			tour.push(v);
+			const prev = m ^ (1 << v);
+			let nu = null;
+			for (let u = 0; u < n; u++) if (prev & (1 << u) && dp[prev][u] != null && dp[prev][u] + d[u][v] === dp[m][v]) { nu = u; break; }
+			m = prev; v = nu;
+		}
+		tour.push(0);
+		tour.reverse();
+		snap(31, `All cities visited (<code>${bin(full)}</code>). Close the loop: ${reads.map(([, v]) => `${dp[full][v]} + ${d[v][0]}`).join(', ')}. Shortest tour: <b>${best}</b>, ${tour.join(' → ')}.`, { mask: full, reads, best: [full, bv], tour, vars: { answer: best } });
+		return S;
+	}
+
+	function renderTSP(s, st) {
+		const n = st.n, full = (1 << n) - 1;
+		const masks = [];
+		for (let m = 1; m <= full; m += 2) masks.push(m);
+		const bin = (m) => m.toString(2).padStart(n, '0');
+		// the cities, on a circle
+		// table geometry first: the graph sits centred above it
+		const x0 = 60, w = 40, h = 24, g = 3, y0 = 230;
+		const R = 78, gx = x0 + (n * (w + g)) / 2, gy = 108;
+		// uneven angles for 4 cities, so the two diagonals' weight labels don't collide
+		const deg = n === 4 ? [0, 100, 200, 285] : Array.from({ length: n }, (_, v) => (360 * v) / n);
+		const P = deg.map((a) => ({ x: gx + R * Math.sin((a * Math.PI) / 180), y: gy - R * Math.cos((a * Math.PI) / 180) }));
+		const tourEdges = new Set();
+		if (st.tour) for (let k = 0; k + 1 < st.tour.length; k++) tourEdges.add([st.tour[k], st.tour[k + 1]].sort().join('-'));
+		for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) {
+			const key = a + '-' + b;
+			const live = st.best && st.best[1] != null && st.v != null && ((st.best[1] === a && st.v === b) || (st.best[1] === b && st.v === a));
+			const t = tourEdges.has(key);
+			s.edge('ge:' + key, P[a].x, P[a].y, P[b].x, P[b].y, { r1: 15, r2: 15, color: t ? 'green' : live ? 'blue' : 'rule', sw: t || live ? 2.4 : 1, label: st.d[a][b], labelColor: t ? 'green' : live ? 'blue' : 'muted' });
+		}
+		for (let v = 0; v < n; v++) {
+			const inSet = st.mask != null && st.mask & (1 << v);
+			let style = {};
+			if (st.tour) style = { fill: 'greenWash', stroke: 'green', color: 'green' };
+			else if (st.v === v) style = { fill: 'mark', sw: 2 };
+			else if (inSet) style = { fill: 'blueWash', stroke: 'blue' };
+			s.node('city:' + v, P[v].x, P[v].y, v, { r: 15, size: 14, ...style });
+		}
+		// the table: one row per mask containing city 0
+		for (let v = 0; v < n; v++) s.text('hv:' + v, x0 + v * (w + g) + w / 2, y0 - 12, 'v=' + v, { size: 11, fill: st.v === v ? 'ink' : 'muted' });
+		masks.forEach((m, r) => {
+			const y = y0 + r * (h + g);
+			const cur = st.mask === m;
+			s.text('hm:' + m, x0 - 8, y + h / 2, bin(m), { size: 12, mono: true, anchor: 'end', fill: cur ? 'ink' : 'muted', weight: cur ? 600 : 400 });
+			for (let v = 0; v < n; v++) {
+				const valid = m & (1 << v) && (v !== 0 || m === 1);
+				const val = st.dp[m][v];
+				let style = {};
+				const read = st.reads.some(([pm, pu]) => pm === m && pu === v);
+				const win = st.best && st.best[0] === m && st.best[1] === v;
+				if (!valid) style = { fill: 'wash', stroke: 'rule', color: 'muted' };
+				else if (st.tour && m === full && win) style = { fill: 'greenWash', stroke: 'green', color: 'green', sw: 2, weight: 600 };
+				else if (cur && st.v === v) style = { fill: 'mark', sw: 2 };
+				else if (win) style = { fill: 'blueWash', stroke: 'blue', sw: 2 };
+				else if (read) style = { fill: 'blueWash', stroke: 'blue' };
+				else if (val == null) style = { fill: 'paper', stroke: 'rule' };
+				s.cell(`t:${m}:${v}`, x0 + v * (w + g), y, !valid ? '·' : val == null ? '' : val === Infinity ? '∞' : val, { w, h, size: 12, ...style });
+			}
+		});
+	}
+
+	Viz.player('#viz-tsp', {
+		width: 300, height: 700,
+		label: 'Travelling salesman over subsets: one row per set of visited cities',
+		code: `
+// odd masks: city 0 always visited
+for mask := 3; mask <= full; mask += 2 {
+	for v := 1; v < n; v++ {
+		if mask&(1<<v) == 0 {
+			continue
+		}
+		prev := mask ^ 1<<v
+		for u := range n {
+			if prev&(1<<u) != 0 {
+				dp[mask][v] = min(dp[mask][v],
+					dp[prev][u]+d[u][v])
+			}
+		}
+	}
+}
+// close the loop
+for v := 1; v < n; v++ {
+	best = min(best, dp[full][v]+d[v][0])
+}`,
+		input: { label: 'Distance matrix, rows separated by ;', value: '0 10 15 20; 10 0 35 25; 15 35 0 30; 20 25 30 0' },
+		build: (inp) => traceTSP(inp).map((st) => ({ ...st, line: st.line === 16 ? 1 : st.line === 25 ? [10, 11] : 18 })),
+		render: renderTSP,
+	});
+
+	/* ---------- viz 3: maximum independent set on a tree, bottom-up ---------- */
+	function traceMIS(input) {
+		const par = nums(input);
+		const n = par.length + 1;
+		if (n < 2 || n > 10 || par.some((p, k) => !Number.isInteger(p) || p < 1 || p > k + 1))
+			throw new Error('The parent of node 2, of node 3, … (1 to 9 numbers). Each parent must be a smaller node number. e.g. 1 1 2 2');
+		const kids = Array.from({ length: n + 1 }, () => []);
+		par.forEach((p, k) => kids[p].push(k + 2));
+		// layout: leaves get consecutive slots, a parent sits over its children
+		const pos = {};
+		let slot = 0, maxDepth = 0;
+		(function place(v, depth) {
+			maxDepth = Math.max(maxDepth, depth);
+			if (!kids[v].length) { pos[v] = { x: slot++, y: depth }; return; }
+			kids[v].forEach((c) => place(c, depth + 1));
+			pos[v] = { x: (pos[kids[v][0]].x + pos[kids[v][kids[v].length - 1]].x) / 2, y: depth };
+		})(1, 0);
+		const take = {}, skip = {}, S = [];
+		const snap = (line, note, extra = {}) => S.push({ n, kids, pos, slots: slot, take: { ...take }, skip: { ...skip }, line, note, cur: null, chosen: null, ...extra });
+		snap(2, `Each node will get two numbers: <code>take</code> (best in its subtree with it picked) and <code>skip</code> (best with it not picked). A node can be computed only after its children, so we go bottom-up: post-order.`, { vars: { nodes: n } });
+		(function dfs(v) {
+			kids[v].forEach(dfs);
+			take[v] = 1 + kids[v].reduce((a, c) => a + skip[c], 0);
+			skip[v] = kids[v].reduce((a, c) => a + Math.max(take[c], skip[c]), 0);
+			const note = kids[v].length
+				? `Node ${v}, children ${kids[v].join(', ')} done. <b>take</b> = 1 + their skips = 1 + ${kids[v].map((c) => skip[c]).join(' + ')} = ${take[v]}. <b>skip</b> = each child's better value = ${kids[v].map((c) => Math.max(take[c], skip[c])).join(' + ')} = ${skip[v]}.`
+				: `Node ${v} is a leaf: take = 1 (just itself), skip = 0.`;
+			snap(kids[v].length ? [10, 11] : 13, note, { cur: v, vars: { v, take: take[v], skip: skip[v] } });
+		})(1);
+		const chosen = new Set();
+		(function pick(v, parentTaken) {
+			const t = !parentTaken && take[v] >= skip[v];
+			if (t) chosen.add(v);
+			kids[v].forEach((c) => pick(c, t));
+		})(1, false);
+		snap([16, 17], `The root's answer is <code>max(${take[1]}, ${skip[1]})</code> = <b>${Math.max(take[1], skip[1])}</b>. Walking back down (take a node if its parent wasn't taken and taking is at least as good) gives one such set: {${[...chosen].sort((a, b) => a - b).join(', ')}}.`, { chosen: [...chosen], vars: { answer: Math.max(take[1], skip[1]) } });
+		return S;
+	}
+
+	function renderMIS(s, st) {
+		const sx = 64, sy = 78, x0 = 40, y0 = 40;
+		const P = (v) => ({ x: x0 + st.pos[v].x * sx, y: y0 + st.pos[v].y * sy });
+		const isKid = (v) => st.cur != null && st.kids[st.cur].includes(v);
+		for (let v = 1; v <= st.n; v++) st.kids[v].forEach((c) => {
+			const a = P(v), b = P(c);
+			s.edge(`e:${c}`, a.x, a.y, b.x, b.y, { r1: 17, r2: 17, color: isKid(c) ? 'blue' : 'ink', sw: isKid(c) ? 2 : 1.1, arrow: isKid(c) });
+		});
+		for (let v = 1; v <= st.n; v++) {
+			const p = P(v), done = st.take[v] != null;
+			let style = {};
+			if (st.chosen) style = st.chosen.includes(v) ? { fill: 'greenWash', stroke: 'green', color: 'green', sw: 2, weight: 600 } : { fill: 'wash', stroke: 'rule', color: 'muted' };
+			else if (st.cur === v) style = { fill: 'mark', sw: 2 };
+			else if (isKid(v)) style = { fill: 'blueWash', stroke: 'blue' };
+			else if (!done) style = { fill: 'wash', stroke: 'rule', color: 'muted' };
+			s.node('n:' + v, p.x, p.y, v, { r: 17, size: 14, ...style });
+			if (done) {
+				const hot = st.cur === v || isKid(v);
+				s.cell('t:' + v, p.x - 23, p.y + 21, st.take[v], { w: 22, h: 18, size: 11, fill: hot ? 'paper' : 'paper', stroke: hot ? 'ink' : 'rule', color: 'ink' });
+				s.cell('s:' + v, p.x + 1, p.y + 21, st.skip[v], { w: 22, h: 18, size: 11, fill: 'paper', stroke: hot ? 'ink' : 'rule', color: 'muted' });
+			}
+		}
+		s.text('legend', x0 - 20, y0 + (Math.max(...Object.values(st.pos).map((q) => q.y)) + 1) * sy - 4, 'under each node: take | skip', { size: 11, fill: 'muted', anchor: 'start' });
+	}
+
+	Viz.player('#viz-tree', {
+		width: 560, height: 360,
+		label: 'Maximum independent set on a tree, computed bottom-up from the children',
+		code: `
+func dfs(v, parent int) (take, skip int) {
+	take, skip = 1, 0
+	for _, c := range adj[v] {
+		if c == parent {
+			continue
+		}
+		ct, cs := dfs(c, v)
+		// v taken: children skipped
+		// v skipped: children choose
+		take += cs
+		skip += max(ct, cs)
+	}
+	return take, skip
+}
+// answer
+t, s := dfs(root, -1)
+return max(t, s)`,
+		input: { label: 'Parent of node 2, 3, 4, …', value: '1 1 2 2 3 6 6' },
+		build: traceMIS,
+		render: renderMIS,
+	});
+})();
+</script>
+</body>
+</html>
