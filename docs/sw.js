@@ -25,7 +25,7 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
 	const url = new URL(e.request.url);
-	if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.endsWith(LIST)) return;
+	if (e.request.method !== 'GET' || !url.href.startsWith(registration.scope) || url.pathname.endsWith(LIST)) return;
 	e.respondWith(
 		(async () => {
 			let cached = await caches.match(e.request, { ignoreSearch: true });
