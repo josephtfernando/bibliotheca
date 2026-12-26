@@ -28,7 +28,9 @@ self.addEventListener('fetch', (e) => {
 	if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.endsWith(LIST)) return;
 	e.respondWith(
 		(async () => {
-			const cached = await caches.match(e.request, { ignoreSearch: true });
+			let cached = await caches.match(e.request, { ignoreSearch: true });
+			// some servers redirect index.html to its folder, and browsers refuse a redirected response for a page load
+			if (cached?.redirected) cached = new Response(cached.body, { headers: cached.headers });
 			const fresh = fetch(e.request)
 				.then(async (res) => {
 					if (res.ok) {

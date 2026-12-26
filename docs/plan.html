@@ -5,31 +5,33 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>The plan — Bibliotheca</title>
 <meta name="description" content="Twenty-six weeks, about 28 hours a week: DSA, Go, backend, distributed systems, ML, LLMs and agents, in parallel.">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#ebebe9">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
-<link rel="preload" href="assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/css/inhouse.css">
 <link rel="stylesheet" href="assets/css/site.css">
+<script src="assets/js/mode.js"></script>
 <style>
-	.weeks { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--ink); }
-	.weeks > li { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 1rem; padding: 1.1rem 0.4rem; border-bottom: 1px solid var(--rule); margin: 0; transition: background 0.3s var(--ease); }
-	.weeks > li.phase-start { border-top: 1px solid var(--ink); }
-	.weeks .wk { font-family: var(--sans); font-size: 0.78rem; color: var(--muted); line-height: 1.4; }
-	.weeks .wk b { display: block; font-family: var(--serif); font-variation-settings: 'STYL' 0; font-weight: 350; font-size: 1.6rem; color: var(--ink); line-height: 1.1; }
-	.weeks dl { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 0.25rem 1rem; margin: 0; font-size: 0.95rem; }
-	.weeks dt { font-family: var(--sans); font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); padding-top: 0.3rem; }
+	.weeks { list-style: none; padding: 0; margin: 0; }
+	.weeks > li { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 1rem; padding: 1.125rem 1.25rem; margin: 0; border-radius: var(--iu-r-slab); }
+	.weeks > li + li:not(.phase-start, .current, .current + li) { box-shadow: 0 -1px var(--rule); border-radius: 0; }
+	.weeks > li.phase-start { margin-top: 1.75rem; }
+	.weeks .wk { font-size: var(--iu-t-sm); color: var(--muted); line-height: 1.4; }
+	.weeks .wk b { display: block; font-weight: 500; font-size: var(--iu-t-h2); color: var(--ink); line-height: 1.2; font-variant-numeric: tabular-nums; }
+	.weeks dl { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 0.25rem 1rem; margin: 0; font-size: var(--iu-t-body); }
+	.weeks dt { font-size: var(--iu-t-sm); color: var(--muted); padding-top: 0.1rem; }
 	.weeks dd { margin: 0; }
-	.weeks .ph { font-family: var(--sans); font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink); margin-bottom: 0.5rem; display: block; }
-	.weeks li.current { background: var(--mark); }
-	.weeks li.current .wk::after { content: 'This week'; display: block; color: var(--ink); margin-top: 0.3rem; }
+	.weeks .ph { font-size: var(--iu-t-title); font-weight: 500; margin-bottom: 0.5rem; display: block; }
+	.weeks li.current { background: var(--paper); }
+	.weeks li.current .wk::after { content: 'This week'; display: block; color: var(--ink); font-weight: 500; margin-top: 0.3rem; }
 	.weeks li.past { opacity: 0.55; }
-	@media (max-width: 40rem) { .weeks > li { grid-template-columns: 1fr; gap: 0.4rem; } .weeks .wk b { display: inline; margin-right: 0.5rem; } .weeks dl { grid-template-columns: 1fr; } .weeks dt { padding-top: 0.5rem; } }
+	@media (max-width: 40rem) { .weeks > li { grid-template-columns: minmax(0, 1fr); gap: 0.4rem; padding-inline: 0.75rem; } .weeks .wk b { display: inline; margin-right: 0.5rem; } .weeks dl { grid-template-columns: minmax(0, 1fr); } .weeks dt { padding-top: 0.5rem; } }
 </style>
 </head>
 <body data-page="plan">
 <header class="site-head"><div class="inner">
-	<a class="wordmark" href="index.html">Bibliotheca <span>— a library for one</span></a>
+	<a class="wordmark" href="index.html">Bibliotheca <span>a library for one</span></a>
 	<nav aria-label="Primary"><a href="index.html">Library</a><a href="plan.html" aria-current="page">The plan</a><a href="dsa/index.html">DSA</a><a href="courses/index.html">Courses</a></nav>
 </div></header>
 
@@ -126,7 +128,7 @@
 		const li = document.createElement('li');
 		li.dataset.planWeek = w;
 		if (ph.from === w) li.classList.add('phase-start');
-		li.innerHTML = `<div class="wk"><b>${w}</b>${fmt(from)} – ${fmt(to)}</div><div>${ph.from === w ? `<span class="ph">Phase · ${ph.name}</span>` : ''}<dl><dt>DSA</dt><dd>${dsa}</dd><dt>Main</dt><dd>${main}</dd><dt>Secondary</dt><dd>${sec}</dd><dt>Build</dt><dd>${build}</dd></dl></div>`;
+		li.innerHTML = `<div class="wk"><b>${w}</b>${fmt(from)} – ${fmt(to)}</div><div>${ph.from === w ? `<span class="ph">${ph.name}</span>` : ''}<dl><dt>DSA</dt><dd>${dsa}</dd><dt>Main</dt><dd>${main}</dd><dt>Secondary</dt><dd>${sec}</dd><dt>Build</dt><dd>${build}</dd></dl></div>`;
 		ol.append(li);
 	});
 	Plan.mark();

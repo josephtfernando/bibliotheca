@@ -5,16 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Dynamic programming I: memo &amp; tables — Bibliotheca</title>
 <meta name="description" content="Dynamic programming from first principles: repeated subproblems, memoisation, bottom-up tables, and a five-step recipe. Stairs, house robber, coin change and LIS in Go, with step-through animations.">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#ebebe9">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../assets/icon-180.png">
-<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/inhouse.css">
 <link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/mode.js"></script>
 </head>
 <body data-page="dsa/25-dp-intro">
 <header class="site-head"><div class="inner">
-	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<a class="wordmark" href="../index.html">Bibliotheca <span>a library for one</span></a>
 	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
 </div></header>
 
@@ -38,13 +39,13 @@
 	<figure>
 		<svg class="illus draw" viewBox="0 0 620 236" aria-labelledby="fig1">
 			<title id="fig1">The calls made by fib(5). The second fib(3) and the second fib(2) redo work already done, and are drawn in red.</title>
-			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round">
-				<line x1="377.4" y1="27.3" x2="242.6" y2="62.7"/><line x1="402.6" y1="27.3" x2="537.4" y2="62.7" stroke="#c8102e"/><line x1="218.5" y1="72.0" x2="161.5" y2="102.0"/><line x1="241.5" y1="72.0" x2="298.5" y2="102.0" stroke="#c8102e"/><line x1="138.5" y1="114.0" x2="81.5" y2="144.0"/><line x1="159.0" y1="117.4" x2="181.0" y2="140.6"/><line x1="61.0" y1="159.4" x2="39.0" y2="182.6"/><line x1="79.0" y1="159.4" x2="101.0" y2="182.6"/><line x1="301.0" y1="117.4" x2="279.0" y2="140.6" stroke="#c8102e"/><line x1="319.0" y1="117.4" x2="341.0" y2="140.6" stroke="#c8102e"/><line x1="538.5" y1="72.0" x2="481.5" y2="102.0" stroke="#c8102e"/><line x1="559.0" y1="75.4" x2="581.0" y2="98.6" stroke="#c8102e"/><line x1="461.0" y1="117.4" x2="439.0" y2="140.6" stroke="#c8102e"/><line x1="479.0" y1="117.4" x2="501.0" y2="140.6" stroke="#c8102e"/>
-				<circle cx="390" cy="24" r="13"/><circle cx="230" cy="66" r="13"/><circle cx="150" cy="108" r="13"/><circle cx="70" cy="150" r="13"/><circle cx="30" cy="192" r="13"/><circle cx="110" cy="192" r="13"/><circle cx="190" cy="150" r="13"/><circle cx="310" cy="108" r="13" stroke="#c8102e"/><circle cx="270" cy="150" r="13" stroke="#c8102e"/><circle cx="350" cy="150" r="13" stroke="#c8102e"/><circle cx="550" cy="66" r="13" stroke="#c8102e"/><circle cx="470" cy="108" r="13" stroke="#c8102e"/><circle cx="430" cy="150" r="13" stroke="#c8102e"/><circle cx="510" cy="150" r="13" stroke="#c8102e"/><circle cx="590" cy="108" r="13" stroke="#c8102e"/>
+			<g fill="none" stroke="var(--ink)" stroke-width="1.2" stroke-linecap="round">
+				<line x1="377.4" y1="27.3" x2="242.6" y2="62.7"/><line x1="402.6" y1="27.3" x2="537.4" y2="62.7" stroke="var(--v-red)"/><line x1="218.5" y1="72.0" x2="161.5" y2="102.0"/><line x1="241.5" y1="72.0" x2="298.5" y2="102.0" stroke="var(--v-red)"/><line x1="138.5" y1="114.0" x2="81.5" y2="144.0"/><line x1="159.0" y1="117.4" x2="181.0" y2="140.6"/><line x1="61.0" y1="159.4" x2="39.0" y2="182.6"/><line x1="79.0" y1="159.4" x2="101.0" y2="182.6"/><line x1="301.0" y1="117.4" x2="279.0" y2="140.6" stroke="var(--v-red)"/><line x1="319.0" y1="117.4" x2="341.0" y2="140.6" stroke="var(--v-red)"/><line x1="538.5" y1="72.0" x2="481.5" y2="102.0" stroke="var(--v-red)"/><line x1="559.0" y1="75.4" x2="581.0" y2="98.6" stroke="var(--v-red)"/><line x1="461.0" y1="117.4" x2="439.0" y2="140.6" stroke="var(--v-red)"/><line x1="479.0" y1="117.4" x2="501.0" y2="140.6" stroke="var(--v-red)"/>
+				<circle cx="390" cy="24" r="13"/><circle cx="230" cy="66" r="13"/><circle cx="150" cy="108" r="13"/><circle cx="70" cy="150" r="13"/><circle cx="30" cy="192" r="13"/><circle cx="110" cy="192" r="13"/><circle cx="190" cy="150" r="13"/><circle cx="310" cy="108" r="13" stroke="var(--v-red)"/><circle cx="270" cy="150" r="13" stroke="var(--v-red)"/><circle cx="350" cy="150" r="13" stroke="var(--v-red)"/><circle cx="550" cy="66" r="13" stroke="var(--v-red)"/><circle cx="470" cy="108" r="13" stroke="var(--v-red)"/><circle cx="430" cy="150" r="13" stroke="var(--v-red)"/><circle cx="510" cy="150" r="13" stroke="var(--v-red)"/><circle cx="590" cy="108" r="13" stroke="var(--v-red)"/>
 			</g>
-			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif" text-anchor="middle">
-				<text x="390" y="28">5</text><text x="230" y="70">4</text><text x="150" y="112">3</text><text x="70" y="154">2</text><text x="30" y="196">1</text><text x="110" y="196">0</text><text x="190" y="154">1</text><text x="310" y="112" fill="#c8102e">2</text><text x="270" y="154" fill="#c8102e">1</text><text x="350" y="154" fill="#c8102e">0</text><text x="550" y="70" fill="#c8102e">3</text><text x="470" y="112" fill="#c8102e">2</text><text x="430" y="154" fill="#c8102e">1</text><text x="510" y="154" fill="#c8102e">0</text><text x="590" y="112" fill="#c8102e">1</text>
-				<text x="510" y="200" fill="#c8102e">fib(3), again</text>
+			<g font-size="11" fill="var(--muted)" text-anchor="middle">
+				<text x="390" y="28">5</text><text x="230" y="70">4</text><text x="150" y="112">3</text><text x="70" y="154">2</text><text x="30" y="196">1</text><text x="110" y="196">0</text><text x="190" y="154">1</text><text x="310" y="112" fill="var(--v-red)">2</text><text x="270" y="154" fill="var(--v-red)">1</text><text x="350" y="154" fill="var(--v-red)">0</text><text x="550" y="70" fill="var(--v-red)">3</text><text x="470" y="112" fill="var(--v-red)">2</text><text x="430" y="154" fill="var(--v-red)">1</text><text x="510" y="154" fill="var(--v-red)">0</text><text x="590" y="112" fill="var(--v-red)">1</text>
+				<text x="510" y="200" fill="var(--v-red)">fib(3), again</text>
 				<text x="310" y="228">8 of the 15 calls (red) repeat work that was already done</text>
 			</g>
 		</svg>

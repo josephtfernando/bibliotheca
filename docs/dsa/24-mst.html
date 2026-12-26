@@ -5,16 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Minimum spanning trees — Bibliotheca</title>
 <meta name="description" content="Minimum spanning trees from first principles: Kruskal with union–find, Prim with a heap, and the cut property that makes greedy work. In Go, with step-through animations.">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#ebebe9">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../assets/icon-180.png">
-<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/inhouse.css">
 <link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/mode.js"></script>
 </head>
 <body data-page="dsa/24-mst">
 <header class="site-head"><div class="inner">
-	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<a class="wordmark" href="../index.html">Bibliotheca <span>a library for one</span></a>
 	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
 </div></header>
 
@@ -35,20 +36,20 @@
 	<figure>
 		<svg class="illus draw" viewBox="0 0 440 200" aria-labelledby="fig1">
 			<title id="fig1">Five towns and seven possible cables; four of them, in blue, connect everything for a total of 10</title>
-			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round">
+			<g fill="none" stroke="var(--ink)" stroke-width="1.2" stroke-linecap="round">
 				<line x1="150" y1="45" x2="150" y2="155" stroke-width="1"/>
-				<line x1="55" y1="106" x2="135" y2="164" stroke="#0000ee" stroke-width="2"/>
-				<line x1="165" y1="34" x2="275" y2="56" stroke="#0000ee" stroke-width="2"/>
+				<line x1="55" y1="106" x2="135" y2="164" stroke="var(--v-blue)" stroke-width="2"/>
+				<line x1="165" y1="34" x2="275" y2="56" stroke="var(--v-blue)" stroke-width="2"/>
 				<line x1="164" y1="163" x2="277" y2="67" stroke-width="1"/>
 				<line x1="165" y1="168" x2="385" y2="132" stroke-width="1"/>
-				<line x1="303" y1="68" x2="387" y2="122" stroke="#0000ee" stroke-width="2"/>
-				<line x1="55" y1="94" x2="135" y2="36" stroke="#0000ee" stroke-width="2"/>
+				<line x1="303" y1="68" x2="387" y2="122" stroke="var(--v-blue)" stroke-width="2"/>
+				<line x1="55" y1="94" x2="135" y2="36" stroke="var(--v-blue)" stroke-width="2"/>
 				<circle cx="40" cy="100" r="15"/><circle cx="150" cy="30" r="15"/><circle cx="150" cy="170" r="15"/><circle cx="290" cy="60" r="15"/><circle cx="400" cy="130" r="15"/>
 			</g>
-			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif" text-anchor="middle">
-				<text x="82" y="56" fill="#0000ee">4</text><text x="82" y="150" fill="#0000ee">2</text><text x="160" y="104">5</text>
-				<text x="222" y="34" fill="#0000ee">3</text><text x="232" y="130">6</text><text x="280" y="164">7</text><text x="358" y="86" fill="#0000ee">1</text>
-				<text x="400" y="170" fill="#0000ee">total 10</text>
+			<g font-size="11" fill="var(--muted)" text-anchor="middle">
+				<text x="82" y="56" fill="var(--v-blue)">4</text><text x="82" y="150" fill="var(--v-blue)">2</text><text x="160" y="104">5</text>
+				<text x="222" y="34" fill="var(--v-blue)">3</text><text x="232" y="130">6</text><text x="280" y="164">7</text><text x="358" y="86" fill="var(--v-blue)">1</text>
+				<text x="400" y="170" fill="var(--v-blue)">total 10</text>
 			</g>
 		</svg>
 		<figcaption>Fig. 1 — Seven possible cables. The blue four connect all five towns for 10, the least possible.</figcaption>

@@ -5,16 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Arrays, slices &amp; memory — Bibliotheca</title>
 <meta name="description" content="Arrays from the memory up: contiguous storage, indexing as address arithmetic, Go slice headers, append and capacity doubling, aliasing, 2D slices, in-place reversal and rotation. In Go, with step-through animations.">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#ebebe9">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../assets/icon-180.png">
-<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/inhouse.css">
 <link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/mode.js"></script>
 </head>
 <body data-page="dsa/02-arrays">
 <header class="site-head"><div class="inner">
-	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<a class="wordmark" href="../index.html">Bibliotheca <span>a library for one</span></a>
 	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
 </div></header>
 
@@ -36,17 +37,17 @@
 	<figure>
 		<svg class="illus draw" viewBox="0 30 470 160" aria-labelledby="fig1">
 			<title id="fig1">Six 8-byte slots side by side at addresses 1000, 1008, up to 1040; the slot for index 3 is found at 1000 plus 3 times 8</title>
-			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+			<g fill="none" stroke="var(--ink)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
 				<path d="M40 70 L430 70 L430 120 L40 120 Z"/>
 				<path d="M105 70 L105 120"/><path d="M170 70 L170 120"/><path d="M235 70 L235 120"/><path d="M300 70 L300 120"/><path d="M365 70 L365 120"/>
-				<path d="M237 72 L298 72 L298 118 L237 118 Z" stroke="#0000ee" stroke-width="1.6"/>
-				<path d="M40 140 C80 158 200 160 262 126" stroke="#0000ee"/><path d="M252 128 L264 124 L259 136" stroke="#0000ee"/>
+				<path d="M237 72 L298 72 L298 118 L237 118 Z" stroke="var(--v-blue)" stroke-width="1.6"/>
+				<path d="M40 140 C80 158 200 160 262 126" stroke="var(--v-blue)"/><path d="M252 128 L264 124 L259 136" stroke="var(--v-blue)"/>
 			</g>
-			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif" text-anchor="middle">
-				<text x="72" y="99" fill="#141414">a[0]</text><text x="137" y="99" fill="#141414">a[1]</text><text x="202" y="99" fill="#141414">a[2]</text>
-				<text x="267" y="99" fill="#0000ee">a[3]</text><text x="332" y="99" fill="#141414">a[4]</text><text x="397" y="99" fill="#141414">a[5]</text>
+			<g font-size="11" fill="var(--muted)" text-anchor="middle">
+				<text x="72" y="99" fill="var(--ink)">a[0]</text><text x="137" y="99" fill="var(--ink)">a[1]</text><text x="202" y="99" fill="var(--ink)">a[2]</text>
+				<text x="267" y="99" fill="var(--v-blue)">a[3]</text><text x="332" y="99" fill="var(--ink)">a[4]</text><text x="397" y="99" fill="var(--ink)">a[5]</text>
 				<text x="40" y="62">1000</text><text x="105" y="62">1008</text><text x="170" y="62">1016</text><text x="235" y="62">1024</text><text x="300" y="62">1032</text><text x="365" y="62">1040</text>
-				<text x="150" y="176" fill="#0000ee">base + 3 × 8 = 1000 + 24 = 1024</text>
+				<text x="150" y="176" fill="var(--v-blue)">base + 3 × 8 = 1000 + 24 = 1024</text>
 			</g>
 		</svg>
 		<figcaption>Fig. 1 — An array of six <code>int</code>s. The address of any element is one multiply and one add away.</figcaption>

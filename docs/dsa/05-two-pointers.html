@@ -5,16 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Two pointers — Bibliotheca</title>
 <meta name="description" content="Two pointers from first principles: walking in from both ends of a sorted array, read/write pointers that work in place, fast and slow pointers, and merging sorted arrays. In Go, with step-through animations.">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#ebebe9">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../assets/icon-180.png">
-<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/inhouse.css">
 <link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/mode.js"></script>
 </head>
 <body data-page="dsa/05-two-pointers">
 <header class="site-head"><div class="inner">
-	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<a class="wordmark" href="../index.html">Bibliotheca <span>a library for one</span></a>
 	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
 </div></header>
 
@@ -36,24 +37,24 @@
 	<figure>
 		<svg class="illus draw" viewBox="0 0 460 232" aria-labelledby="fig1">
 			<title id="fig1">Opposite-end pointers i and j walk toward each other; same-direction pointers w and r both walk right</title>
-			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+			<g fill="none" stroke="var(--ink)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
 				<rect x="90" y="22" width="44" height="36" rx="3"/><rect x="140" y="22" width="44" height="36" rx="3"/><rect x="190" y="22" width="44" height="36" rx="3"/>
 				<rect x="240" y="22" width="44" height="36" rx="3"/><rect x="290" y="22" width="44" height="36" rx="3"/><rect x="340" y="22" width="44" height="36" rx="3"/>
-				<path d="M112 68 Q137 90 162 68" stroke="#0000ee"/><path d="M155 70 L162 68 L161 75" stroke="#0000ee"/>
-				<path d="M362 68 Q337 90 312 68" stroke="#c8102e"/><path d="M319 70 L312 68 L313 75" stroke="#c8102e"/>
+				<path d="M112 68 Q137 90 162 68" stroke="var(--v-blue)"/><path d="M155 70 L162 68 L161 75" stroke="var(--v-blue)"/>
+				<path d="M362 68 Q337 90 312 68" stroke="var(--v-red)"/><path d="M319 70 L312 68 L313 75" stroke="var(--v-red)"/>
 				<rect x="90" y="140" width="44" height="36" rx="3"/><rect x="140" y="140" width="44" height="36" rx="3"/><rect x="190" y="140" width="44" height="36" rx="3"/>
 				<rect x="240" y="140" width="44" height="36" rx="3"/><rect x="290" y="140" width="44" height="36" rx="3"/><rect x="340" y="140" width="44" height="36" rx="3"/>
-				<path d="M90 132 L90 126 L184 126 L184 132" stroke="#12784a"/>
-				<path d="M212 186 Q237 208 262 186" stroke="#0000ee"/><path d="M255 188 L262 186 L261 193" stroke="#0000ee"/>
-				<path d="M312 186 Q337 208 362 186" stroke="#c8102e"/><path d="M355 188 L362 186 L361 193" stroke="#c8102e"/>
+				<path d="M90 132 L90 126 L184 126 L184 132" stroke="var(--v-green)"/>
+				<path d="M212 186 Q237 208 262 186" stroke="var(--v-blue)"/><path d="M255 188 L262 186 L261 193" stroke="var(--v-blue)"/>
+				<path d="M312 186 Q337 208 362 186" stroke="var(--v-red)"/><path d="M355 188 L362 186 L361 193" stroke="var(--v-red)"/>
 			</g>
-			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif">
+			<g font-size="11" fill="var(--muted)">
 				<text x="80" y="36" text-anchor="end">opposite</text><text x="80" y="50" text-anchor="end">ends</text>
-				<text x="112" y="104" text-anchor="middle" fill="#0000ee">i →</text><text x="362" y="104" text-anchor="middle" fill="#c8102e">← j</text>
+				<text x="112" y="104" text-anchor="middle" fill="var(--v-blue)">i →</text><text x="362" y="104" text-anchor="middle" fill="var(--v-red)">← j</text>
 				<text x="237" y="104" text-anchor="middle">they meet: all pairs settled</text>
 				<text x="80" y="154" text-anchor="end">same</text><text x="80" y="168" text-anchor="end">direction</text>
-				<text x="137" y="120" text-anchor="middle" fill="#12784a">kept</text>
-				<text x="212" y="224" text-anchor="middle" fill="#0000ee">w writes</text><text x="312" y="224" text-anchor="middle" fill="#c8102e">r reads</text>
+				<text x="137" y="120" text-anchor="middle" fill="var(--v-green)">kept</text>
+				<text x="212" y="224" text-anchor="middle" fill="var(--v-blue)">w writes</text><text x="312" y="224" text-anchor="middle" fill="var(--v-red)">r reads</text>
 			</g>
 		</svg>
 		<figcaption>Fig. 1 — The two shapes of the pattern. Top: start at both ends and close in. Bottom: both start at the left; a fast reader runs ahead of a slow writer.</figcaption>

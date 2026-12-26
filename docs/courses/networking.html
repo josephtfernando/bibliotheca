@@ -5,16 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Networking — Bibliotheca</title>
 <meta name="description" content="The networking course: the layer stack, HTTP, DNS, sockets, UDP and TCP, with Kurose and Ross and Beej's Guide, practised in Go.">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#ebebe9">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../assets/icon-180.png">
-<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/inhouse.css">
 <link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/mode.js"></script>
 </head>
 <body data-page="courses/networking">
 <header class="site-head"><div class="inner">
-	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<a class="wordmark" href="../index.html">Bibliotheca <span>a library for one</span></a>
 	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="../dsa/index.html">DSA</a><a href="index.html" aria-current="page">Courses</a></nav>
 </div></header>
 
@@ -44,20 +45,20 @@
 	<figure>
 		<svg class="illus draw" viewBox="0 0 420 230" aria-labelledby="fig1">
 			<title id="fig1">A packet goes down the five layers of the sending host, across a link to a router that handles only the bottom three layers, then up the five layers of the receiving host.</title>
-			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+			<g fill="none" stroke="var(--ink)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
 				<rect x="10" y="20" width="100" height="26"/><rect x="10" y="46" width="100" height="26"/><rect x="10" y="72" width="100" height="26"/><rect x="10" y="98" width="100" height="26"/><rect x="10" y="124" width="100" height="26"/>
 				<rect x="160" y="72" width="100" height="26"/><rect x="160" y="98" width="100" height="26"/><rect x="160" y="124" width="100" height="26"/>
 				<rect x="310" y="20" width="100" height="26"/><rect x="310" y="46" width="100" height="26"/><rect x="310" y="72" width="100" height="26"/><rect x="310" y="98" width="100" height="26"/><rect x="310" y="124" width="100" height="26"/>
-				<polyline points="100,33 100,166 228,166 228,85 250,85 250,166 395,166 395,33" stroke="#0000ee" stroke-width="1.6"/>
-				<path d="M390 41 L 395 31 L 400 41" stroke="#0000ee" stroke-width="1.6"/>
+				<polyline points="100,33 100,166 228,166 228,85 250,85 250,166 395,166 395,33" stroke="var(--v-blue)" stroke-width="1.6"/>
+				<path d="M390 41 L 395 31 L 400 41" stroke="var(--v-blue)" stroke-width="1.6"/>
 			</g>
-			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif">
+			<g font-size="11" fill="var(--muted)">
 				<text x="16" y="37">application</text><text x="16" y="63">transport</text><text x="16" y="89">network</text><text x="16" y="115">link</text><text x="16" y="141">physical</text>
-				<text x="166" y="89" fill="#757575">network</text><text x="166" y="115">link</text><text x="166" y="141">physical</text>
+				<text x="166" y="89" fill="var(--muted)">network</text><text x="166" y="115">link</text><text x="166" y="141">physical</text>
 				<text x="316" y="37">application</text><text x="316" y="63">transport</text><text x="316" y="89">network</text><text x="316" y="115">link</text><text x="316" y="141">physical</text>
 				<text x="60" y="14" text-anchor="middle">your laptop</text><text x="210" y="64" text-anchor="middle">router</text><text x="360" y="14" text-anchor="middle">server</text>
-				<text x="210" y="190" text-anchor="middle" fill="#0000ee">each layer wraps the one above in its own header;</text>
-				<text x="210" y="206" text-anchor="middle" fill="#0000ee">a router opens the packet only down to the IP header</text>
+				<text x="210" y="190" text-anchor="middle" fill="var(--v-blue)">each layer wraps the one above in its own header;</text>
+				<text x="210" y="206" text-anchor="middle" fill="var(--v-blue)">a router opens the packet only down to the IP header</text>
 			</g>
 		</svg>
 		<figcaption>Fig. 1 — The layer stack and a packet's journey. Down the sender's stack, hop by hop through routers that read only the network layer, and up the receiver's stack.</figcaption>

@@ -5,16 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Go — Bibliotheca</title>
 <meta name="description" content="The Go course: eight weeks from following tutorials to writing tested, concurrent Go servers from a blank file. Modules, hand-written projects and resources.">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#ebebe9">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../assets/icon-180.png">
-<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/inhouse.css">
 <link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/mode.js"></script>
 </head>
 <body data-page="courses/go">
 <header class="site-head"><div class="inner">
-	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<a class="wordmark" href="../index.html">Bibliotheca <span>a library for one</span></a>
 	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="../dsa/index.html">DSA</a><a href="index.html" aria-current="page">Courses</a></nav>
 </div></header>
 
@@ -47,19 +48,19 @@
 	<figure>
 		<svg class="illus draw" viewBox="0 0 420 230" aria-labelledby="fig1">
 			<title id="fig1">Three goroutines send into one channel; main receives. An unbuffered send waits until the receiver takes the value.</title>
-			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+			<g fill="none" stroke="var(--ink)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
 				<circle cx="36" cy="50" r="20"/><circle cx="36" cy="110" r="20"/><circle cx="36" cy="170" r="20"/>
 				<path d="M56 54 C 90 62, 110 90, 138 104"/><path d="M56 110 L 138 110"/><path d="M56 166 C 90 158, 110 130, 138 116"/>
 				<path d="M130 100 L 140 106 L 132 114"/>
-				<rect x="142" y="90" width="132" height="40" rx="20" stroke="#0000ee"/>
-				<line x1="175" y1="94" x2="175" y2="126" stroke="#0000ee"/><line x1="208" y1="94" x2="208" y2="126" stroke="#0000ee"/><line x1="241" y1="94" x2="241" y2="126" stroke="#0000ee"/>
+				<rect x="142" y="90" width="132" height="40" rx="20" stroke="var(--v-blue)"/>
+				<line x1="175" y1="94" x2="175" y2="126" stroke="var(--v-blue)"/><line x1="208" y1="94" x2="208" y2="126" stroke="var(--v-blue)"/><line x1="241" y1="94" x2="241" y2="126" stroke="var(--v-blue)"/>
 				<path d="M278 110 L 356 110"/><path d="M348 104 L 358 110 L 348 116"/>
 				<circle cx="382" cy="110" r="22"/>
 			</g>
-			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif">
+			<g font-size="11" fill="var(--muted)">
 				<text x="36" y="54" text-anchor="middle">G1</text><text x="36" y="114" text-anchor="middle">G2</text><text x="36" y="174" text-anchor="middle">G3</text>
 				<text x="382" y="114" text-anchor="middle">main</text>
-				<text x="208" y="80" text-anchor="middle" fill="#0000ee">chan int</text>
+				<text x="208" y="80" text-anchor="middle" fill="var(--v-blue)">chan int</text>
 				<text x="84" y="44">ch &lt;- v</text><text x="290" y="100">v := &lt;-ch</text>
 				<text x="208" y="150" text-anchor="middle">the slots are the buffer</text>
 				<text x="208" y="166" text-anchor="middle">unbuffered: a send waits for a receive</text>

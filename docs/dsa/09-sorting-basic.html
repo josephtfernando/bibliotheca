@@ -5,16 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Elementary sorts — Bibliotheca</title>
 <meta name="description" content="Bubble, selection and insertion sort from first principles: their invariants, why they are O(n²), stability, when insertion sort wins, and sorting in Go with slices.Sort and custom comparators. With step-through animations.">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#ebebe9">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../assets/icon-180.png">
-<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/inhouse.css">
 <link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/mode.js"></script>
 </head>
 <body data-page="dsa/09-sorting-basic">
 <header class="site-head"><div class="inner">
-	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<a class="wordmark" href="../index.html">Bibliotheca <span>a library for one</span></a>
 	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
 </div></header>
 
@@ -35,23 +36,23 @@
 	<figure>
 		<svg class="illus draw" viewBox="0 0 460 196" aria-labelledby="fig1">
 			<title id="fig1">Insertion sort with cards: the sorted part holds 2, 5, 7; the next card, 4, is lifted and slides in after 2</title>
-			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+			<g fill="none" stroke="var(--ink)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
 				<rect x="60" y="96" width="40" height="56" rx="4"/><rect x="108" y="96" width="40" height="56" rx="4"/><rect x="156" y="96" width="40" height="56" rx="4"/>
-				<rect x="204" y="20" width="40" height="56" rx="4" stroke="#0000ee"/>
+				<rect x="204" y="20" width="40" height="56" rx="4" stroke="var(--v-blue)"/>
 				<rect x="252" y="96" width="40" height="56" rx="4"/><rect x="300" y="96" width="40" height="56" rx="4"/><rect x="348" y="96" width="40" height="56" rx="4"/>
-				<path d="M204 44 Q132 40 104 88" stroke="#c8102e"/><path d="M101 80 L104 88 L110 82" stroke="#c8102e"/>
-				<path d="M60 164 L60 170 L196 170 L196 164" stroke="#12784a"/>
-				<path d="M136 86 L150 86" stroke="#141414"/><path d="M146 82 L150 86 L146 90"/>
+				<path d="M204 44 Q132 40 104 88" stroke="var(--v-red)"/><path d="M101 80 L104 88 L110 82" stroke="var(--v-red)"/>
+				<path d="M60 164 L60 170 L196 170 L196 164" stroke="var(--v-green)"/>
+				<path d="M136 86 L150 86" stroke="var(--ink)"/><path d="M146 82 L150 86 L146 90"/>
 				<path d="M184 86 L198 86"/><path d="M194 82 L198 86 L194 90"/>
 			</g>
-			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif" text-anchor="middle">
+			<g font-size="11" fill="var(--muted)" text-anchor="middle">
 				<text x="80" y="128">2</text><text x="128" y="128">5</text><text x="176" y="128">7</text>
-				<text x="224" y="52" fill="#0000ee">4</text>
+				<text x="224" y="52" fill="var(--v-blue)">4</text>
 				<text x="272" y="128">9</text><text x="320" y="128">1</text><text x="368" y="128">6</text>
-				<text x="290" y="44" fill="#0000ee">next card</text>
-				<text x="128" y="188" fill="#12784a">sorted so far</text>
+				<text x="290" y="44" fill="var(--v-blue)">next card</text>
+				<text x="128" y="188" fill="var(--v-green)">sorted so far</text>
 				<text x="320" y="176">not looked at yet</text>
-				<text x="40" y="30" text-anchor="start" fill="#c8102e">slides in</text><text x="40" y="44" text-anchor="start" fill="#c8102e">after 2</text>
+				<text x="40" y="30" text-anchor="start" fill="var(--v-red)">slides in</text><text x="40" y="44" text-anchor="start" fill="var(--v-red)">after 2</text>
 			</g>
 		</svg>
 		<figcaption>Fig. 1 — The 4 is lifted out. The 7 and the 5 each move one place right to make room, and the 4 drops into the gap after the 2. The sorted part is now one card longer.</figcaption>

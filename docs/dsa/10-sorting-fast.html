@@ -5,16 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Merge sort, quicksort &amp; counting sort — Bibliotheca</title>
 <meta name="description" content="Divide and conquer sorting: merge sort, quicksort with Lomuto partition, counting sort, the n log n lower bound, and what Go's slices.Sort really does. In Go, with step-through animations.">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#ebebe9">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../assets/icon-180.png">
-<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/inhouse.css">
 <link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/mode.js"></script>
 </head>
 <body data-page="dsa/10-sorting-fast">
 <header class="site-head"><div class="inner">
-	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<a class="wordmark" href="../index.html">Bibliotheca <span>a library for one</span></a>
 	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
 </div></header>
 
@@ -36,7 +37,7 @@
 	<figure>
 		<svg class="illus draw" viewBox="0 0 640 232" aria-labelledby="fig1">
 			<title id="fig1">The recursion tree of merge sort on 8 items: 3 levels of merging, 8 items of work on each level</title>
-			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round">
+			<g fill="none" stroke="var(--ink)" stroke-width="1.2" stroke-linecap="round">
 				<rect x="90" y="20" width="480" height="24" rx="3"/>
 				<rect x="90" y="70" width="235" height="24" rx="3"/><rect x="335" y="70" width="235" height="24" rx="3"/>
 				<rect x="90" y="120" width="112.5" height="24" rx="3"/><rect x="212.5" y="120" width="112.5" height="24" rx="3"/><rect x="335" y="120" width="112.5" height="24" rx="3"/><rect x="457.5" y="120" width="112.5" height="24" rx="3"/>
@@ -46,14 +47,14 @@
 				<line x1="207.5" y1="94" x2="146.25" y2="120"/><line x1="207.5" y1="94" x2="268.75" y2="120"/><line x1="452.5" y1="94" x2="391.25" y2="120"/><line x1="452.5" y1="94" x2="513.75" y2="120"/>
 				<line x1="146.25" y1="144" x2="115.6" y2="170"/><line x1="146.25" y1="144" x2="176.9" y2="170"/><line x1="268.75" y1="144" x2="238.1" y2="170"/><line x1="268.75" y1="144" x2="299.4" y2="170"/>
 				<line x1="391.25" y1="144" x2="360.6" y2="170"/><line x1="391.25" y1="144" x2="421.9" y2="170"/><line x1="513.75" y1="144" x2="483.1" y2="170"/><line x1="513.75" y1="144" x2="544.4" y2="170"/>
-				<path d="M600 22 L606 22 L606 144 L600 144" stroke="#0000ee"/>
+				<path d="M600 22 L606 22 L606 144 L600 144" stroke="var(--v-blue)"/>
 			</g>
-			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif">
+			<g font-size="11" fill="var(--muted)">
 				<text x="80" y="36" text-anchor="end">level 0</text><text x="80" y="86" text-anchor="end">level 1</text><text x="80" y="136" text-anchor="end">level 2</text><text x="80" y="186" text-anchor="end">level 3</text>
 				<text x="330" y="36" text-anchor="middle">8 items</text><text x="207.5" y="86" text-anchor="middle">4</text><text x="452.5" y="86" text-anchor="middle">4</text>
 				<text x="146.25" y="136" text-anchor="middle">2</text><text x="268.75" y="136" text-anchor="middle">2</text><text x="391.25" y="136" text-anchor="middle">2</text><text x="513.75" y="136" text-anchor="middle">2</text>
 				<text x="115.6" y="186" text-anchor="middle">1</text><text x="176.9" y="186" text-anchor="middle">1</text><text x="238.1" y="186" text-anchor="middle">1</text><text x="299.4" y="186" text-anchor="middle">1</text><text x="360.6" y="186" text-anchor="middle">1</text><text x="421.9" y="186" text-anchor="middle">1</text><text x="483.1" y="186" text-anchor="middle">1</text><text x="544.4" y="186" text-anchor="middle">1</text>
-				<text x="612" y="80" fill="#0000ee">3 levels,</text><text x="612" y="94" fill="#0000ee">8 work</text><text x="612" y="108" fill="#0000ee">each</text>
+				<text x="612" y="80" fill="var(--v-blue)">3 levels,</text><text x="612" y="94" fill="var(--v-blue)">8 work</text><text x="612" y="108" fill="var(--v-blue)">each</text>
 				<text x="330" y="222" text-anchor="middle">merging every level touches all n items once: n × log₂ n = 8 × 3 = 24</text>
 			</g>
 		</svg>
@@ -66,7 +67,7 @@
 	<p>Split in half, solve both halves, combine in linear time: that is always <code>O(n log n)</code>. You will meet the same tree in segment trees, in counting inversions, and in the analysis of quicksort.</p></div>
 
 	<h2><span class="section-no">§ 2</span>Watch merge sort</h2>
-	<p>Each row is one level of the recursion tree. A split moves a piece down a row; a merge moves items back up, smallest first. The boxes are keyed by the item, not the position, so you can follow one number all the way through. Front-of-pile comparisons are outlined: <span style="color:#0000ee">blue</span> for the left half, <span style="color:#c8102e">red</span> for the right.</p>
+	<p>Each row is one level of the recursion tree. A split moves a piece down a row; a merge moves items back up, smallest first. The boxes are keyed by the item, not the position, so you can follow one number all the way through. Front-of-pile comparisons are outlined: <span style="color:var(--v-blue)">blue</span> for the left half, <span style="color:var(--v-red)">red</span> for the right.</p>
 	<div id="viz-merge"></div>
 	<p>Count the moves on any single row: every item goes up exactly once per level. That is the <code>n</code> per level from Fig. 1, made visible.</p>
 

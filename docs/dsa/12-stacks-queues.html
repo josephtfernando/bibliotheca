@@ -5,16 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Stacks &amp; queues — Bibliotheca</title>
 <meta name="description" content="Stacks and queues in Go: slices as stacks, queues with a head index or a ring buffer, why q = q[1:] can hold on to memory, matching brackets, postfix evaluation, a BFS preview, and a queue made from two stacks. With step-through animations.">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#ebebe9">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../assets/icon-180.png">
-<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/inhouse.css">
 <link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/mode.js"></script>
 </head>
 <body data-page="dsa/12-stacks-queues">
 <header class="site-head"><div class="inner">
-	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<a class="wordmark" href="../index.html">Bibliotheca <span>a library for one</span></a>
 	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
 </div></header>
 
@@ -36,24 +37,24 @@
 	<figure>
 		<svg class="illus draw" viewBox="0 0 640 206" aria-labelledby="fig1">
 			<title id="fig1">A stack of plates, pushed and popped at the top; a queue of people, joining at the back and leaving at the front</title>
-			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+			<g fill="none" stroke="var(--ink)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
 				<line x1="50" y1="168" x2="210" y2="168"/>
 				<rect x="70" y="152" width="120" height="14" rx="7"/><rect x="70" y="134" width="120" height="14" rx="7"/><rect x="70" y="116" width="120" height="14" rx="7"/><rect x="70" y="98" width="120" height="14" rx="7"/>
-				<line x1="110" y1="34" x2="110" y2="88" stroke="#0000ee"/><polyline points="105,81 110,88 115,81" stroke="#0000ee"/>
-				<line x1="150" y1="88" x2="150" y2="34" stroke="#0000ee"/><polyline points="145,41 150,34 155,41" stroke="#0000ee"/>
+				<line x1="110" y1="34" x2="110" y2="88" stroke="var(--v-blue)"/><polyline points="105,81 110,88 115,81" stroke="var(--v-blue)"/>
+				<line x1="150" y1="88" x2="150" y2="34" stroke="var(--v-blue)"/><polyline points="145,41 150,34 155,41" stroke="var(--v-blue)"/>
 				<rect x="324" y="82" width="22" height="86" rx="2"/>
 				<circle cx="384" cy="104" r="11"/><line x1="384" y1="115" x2="384" y2="152"/><line x1="384" y1="152" x2="376" y2="168"/><line x1="384" y1="152" x2="392" y2="168"/>
 				<circle cx="430" cy="104" r="11"/><line x1="430" y1="115" x2="430" y2="152"/><line x1="430" y1="152" x2="422" y2="168"/><line x1="430" y1="152" x2="438" y2="168"/>
 				<circle cx="476" cy="104" r="11"/><line x1="476" y1="115" x2="476" y2="152"/><line x1="476" y1="152" x2="468" y2="168"/><line x1="476" y1="152" x2="484" y2="168"/>
 				<circle cx="522" cy="104" r="11"/><line x1="522" y1="115" x2="522" y2="152"/><line x1="522" y1="152" x2="514" y2="168"/><line x1="522" y1="152" x2="530" y2="168"/>
-				<line x1="380" y1="62" x2="336" y2="62" stroke="#c8102e"/><polyline points="343,57 336,62 343,67" stroke="#c8102e"/>
-				<line x1="612" y1="62" x2="540" y2="62" stroke="#0000ee"/><polyline points="547,57 540,62 547,67" stroke="#0000ee"/>
+				<line x1="380" y1="62" x2="336" y2="62" stroke="var(--v-red)"/><polyline points="343,57 336,62 343,67" stroke="var(--v-red)"/>
+				<line x1="612" y1="62" x2="540" y2="62" stroke="var(--v-blue)"/><polyline points="547,57 540,62 547,67" stroke="var(--v-blue)"/>
 			</g>
-			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif">
-				<text x="102" y="50" text-anchor="end" fill="#0000ee">push</text><text x="158" y="50" fill="#0000ee">pop</text>
+			<g font-size="11" fill="var(--muted)">
+				<text x="102" y="50" text-anchor="end" fill="var(--v-blue)">push</text><text x="158" y="50" fill="var(--v-blue)">pop</text>
 				<text x="130" y="28" text-anchor="middle">only the top</text>
 				<text x="130" y="192" text-anchor="middle">stack: last in, first out</text>
-				<text x="358" y="50" text-anchor="middle" fill="#c8102e">dequeue</text><text x="576" y="50" text-anchor="middle" fill="#0000ee">enqueue</text>
+				<text x="358" y="50" text-anchor="middle" fill="var(--v-red)">dequeue</text><text x="576" y="50" text-anchor="middle" fill="var(--v-blue)">enqueue</text>
 				<text x="384" y="184" text-anchor="middle">front</text><text x="522" y="184" text-anchor="middle">back</text>
 				<text x="453" y="202" text-anchor="middle">queue: first in, first out</text>
 			</g>

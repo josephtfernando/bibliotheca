@@ -5,16 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Data science — Bibliotheca</title>
 <meta name="description" content="An intermediate data science course in Python: pandas, cleaning, group-by, plotting, the statistics you need, and one real dataset analysed end to end.">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#ebebe9">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../assets/icon-180.png">
-<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/inhouse.css">
 <link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/mode.js"></script>
 </head>
 <body data-page="courses/data-science">
 <header class="site-head"><div class="inner">
-	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<a class="wordmark" href="../index.html">Bibliotheca <span>a library for one</span></a>
 	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="../dsa/index.html">DSA</a><a href="index.html" aria-current="page">Courses</a></nav>
 </div></header>
 
@@ -36,7 +37,7 @@
 	<figure>
 		<svg class="illus draw" viewBox="0 0 640 230" aria-labelledby="fig1">
 			<title id="fig1">The analysis loop: question, data, clean, model, communicate, and back to a sharper question</title>
-			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+			<g fill="none" stroke="var(--ink)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
 				<rect x="265" y="15" width="110" height="30" rx="3"/>
 				<rect x="475" y="80" width="110" height="30" rx="3"/>
 				<rect x="395" y="180" width="110" height="30" rx="3"/>
@@ -47,10 +48,10 @@
 				<line x1="395" y1="195" x2="245" y2="195"/><polyline points="253,191 245,195 253,199"/>
 				<line x1="170" y1="180" x2="120" y2="110"/><polyline points="127.9,114.2 120,110 121.4,118.8"/>
 			</g>
-			<g fill="none" stroke="#0000ee" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
+			<g fill="none" stroke="var(--v-blue)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
 				<line x1="140" y1="80" x2="265" y2="38"/><polyline points="258.7,44.3 265,38 256.1,36.7"/>
 			</g>
-			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif">
+			<g font-size="11" fill="var(--muted)">
 				<text x="320" y="34" text-anchor="middle">question</text>
 				<text x="530" y="99" text-anchor="middle">data</text>
 				<text x="450" y="199" text-anchor="middle">clean</text>
@@ -58,7 +59,7 @@
 				<text x="110" y="99" text-anchor="middle">communicate</text>
 				<text x="512" y="150">most of the hours</text>
 				<text x="320" y="118" text-anchor="middle">each pass sharpens the question</text>
-				<text x="20" y="40" fill="#0000ee">the answer raises a new question</text>
+				<text x="20" y="40" fill="var(--v-blue)">the answer raises a new question</text>
 			</g>
 		</svg>
 		<figcaption>Fig. 1 — The loop. Most of the time goes into cleaning; most of the value comes from the arrow back to the question.</figcaption>

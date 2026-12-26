@@ -5,16 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sliding window — Bibliotheca</title>
 <meta name="description" content="Sliding window from first principles: fixed-size windows, variable windows that grow and shrink, frequency maps, and the invariant that keeps them correct. In Go, with step-through animations.">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#ebebe9">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../assets/icon-180.png">
-<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/inhouse.css">
 <link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/mode.js"></script>
 </head>
 <body data-page="dsa/06-sliding-window">
 <header class="site-head"><div class="inner">
-	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<a class="wordmark" href="../index.html">Bibliotheca <span>a library for one</span></a>
 	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
 </div></header>
 
@@ -35,18 +36,18 @@
 	<figure>
 		<svg class="illus draw" viewBox="0 0 460 170" aria-labelledby="fig1">
 			<title id="fig1">A window over cells 1 to 3 slides right to cells 2 to 4: cell 1 leaves and is subtracted, cell 4 enters and is added</title>
-			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+			<g fill="none" stroke="var(--ink)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
 				<rect x="40" y="62" width="44" height="36" rx="3"/><rect x="90" y="62" width="44" height="36" rx="3"/><rect x="140" y="62" width="44" height="36" rx="3"/><rect x="190" y="62" width="44" height="36" rx="3"/>
 				<rect x="240" y="62" width="44" height="36" rx="3"/><rect x="290" y="62" width="44" height="36" rx="3"/><rect x="340" y="62" width="44" height="36" rx="3"/>
 				<rect x="82" y="54" width="160" height="52" rx="8" stroke-width="1"/>
-				<rect x="132" y="48" width="160" height="64" rx="9" stroke="#0000ee" stroke-width="1.6"/>
-				<path d="M112 58 L112 24" stroke="#c8102e"/><path d="M106 31 L112 24 L118 31" stroke="#c8102e"/>
-				<path d="M262 22 L262 56" stroke="#12784a"/><path d="M256 49 L262 56 L268 49" stroke="#12784a"/>
-				<path d="M82 128 L132 128" stroke="#0000ee"/><path d="M125 122 L132 128 L125 134" stroke="#0000ee"/>
+				<rect x="132" y="48" width="160" height="64" rx="9" stroke="var(--v-blue)" stroke-width="1.6"/>
+				<path d="M112 58 L112 24" stroke="var(--v-red)"/><path d="M106 31 L112 24 L118 31" stroke="var(--v-red)"/>
+				<path d="M262 22 L262 56" stroke="var(--v-green)"/><path d="M256 49 L262 56 L268 49" stroke="var(--v-green)"/>
+				<path d="M82 128 L132 128" stroke="var(--v-blue)"/><path d="M125 122 L132 128 L125 134" stroke="var(--v-blue)"/>
 			</g>
-			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif">
-				<text x="112" y="16" text-anchor="middle" fill="#c8102e">leaves: subtract</text>
-				<text x="262" y="16" text-anchor="middle" fill="#12784a">enters: add</text>
+			<g font-size="11" fill="var(--muted)">
+				<text x="112" y="16" text-anchor="middle" fill="var(--v-red)">leaves: subtract</text>
+				<text x="262" y="16" text-anchor="middle" fill="var(--v-green)">enters: add</text>
 				<text x="142" y="132" text-anchor="start">slide one place</text>
 				<text x="187" y="156" text-anchor="middle">cells 2 and 3 stay in: never touched</text>
 			</g>

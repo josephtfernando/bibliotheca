@@ -26,7 +26,7 @@
 	document.querySelectorAll('[data-plan-now]').forEach((el) => {
 		const n = now();
 		if (n.before)
-			el.innerHTML = `The plan begins on <strong>Monday 4 January 2027</strong> — ${n.days} day${n.days === 1 ? '' : 's'} from now. Use the time to set up Go and read <a href="${el.dataset.planNow}dsa/00-how-to-practice.html">How to practise</a>.`;
+			el.innerHTML = `The plan begins on <strong>Monday 4 January 2027</strong>, ${n.days} day${n.days === 1 ? '' : 's'} from now. Use the time to set up Go and read <a href="${el.dataset.planNow}dsa/00-how-to-practice.html">How to practise</a>.`;
 		else if (n.after) el.innerHTML = 'The 26 weeks are done. Review, ship, and write the next plan.';
 		else
 			el.innerHTML = `<strong>Week ${n.week} of ${WEEKS}</strong> · ${n.phase.name}. DSA lessons ${n.phase.dsa}; main track: ${n.phase.main}; this phase's build: ${n.phase.build}.`;

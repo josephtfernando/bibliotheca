@@ -21,37 +21,32 @@
 	const NS = 'http://www.w3.org/2000/svg';
 	const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
-	// resolved colours: tweening needs real hex values, not CSS variables
+	// names for the colours in site.css, so drawings follow light and dark mode
 	const C = {
-		ink: '#141414',
-		ink2: '#3d3d3d',
-		muted: '#8a8a8a',
-		rule: '#e7e5df',
-		wash: '#f7f6f2',
-		paper: '#ffffff',
-		mark: '#fff1a6',
-		blue: '#0000ee',
-		red: '#c8102e',
-		green: '#12784a',
-		amber: '#e8a200',
-		blueWash: '#e6e6fd',
-		redWash: '#fae3e6',
-		greenWash: '#e0f1e8',
-		amberWash: '#fdf1d2',
+		ink: 'var(--ink)',
+		ink2: 'var(--ink-2)',
+		muted: 'var(--muted)',
+		rule: 'var(--rule)',
+		wash: 'var(--wash)',
+		paper: 'var(--paper)',
+		mark: 'var(--mark)',
+		blue: 'var(--v-blue)',
+		red: 'var(--v-red)',
+		green: 'var(--v-green)',
+		amber: 'var(--v-amber)',
+		blueWash: 'var(--v-blue-wash)',
+		redWash: 'var(--v-red-wash)',
+		greenWash: 'var(--v-green-wash)',
+		amberWash: 'var(--v-amber-wash)',
 	};
 
 	const NUMERIC = new Set([
 		'x', 'y', 'cx', 'cy', 'r', 'rx', 'ry', 'width', 'height', 'x1', 'y1', 'x2', 'y2',
 		'opacity', 'stroke-width', 'font-size', 'tx', 'ty', 'scale', 'rotate',
 	]);
-	const COLOR = new Set(['fill', 'stroke']);
 	const TRANSFORM = new Set(['tx', 'ty', 'scale', 'rotate']);
 
 	const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-	const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-	const isHex = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
-	const mixHex = (a, b, t) =>
-		'#' + hex(a).map((x, i) => Math.round(x + (hex(b)[i] - x) * t).toString(16).padStart(2, '0')).join('');
 
 	let uid = 0;
 
@@ -120,6 +115,7 @@
 
 		end(duration) {
 			cancelAnimationFrame(this.raf);
+			this.svg.style.setProperty('--viz-dur', `${duration || 0}ms`);
 			const jobs = [];
 			for (const [key, rec] of this.map) {
 				if (!this.seen.has(key)) {
@@ -127,20 +123,20 @@
 					rec.target = { ...rec.cur, opacity: 0 };
 				}
 				const target = { opacity: 1, ...rec.target };
-				// non-tweenable attributes go on immediately
+				// everything but the numbers goes on immediately; site.css eases fill and stroke
 				for (const [a, v] of Object.entries(target)) {
-					if (!NUMERIC.has(a) && !COLOR.has(a)) {
+					if (!NUMERIC.has(a)) {
 						if (v === null || v === undefined || v === false) rec.node.removeAttribute(a);
 						else rec.node.setAttribute(a, v);
 					}
 				}
 				const from = {};
 				if (rec.fresh) {
-					for (const a of Object.keys(target)) if (NUMERIC.has(a) || COLOR.has(a)) from[a] = target[a];
+					for (const a of Object.keys(target)) if (NUMERIC.has(a)) from[a] = target[a];
 					from.opacity = 0;
 					rec.fresh = false;
 				} else {
-					for (const a of Object.keys(target)) if (NUMERIC.has(a) || COLOR.has(a)) from[a] = rec.cur[a] ?? target[a];
+					for (const a of Object.keys(target)) if (NUMERIC.has(a)) from[a] = rec.cur[a] ?? target[a];
 				}
 				jobs.push({ rec, from, to: target });
 			}
@@ -152,8 +148,7 @@
 							g = to[a];
 						let v;
 						if (typeof f === 'number' && typeof g === 'number') v = f + (g - f) * t;
-						else if (isHex(f) && isHex(g)) v = t >= 1 ? g : mixHex(f, g, t);
-						else v = t < 1 && COLOR.has(a) ? f : g;
+						else v = g;
 						out[a] = v;
 					}
 					rec.cur = { ...rec.cur, ...out };
@@ -217,7 +212,7 @@
 				'text',
 				{
 					x, y, 'font-size': size, fill: C[fill] || fill, 'font-weight': weight, 'text-anchor': anchor, opacity,
-					'font-family': mono ? 'Lettera Mono, ui-monospace, monospace' : null,
+					'font-family': mono ? 'var(--mono)' : null,
 					'font-style': italic ? 'italic' : null,
 				},
 				{ text: str }

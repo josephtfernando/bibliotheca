@@ -5,16 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Security — Bibliotheca</title>
 <meta name="description" content="The web security course: the trust boundary, injection, authentication, access control, XSS, CSRF and SSRF, learned by attacking PortSwigger labs and fixing your own Go code.">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#ebebe9">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../assets/icon-180.png">
-<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/inhouse.css">
 <link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/mode.js"></script>
 </head>
 <body data-page="courses/security">
 <header class="site-head"><div class="inner">
-	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<a class="wordmark" href="../index.html">Bibliotheca <span>a library for one</span></a>
 	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="../dsa/index.html">DSA</a><a href="index.html" aria-current="page">Courses</a></nav>
 </div></header>
 
@@ -44,22 +45,22 @@
 	<figure>
 		<svg class="illus draw" viewBox="0 0 420 250" aria-labelledby="fig1">
 			<title id="fig1">Untrusted inputs on the left cross a trust boundary into the service on the right. At the boundary, input is parsed, validated, authenticated and authorised.</title>
-			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+			<g fill="none" stroke="var(--ink)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
 				<rect x="10" y="22" width="110" height="28" rx="4"/><rect x="10" y="66" width="110" height="28" rx="4"/><rect x="10" y="110" width="110" height="28" rx="4"/><rect x="10" y="154" width="110" height="28" rx="4"/>
 				<path d="M120 36 L 186 98"/><path d="M120 80 L 186 104"/><path d="M120 124 L 186 110"/><path d="M120 168 L 186 116"/>
 				<rect x="186" y="84" width="54" height="46" rx="4"/>
 				<path d="M240 107 L 290 107"/><path d="M282 102 L 291 107 L 282 112"/>
 				<rect x="294" y="60" width="116" height="30" rx="4"/><rect x="294" y="124" width="116" height="30" rx="4"/>
 				<path d="M352 90 L 352 124"/>
-				<line x1="213" y1="12" x2="213" y2="84" stroke="#c8102e" stroke-width="1.6"/><line x1="213" y1="130" x2="213" y2="210" stroke="#c8102e" stroke-width="1.6"/>
+				<line x1="213" y1="12" x2="213" y2="84" stroke="var(--v-red)" stroke-width="1.6"/><line x1="213" y1="130" x2="213" y2="210" stroke="var(--v-red)" stroke-width="1.6"/>
 			</g>
-			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif">
+			<g font-size="11" fill="var(--muted)">
 				<text x="65" y="40" text-anchor="middle">browser</text><text x="65" y="84" text-anchor="middle">request body</text>
 				<text x="65" y="128" text-anchor="middle">uploaded file</text><text x="65" y="172" text-anchor="middle">model output</text>
 				<text x="213" y="104" text-anchor="middle">gate</text>
 				<text x="352" y="79" text-anchor="middle">handler, service</text><text x="352" y="143" text-anchor="middle">database</text>
 				<text x="10" y="206">untrusted</text><text x="410" y="206" text-anchor="end">trusted</text>
-				<text x="213" y="226" text-anchor="middle" fill="#c8102e">trust boundary</text>
+				<text x="213" y="226" text-anchor="middle" fill="var(--v-red)">trust boundary</text>
 				<text x="213" y="242" text-anchor="middle">parse · validate · authenticate · authorise</text>
 			</g>
 		</svg>

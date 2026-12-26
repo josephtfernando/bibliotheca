@@ -5,16 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bit manipulation — Bibliotheca</title>
 <meta name="description" content="Bit manipulation from first principles: binary as a row of switches, AND, OR, XOR, NOT and shifts, the x&amp;(x-1) and x&amp;-x tricks, XOR puzzles, subsets as masks, and math/bits in Go. With step-through animations.">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#ebebe9">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../assets/icon-180.png">
-<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/inhouse.css">
 <link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/mode.js"></script>
 </head>
 <body data-page="dsa/29-bits">
 <header class="site-head"><div class="inner">
-	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<a class="wordmark" href="../index.html">Bibliotheca <span>a library for one</span></a>
 	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
 </div></header>
 
@@ -35,7 +36,7 @@
 	<figure>
 		<svg class="illus draw" viewBox="84 12 432 138" aria-labelledby="fig1">
 			<title id="fig1">172 as eight switches worth 128, 64, 32, 16, 8, 4, 2, 1; the ones worth 128, 32, 8 and 4 are on</title>
-			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round">
+			<g fill="none" stroke="var(--ink)" stroke-width="1.2" stroke-linecap="round">
 				<rect x="142" y="40" width="40" height="40" rx="3"/><rect x="187" y="40" width="40" height="40" rx="3"/>
 				<rect x="232" y="40" width="40" height="40" rx="3"/><rect x="277" y="40" width="40" height="40" rx="3"/>
 				<rect x="322" y="40" width="40" height="40" rx="3"/><rect x="367" y="40" width="40" height="40" rx="3"/>
@@ -44,13 +45,13 @@
 				<line x1="342" y1="84" x2="342" y2="102"/><line x1="387" y1="84" x2="387" y2="102"/>
 				<line x1="162" y1="102" x2="387" y2="102"/>
 			</g>
-			<g fill="none" stroke="#0000ee" stroke-width="1.4">
+			<g fill="none" stroke="var(--v-blue)" stroke-width="1.4">
 				<circle cx="162" cy="60" r="9"/><circle cx="252" cy="60" r="9"/><circle cx="342" cy="60" r="9"/><circle cx="387" cy="60" r="9"/>
 			</g>
-			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif" text-anchor="middle">
+			<g font-size="11" fill="var(--muted)" text-anchor="middle">
 				<text x="162" y="30">128</text><text x="207" y="30">64</text><text x="252" y="30">32</text><text x="297" y="30">16</text>
 				<text x="342" y="30">8</text><text x="387" y="30">4</text><text x="432" y="30">2</text><text x="477" y="30">1</text>
-				<text x="274" y="122" fill="#0000ee">128 + 32 + 8 + 4 = 172</text>
+				<text x="274" y="122" fill="var(--v-blue)">128 + 32 + 8 + 4 = 172</text>
 				<text x="130" y="64" text-anchor="end">on/off:</text>
 				<text x="320" y="142">binary 1010 1100</text>
 			</g>

@@ -5,16 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Backend — Bibliotheca</title>
 <meta name="description" content="The backend course: HTTP, net/http, SQL and PostgreSQL, auth, testing and Docker, in Go. Four weeks, a real REST service written by hand.">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#ebebe9">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../assets/icon-180.png">
-<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/inhouse.css">
 <link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/mode.js"></script>
 </head>
 <body data-page="courses/backend">
 <header class="site-head"><div class="inner">
-	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<a class="wordmark" href="../index.html">Bibliotheca <span>a library for one</span></a>
 	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="../dsa/index.html">DSA</a><a href="index.html" aria-current="page">Courses</a></nav>
 </div></header>
 
@@ -45,19 +46,19 @@
 	<figure>
 		<svg class="illus draw" viewBox="0 0 420 300" aria-labelledby="fig1">
 			<title id="fig1">A request travels from the client through middleware, the handler, the service and the store to PostgreSQL, and the response comes back up.</title>
-			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+			<g fill="none" stroke="var(--ink)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
 				<rect x="120" y="10" width="150" height="32" rx="4"/>
 				<rect x="100" y="62" width="190" height="168" rx="4"/>
 				<rect x="120" y="80" width="150" height="32" rx="4"/>
 				<rect x="120" y="128" width="150" height="32" rx="4"/>
 				<rect x="120" y="176" width="150" height="32" rx="4"/>
 				<ellipse cx="195" cy="258" rx="60" ry="10"/><path d="M135 258 L 135 284"/><path d="M255 258 L 255 284"/><path d="M135 284 C 150 296, 240 296, 255 284"/>
-				<path d="M160 42 L 160 80" stroke="#0000ee"/><path d="M155 72 L 160 80 L 165 72" stroke="#0000ee"/>
-				<path d="M160 112 L 160 128" stroke="#0000ee"/><path d="M160 160 L 160 176" stroke="#0000ee"/>
-				<path d="M160 208 L 160 248" stroke="#0000ee"/><path d="M155 240 L 160 248 L 165 240" stroke="#0000ee"/>
+				<path d="M160 42 L 160 80" stroke="var(--v-blue)"/><path d="M155 72 L 160 80 L 165 72" stroke="var(--v-blue)"/>
+				<path d="M160 112 L 160 128" stroke="var(--v-blue)"/><path d="M160 160 L 160 176" stroke="var(--v-blue)"/>
+				<path d="M160 208 L 160 248" stroke="var(--v-blue)"/><path d="M155 240 L 160 248 L 165 240" stroke="var(--v-blue)"/>
 				<path d="M230 248 L 230 42"/><path d="M225 50 L 230 42 L 235 50"/>
 			</g>
-			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif">
+			<g font-size="11" fill="var(--muted)">
 				<text x="195" y="30" text-anchor="middle">client</text>
 				<text x="195" y="100" text-anchor="middle">handler</text>
 				<text x="195" y="148" text-anchor="middle">service</text>
@@ -66,8 +67,8 @@
 				<text x="296" y="74">middleware:</text><text x="296" y="88">log, recover,</text><text x="296" y="102">auth, limit</text>
 				<text x="296" y="144">rules, no HTTP,</text><text x="296" y="158">no SQL</text>
 				<text x="296" y="192">SQL, transactions</text>
-				<text x="94" y="148" text-anchor="end" fill="#0000ee">request</text>
-				<text x="94" y="162" text-anchor="end" fill="#0000ee">+ context</text>
+				<text x="94" y="148" text-anchor="end" fill="var(--v-blue)">request</text>
+				<text x="94" y="162" text-anchor="end" fill="var(--v-blue)">+ context</text>
 				<text x="238" y="244">response</text>
 			</g>
 		</svg>

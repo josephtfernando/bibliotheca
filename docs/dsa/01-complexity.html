@@ -5,16 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Big-O, by feel — Bibliotheca</title>
 <meta name="description" content="Big-O from first principles: counting operations, how n, n log n, n² and 2ⁿ grow, the 10⁸ operations per second rule, amortised cost, and space complexity. In Go, with step-through animations.">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#ebebe9">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../assets/icon-180.png">
-<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/inhouse.css">
 <link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/mode.js"></script>
 </head>
 <body data-page="dsa/01-complexity">
 <header class="site-head"><div class="inner">
-	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<a class="wordmark" href="../index.html">Bibliotheca <span>a library for one</span></a>
 	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
 </div></header>
 
@@ -36,19 +37,19 @@
 	<figure>
 		<svg class="illus draw" viewBox="0 0 480 270" aria-labelledby="fig1">
 			<title id="fig1">Four growth curves on the same axes: n stays low, n log n a little higher, n squared bends upward, 2 to the n shoots almost straight up</title>
-			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+			<g fill="none" stroke="var(--ink)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
 				<path d="M50 236 L450 236"/><path d="M50 236 L50 20"/>
 				<path d="M444 231 L451 236 L444 241"/><path d="M45 27 L50 20 L55 27"/>
 				<path d="M50 236 C150 216 300 186 430 160"/>
-				<path d="M50 236 C150 210 290 160 430 108" stroke="#0000ee"/>
+				<path d="M50 236 C150 210 290 160 430 108" stroke="var(--v-blue)"/>
 				<path d="M50 236 C180 228 300 170 380 30"/>
-				<path d="M50 236 C120 234 170 220 196 150 C206 110 212 60 216 24" stroke="#c8102e"/>
+				<path d="M50 236 C120 234 170 220 196 150 C206 110 212 60 216 24" stroke="var(--v-red)"/>
 			</g>
-			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif">
+			<g font-size="11" fill="var(--muted)">
 				<text x="436" y="164">n</text>
-				<text x="436" y="110" fill="#0000ee">n log n</text>
+				<text x="436" y="110" fill="var(--v-blue)">n log n</text>
 				<text x="386" y="34">n²</text>
-				<text x="224" y="30" fill="#c8102e">2ⁿ</text>
+				<text x="224" y="30" fill="var(--v-red)">2ⁿ</text>
 				<text x="450" y="254" text-anchor="end">input size n →</text>
 				<text x="40" y="24" text-anchor="end">work</text>
 			</g>

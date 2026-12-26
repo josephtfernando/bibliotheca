@@ -5,16 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Greedy algorithms — Bibliotheca</title>
 <meta name="description" content="Greedy algorithms from first principles: interval scheduling, the exchange argument, where greedy fails (coin change), jump game, merging intervals and a first look at Huffman coding. In Go, with step-through animations.">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#ebebe9">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../assets/icon-180.png">
-<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/inhouse.css">
 <link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/mode.js"></script>
 </head>
 <body data-page="dsa/28-greedy">
 <header class="site-head"><div class="inner">
-	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<a class="wordmark" href="../index.html">Bibliotheca <span>a library for one</span></a>
 	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
 </div></header>
 
@@ -35,17 +36,17 @@
 	<figure>
 		<svg class="illus draw" viewBox="0 0 440 150" aria-labelledby="fig1">
 			<title id="fig1">One long meeting that starts first blocks three short ones; picking by earliest end time fits all three</title>
-			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round">
+			<g fill="none" stroke="var(--ink)" stroke-width="1.2" stroke-linecap="round">
 				<line x1="30" y1="120" x2="420" y2="120"/>
 				<line x1="30" y1="116" x2="30" y2="124"/><line x1="130" y1="116" x2="130" y2="124"/><line x1="230" y1="116" x2="230" y2="124"/><line x1="330" y1="116" x2="330" y2="124"/>
-				<line x1="30" y1="30" x2="400" y2="30" stroke="#c8102e" stroke-width="2"/><line x1="30" y1="24" x2="30" y2="36" stroke="#c8102e"/><line x1="400" y1="24" x2="400" y2="36" stroke="#c8102e"/>
-				<line x1="60" y1="75" x2="150" y2="75" stroke="#0000ee" stroke-width="2"/><line x1="60" y1="69" x2="60" y2="81" stroke="#0000ee"/><line x1="150" y1="69" x2="150" y2="81" stroke="#0000ee"/>
-				<line x1="170" y1="75" x2="260" y2="75" stroke="#0000ee" stroke-width="2"/><line x1="170" y1="69" x2="170" y2="81" stroke="#0000ee"/><line x1="260" y1="69" x2="260" y2="81" stroke="#0000ee"/>
-				<line x1="280" y1="75" x2="370" y2="75" stroke="#0000ee" stroke-width="2"/><line x1="280" y1="69" x2="280" y2="81" stroke="#0000ee"/><line x1="370" y1="69" x2="370" y2="81" stroke="#0000ee"/>
+				<line x1="30" y1="30" x2="400" y2="30" stroke="var(--v-red)" stroke-width="2"/><line x1="30" y1="24" x2="30" y2="36" stroke="var(--v-red)"/><line x1="400" y1="24" x2="400" y2="36" stroke="var(--v-red)"/>
+				<line x1="60" y1="75" x2="150" y2="75" stroke="var(--v-blue)" stroke-width="2"/><line x1="60" y1="69" x2="60" y2="81" stroke="var(--v-blue)"/><line x1="150" y1="69" x2="150" y2="81" stroke="var(--v-blue)"/>
+				<line x1="170" y1="75" x2="260" y2="75" stroke="var(--v-blue)" stroke-width="2"/><line x1="170" y1="69" x2="170" y2="81" stroke="var(--v-blue)"/><line x1="260" y1="69" x2="260" y2="81" stroke="var(--v-blue)"/>
+				<line x1="280" y1="75" x2="370" y2="75" stroke="var(--v-blue)" stroke-width="2"/><line x1="280" y1="69" x2="280" y2="81" stroke="var(--v-blue)"/><line x1="370" y1="69" x2="370" y2="81" stroke="var(--v-blue)"/>
 			</g>
-			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif" text-anchor="middle">
-				<text x="215" y="18" fill="#c8102e">starts first: 1 meeting</text>
-				<text x="215" y="62" fill="#0000ee">ends first, again and again: 3 meetings</text>
+			<g font-size="11" fill="var(--muted)" text-anchor="middle">
+				<text x="215" y="18" fill="var(--v-red)">starts first: 1 meeting</text>
+				<text x="215" y="62" fill="var(--v-blue)">ends first, again and again: 3 meetings</text>
 				<text x="30" y="138">9:00</text><text x="130" y="138">10:00</text><text x="230" y="138">11:00</text><text x="330" y="138">12:00</text>
 			</g>
 		</svg>

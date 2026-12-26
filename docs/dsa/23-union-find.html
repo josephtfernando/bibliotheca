@@ -5,16 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Union–find — Bibliotheca</title>
 <meta name="description" content="Union–find (disjoint set union) from first principles: a forest of parent pointers, path compression, union by size, components and cycle detection. In Go, with step-through animations.">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#ebebe9">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../assets/icon-180.png">
-<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/inhouse.css">
 <link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/mode.js"></script>
 </head>
 <body data-page="dsa/23-union-find">
 <header class="site-head"><div class="inner">
-	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<a class="wordmark" href="../index.html">Bibliotheca <span>a library for one</span></a>
 	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
 </div></header>
 
@@ -36,22 +37,22 @@
 	<figure>
 		<svg class="illus draw" viewBox="0 0 440 200" aria-labelledby="fig1">
 			<title id="fig1">Two trees of parent pointers. Every arrow points toward the root, which points at itself.</title>
-			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
-				<circle cx="120" cy="40" r="15" stroke="#0000ee"/>
+			<g fill="none" stroke="var(--ink)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+				<circle cx="120" cy="40" r="15" stroke="var(--v-blue)"/>
 				<circle cx="60" cy="110" r="15"/><circle cx="120" cy="110" r="15"/><circle cx="180" cy="110" r="15"/><circle cx="180" cy="175" r="15"/>
 				<line x1="70" y1="98" x2="109" y2="52"/><polyline points="100,54 109,52 108,61"/>
 				<line x1="120" y1="95" x2="120" y2="56"/><polyline points="114,63 120,56 126,63"/>
 				<line x1="170" y1="98" x2="131" y2="52"/><polyline points="132,61 131,52 140,54"/>
 				<line x1="180" y1="160" x2="180" y2="126"/><polyline points="174,133 180,126 186,133"/>
-				<path d="M131,29 C150,0 95,0 109,29" stroke="#0000ee"/><polyline points="104,22 109,29 112,21" stroke="#0000ee"/>
-				<circle cx="340" cy="40" r="15" stroke="#0000ee"/><circle cx="340" cy="110" r="15"/>
+				<path d="M131,29 C150,0 95,0 109,29" stroke="var(--v-blue)"/><polyline points="104,22 109,29 112,21" stroke="var(--v-blue)"/>
+				<circle cx="340" cy="40" r="15" stroke="var(--v-blue)"/><circle cx="340" cy="110" r="15"/>
 				<line x1="340" y1="95" x2="340" y2="56"/><polyline points="334,63 340,56 346,63"/>
-				<path d="M351,29 C370,0 315,0 329,29" stroke="#0000ee"/><polyline points="324,22 329,29 332,21" stroke="#0000ee"/>
+				<path d="M351,29 C370,0 315,0 329,29" stroke="var(--v-blue)"/><polyline points="324,22 329,29 332,21" stroke="var(--v-blue)"/>
 			</g>
-			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif" text-anchor="middle">
-				<text x="120" y="44" fill="#0000ee">0</text><text x="60" y="114">1</text><text x="120" y="114">2</text><text x="180" y="114">3</text><text x="180" y="179">4</text>
-				<text x="340" y="44" fill="#0000ee">5</text><text x="340" y="114">6</text>
-				<text x="250" y="44" fill="#0000ee">roots point at themselves</text>
+			<g font-size="11" fill="var(--muted)" text-anchor="middle">
+				<text x="120" y="44" fill="var(--v-blue)">0</text><text x="60" y="114">1</text><text x="120" y="114">2</text><text x="180" y="114">3</text><text x="180" y="179">4</text>
+				<text x="340" y="44" fill="var(--v-blue)">5</text><text x="340" y="114">6</text>
+				<text x="250" y="44" fill="var(--v-blue)">roots point at themselves</text>
 				<text x="40" y="179">set {0, 1, 2, 3, 4}</text><text x="340" y="160">set {5, 6}</text>
 			</g>
 		</svg>

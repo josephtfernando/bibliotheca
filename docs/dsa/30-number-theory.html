@@ -5,16 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Number theory — Bibliotheca</title>
 <meta name="description" content="Number theory for contests: gcd by Euclid, the sieve of Eratosthenes, factorisation in O(√n), arithmetic mod 1e9+7, fast exponentiation, modular inverses and nCr mod p. In Go, with step-through animations.">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#ebebe9">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../assets/icon-180.png">
-<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/inhouse.css">
 <link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/mode.js"></script>
 </head>
 <body data-page="dsa/30-number-theory">
 <header class="site-head"><div class="inner">
-	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<a class="wordmark" href="../index.html">Bibliotheca <span>a library for one</span></a>
 	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
 </div></header>
 
@@ -36,19 +37,19 @@
 	<figure>
 		<svg class="illus draw" viewBox="14 4 462 178" aria-labelledby="fig1">
 			<title id="fig1">A 21 by 6 rectangle cut into three 6 by 6 squares and a 3 by 6 strip, which is cut into two 3 by 3 squares: gcd(21, 6) is 3</title>
-			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round">
+			<g fill="none" stroke="var(--ink)" stroke-width="1.2" stroke-linecap="round">
 				<rect x="40" y="30" width="420" height="120"/>
 				<line x1="160" y1="30" x2="160" y2="150"/><line x1="280" y1="30" x2="280" y2="150"/><line x1="400" y1="30" x2="400" y2="150"/>
 			</g>
-			<g fill="none" stroke="#0000ee" stroke-width="1.6">
+			<g fill="none" stroke="var(--v-blue)" stroke-width="1.6">
 				<rect x="400" y="30" width="60" height="60"/><rect x="400" y="90" width="60" height="60"/>
 			</g>
-			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif" text-anchor="middle">
+			<g font-size="11" fill="var(--muted)" text-anchor="middle">
 				<text x="250" y="20">21</text><text x="28" y="94">6</text>
 				<text x="100" y="94">6 × 6</text><text x="220" y="94">6 × 6</text><text x="340" y="94">6 × 6</text>
-				<text x="430" y="64" fill="#0000ee">3</text><text x="430" y="124" fill="#0000ee">3</text>
+				<text x="430" y="64" fill="var(--v-blue)">3</text><text x="430" y="124" fill="var(--v-blue)">3</text>
 				<text x="150" y="172">21 = 3 · 6 + 3</text><text x="290" y="172">6 = 2 · 3 + 0</text>
-				<text x="420" y="172" fill="#0000ee">gcd(21, 6) = 3</text>
+				<text x="420" y="172" fill="var(--v-blue)">gcd(21, 6) = 3</text>
 			</g>
 		</svg>
 		<figcaption>Fig. 1 — Cut off the biggest squares, then repeat on what is left. The last square size is the gcd.</figcaption>

@@ -5,16 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Dynamic programming III: intervals, bitmasks, trees — Bibliotheca</title>
 <meta name="description" content="Contest DP: interval DP filled by length, bitmask DP over subsets (TSP), DP on trees from children's results, and a first look at digit DP. In Go, with step-through animations.">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#ebebe9">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../assets/icon-180.png">
-<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/inhouse.css">
 <link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/mode.js"></script>
 </head>
 <body data-page="dsa/27-dp-advanced">
 <header class="site-head"><div class="inner">
-	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<a class="wordmark" href="../index.html">Bibliotheca <span>a library for one</span></a>
 	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
 </div></header>
 
@@ -35,24 +36,24 @@
 	<figure>
 		<svg class="illus draw" viewBox="0 0 640 150" aria-labelledby="fig1">
 			<title id="fig1">Three shapes of state. An interval i to j split at k into two shorter intervals. A set of visited cities written as the bitmask 1011. A tree whose root combines answers from its children.</title>
-			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round">
+			<g fill="none" stroke="var(--ink)" stroke-width="1.2" stroke-linecap="round">
 				<line x1="20" y1="40" x2="200" y2="40"/><line x1="20" y1="33" x2="20" y2="47"/><line x1="200" y1="33" x2="200" y2="47"/>
-				<line x1="110" y1="26" x2="110" y2="54" stroke="#c8102e" stroke-dasharray="3 3"/>
-				<g stroke="#0000ee"><line x1="20" y1="76" x2="104" y2="76"/><line x1="20" y1="70" x2="20" y2="82"/><line x1="104" y1="70" x2="104" y2="82"/>
+				<line x1="110" y1="26" x2="110" y2="54" stroke="var(--v-red)" stroke-dasharray="3 3"/>
+				<g stroke="var(--v-blue)"><line x1="20" y1="76" x2="104" y2="76"/><line x1="20" y1="70" x2="20" y2="82"/><line x1="104" y1="70" x2="104" y2="82"/>
 				<line x1="116" y1="76" x2="200" y2="76"/><line x1="116" y1="70" x2="116" y2="82"/><line x1="200" y1="70" x2="200" y2="82"/></g>
-				<circle cx="270" cy="40" r="12" stroke="#0000ee"/><circle cx="370" cy="40" r="12" stroke="#0000ee"/><circle cx="270" cy="100" r="12"/><circle cx="370" cy="100" r="12" stroke="#0000ee"/>
-				<line x1="282" y1="40" x2="358" y2="40" stroke="#0000ee"/><line x1="370" y1="52" x2="370" y2="88" stroke="#0000ee"/>
+				<circle cx="270" cy="40" r="12" stroke="var(--v-blue)"/><circle cx="370" cy="40" r="12" stroke="var(--v-blue)"/><circle cx="270" cy="100" r="12"/><circle cx="370" cy="100" r="12" stroke="var(--v-blue)"/>
+				<line x1="282" y1="40" x2="358" y2="40" stroke="var(--v-blue)"/><line x1="370" y1="52" x2="370" y2="88" stroke="var(--v-blue)"/>
 				<circle cx="530" cy="30" r="12"/><circle cx="470" cy="95" r="12"/><circle cx="530" cy="95" r="12"/><circle cx="590" cy="95" r="12"/>
 				<line x1="478" y1="86" x2="522" y2="39"/><line x1="530" y1="83" x2="530" y2="42"/><line x1="582" y1="86" x2="538" y2="39"/>
-				<path d="M606 90 C 622 60, 600 34, 548 28" stroke="#c8102e"/><polyline points="555,23 548,28 555,33" stroke="#c8102e"/>
+				<path d="M606 90 C 622 60, 600 34, 548 28" stroke="var(--v-red)"/><polyline points="555,23 548,28 555,33" stroke="var(--v-red)"/>
 			</g>
-			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif" text-anchor="middle">
-				<text x="20" y="22">i</text><text x="200" y="22">j</text><text x="110" y="20" fill="#c8102e">k</text>
-				<text x="62" y="98" fill="#0000ee">dp[i][k]</text><text x="158" y="98" fill="#0000ee">dp[k+1][j]</text>
+			<g font-size="11" fill="var(--muted)" text-anchor="middle">
+				<text x="20" y="22">i</text><text x="200" y="22">j</text><text x="110" y="20" fill="var(--v-red)">k</text>
+				<text x="62" y="98" fill="var(--v-blue)">dp[i][k]</text><text x="158" y="98" fill="var(--v-blue)">dp[k+1][j]</text>
 				<text x="270" y="44">0</text><text x="370" y="44">1</text><text x="270" y="104">2</text><text x="370" y="104">3</text>
 				<text x="530" y="34">v</text>
 				<text x="110" y="140">an interval, split at k</text>
-				<text x="320" y="140" fill="#0000ee">a set: mask = 1011</text>
+				<text x="320" y="140" fill="var(--v-blue)">a set: mask = 1011</text>
 				<text x="530" y="140">a subtree: children first</text>
 			</g>
 		</svg>

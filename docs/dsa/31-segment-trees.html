@@ -5,16 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Fenwick &amp; segment trees — Bibliotheca</title>
 <meta name="description" content="Range queries with point updates in O(log n): the segment tree as a tree over ranges, the Fenwick tree and its lowbit jumps, and lazy propagation. In Go, with step-through animations.">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#ebebe9">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../assets/icon-180.png">
-<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/inhouse.css">
 <link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/mode.js"></script>
 </head>
 <body data-page="dsa/31-segment-trees">
 <header class="site-head"><div class="inner">
-	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<a class="wordmark" href="../index.html">Bibliotheca <span>a library for one</span></a>
 	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
 </div></header>
 
@@ -37,7 +38,7 @@
 	<figure>
 		<svg class="illus draw" viewBox="40 14 500 186" aria-labelledby="fig1">
 			<title id="fig1">Blocks over eight cells: the whole, two halves, four quarters. The range 2 to 6 is covered by the quarters [2,3] and [4,5] and the single cell 6.</title>
-			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round">
+			<g fill="none" stroke="var(--ink)" stroke-width="1.2" stroke-linecap="round">
 				<line x1="123" y1="30" x2="517" y2="30"/><line x1="123" y1="25" x2="123" y2="35"/><line x1="517" y1="25" x2="517" y2="35"/>
 				<line x1="123" y1="60" x2="317" y2="60"/><line x1="123" y1="55" x2="123" y2="65"/><line x1="317" y1="55" x2="317" y2="65"/>
 				<line x1="323" y1="60" x2="517" y2="60"/><line x1="323" y1="55" x2="323" y2="65"/><line x1="517" y1="55" x2="517" y2="65"/>
@@ -48,17 +49,17 @@
 				<rect x="323" y="110" width="44" height="30" rx="3"/><rect x="373" y="110" width="44" height="30" rx="3"/>
 				<rect x="473" y="110" width="44" height="30" rx="3"/>
 			</g>
-			<g fill="none" stroke="#0000ee" stroke-width="1.8" stroke-linecap="round">
+			<g fill="none" stroke="var(--v-blue)" stroke-width="1.8" stroke-linecap="round">
 				<line x1="223" y1="90" x2="317" y2="90"/><line x1="223" y1="85" x2="223" y2="95"/><line x1="317" y1="85" x2="317" y2="95"/>
 				<line x1="323" y1="90" x2="417" y2="90"/><line x1="323" y1="85" x2="323" y2="95"/><line x1="417" y1="85" x2="417" y2="95"/>
 				<rect x="423" y="110" width="44" height="30" rx="3"/>
 				<line x1="223" y1="172" x2="467" y2="172"/><line x1="223" y1="166" x2="223" y2="178"/><line x1="467" y1="166" x2="467" y2="178"/>
 			</g>
-			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif" text-anchor="middle">
+			<g font-size="11" fill="var(--muted)" text-anchor="middle">
 				<text x="85" y="34">whole</text><text x="85" y="64">halves</text><text x="85" y="94">quarters</text><text x="85" y="129">cells</text>
 				<text x="145" y="155">0</text><text x="195" y="155">1</text><text x="245" y="155">2</text><text x="295" y="155">3</text>
 				<text x="345" y="155">4</text><text x="395" y="155">5</text><text x="445" y="155">6</text><text x="495" y="155">7</text>
-				<text x="345" y="192" fill="#0000ee">a[2..6] = 3 stored blocks</text>
+				<text x="345" y="192" fill="var(--v-blue)">a[2..6] = 3 stored blocks</text>
 			</g>
 		</svg>
 		<figcaption>Fig. 1 — Blocks over eight cells. The range 2…6 is exactly three stored blocks. Changing cell 4 changes one block per level: four in all.</figcaption>

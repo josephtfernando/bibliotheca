@@ -5,27 +5,28 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bibliotheca — a library for one</title>
 <meta name="description" content="A self-made curriculum: data structures and algorithms, Go, backend and distributed systems, ML, LLMs and agents — written, drawn and practised by hand.">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#ebebe9">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
-<link rel="preload" href="assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/css/inhouse.css">
 <link rel="stylesheet" href="assets/css/site.css">
+<script src="assets/js/mode.js"></script>
 <style>
-	.home-hero { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 3rem; align-items: end; padding-bottom: 2.4rem; border-bottom: 1px solid var(--ink); }
-	.home-hero h1 { font-size: clamp(3rem, 10vw, 6.2rem); font-weight: 300; letter-spacing: -0.045em; line-height: 0.95; }
-	.home-hero h1 em { font-weight: 300; }
-	.today { font-size: 1.05rem; margin: 2rem 0 0; max-width: var(--measure); }
-	.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 3rem; }
-	.rules { list-style: none; padding: 0; counter-reset: r; }
-	.rules li { counter-increment: r; display: grid; grid-template-columns: 2rem 1fr; padding: 0.7rem 0; border-bottom: 1px solid var(--rule); margin: 0; }
-	.rules li::before { content: counter(r, upper-roman) '.'; font-family: var(--sans); font-size: 0.78rem; color: var(--muted); padding-top: 0.2rem; }
-	@media (max-width: 52rem) { .home-hero, .cols { grid-template-columns: 1fr; gap: 1.5rem; } .home-hero svg { max-width: 22rem; } }
+	.home-hero { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 3rem; align-items: end; }
+	.home-hero h1 { font-size: clamp(3.25rem, 11vw, 6.5rem); line-height: 0.95; }
+	.home-hero h1 em { margin-left: 0.06em; }
+	.today { margin: 2rem 0 0; max-width: var(--measure); }
+	.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 1.75rem; }
+	.rules { counter-reset: r; }
+	.rules li { counter-increment: r; }
+	.rules li::before { content: counter(r); width: 1rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+	@media (max-width: 52rem) { .home-hero, .cols { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; } .cols { gap: 0; } .home-hero svg { max-width: 22rem; } }
 </style>
 </head>
 <body data-page="index">
 <header class="site-head"><div class="inner">
-	<a class="wordmark" href="index.html">Bibliotheca <span>— a library for one</span></a>
+	<a class="wordmark" href="index.html">Bibliotheca <span>a library for one</span></a>
 	<nav aria-label="Primary"><a href="index.html" aria-current="page">Library</a><a href="plan.html">The plan</a><a href="dsa/index.html">DSA</a><a href="courses/index.html">Courses</a></nav>
 </div></header>
 
@@ -37,7 +38,7 @@
 			<p class="dek">Everything I need to become a serious engineer — written down, drawn out, and practised by hand. No copy-along. No autopilot.</p>
 		</header>
 		<svg class="illus draw" viewBox="0 0 360 230" aria-hidden="true">
-			<g fill="none" stroke="#141414" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round">
+			<g fill="none" stroke="var(--ink)" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round">
 				<line x1="10" y1="212" x2="350" y2="212"/>
 				<rect x="28" y="70" width="30" height="142"/><line x1="34" y1="90" x2="52" y2="90"/><line x1="34" y1="96" x2="52" y2="96"/>
 				<rect x="58" y="52" width="38" height="160"/><line x1="66" y1="76" x2="88" y2="76"/><line x1="66" y1="190" x2="88" y2="190"/>
@@ -48,7 +49,7 @@
 				<rect x="236" y="80" width="30" height="134" transform="rotate(16 251 212)"/>
 				<path d="M286 212 L286 150 Q306 140 326 150 L326 212"/><path d="M306 145 L306 212"/>
 			</g>
-			<g stroke="#0000ee" stroke-width="1.6" fill="none"><rect x="122" y="40" width="44" height="172"/></g>
+			<g stroke="var(--v-blue)" stroke-width="1.6" fill="none"><rect x="122" y="40" width="44" height="172"/></g>
 		</svg>
 	</section>
 
@@ -86,7 +87,7 @@
 	</div>
 </main>
 
-<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><span>Set in Timeless Serif &amp; Timeless Sans</span></div></footer>
+<footer class="site-foot"><div class="inner"><span>Bibliotheca · a library for one</span><a href="#top">Back to top ↑</a></div></footer>
 
 <script src="assets/js/site.js"></script>
 <script src="assets/js/plan.js"></script>

@@ -5,16 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Binary search trees — Bibliotheca</title>
 <meta name="description" content="Binary search trees from first principles: the BST property, search, insert and all three cases of delete, sorted in-order output, validating with bounds, and why balanced trees rotate. In Go, with step-through animations.">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#ebebe9">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../assets/icon-180.png">
-<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/inhouse.css">
 <link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/mode.js"></script>
 </head>
 <body data-page="dsa/17-bst">
 <header class="site-head"><div class="inner">
-	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<a class="wordmark" href="../index.html">Bibliotheca <span>a library for one</span></a>
 	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
 </div></header>
 
@@ -36,23 +37,23 @@
 	<figure>
 		<svg class="illus draw" viewBox="0 0 640 220" aria-labelledby="fig1">
 			<title id="fig1">A binary search tree above a number line; each node drops straight down onto its place in sorted order</title>
-			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round">
+			<g fill="none" stroke="var(--ink)" stroke-width="1.2" stroke-linecap="round">
 				<line x1="312" y1="36" x2="184" y2="86"/><line x1="328" y1="36" x2="456" y2="86"/>
 				<line x1="168" y1="104" x2="112" y2="138"/><line x1="184" y1="104" x2="240" y2="138"/>
 				<line x1="456" y1="104" x2="400" y2="138"/><line x1="472" y1="104" x2="528" y2="138"/>
 				<circle cx="320" cy="28" r="12"/><circle cx="176" cy="95" r="12"/><circle cx="464" cy="95" r="12"/>
 				<circle cx="104" cy="147" r="12"/><circle cx="248" cy="147" r="12"/><circle cx="392" cy="147" r="12"/><circle cx="536" cy="147" r="12"/>
 				<line x1="60" y1="200" x2="580" y2="200"/>
-				<g stroke="#e7e5df">
+				<g stroke="var(--rule)">
 					<line x1="104" y1="160" x2="104" y2="194"/><line x1="176" y1="108" x2="176" y2="194"/><line x1="248" y1="160" x2="248" y2="194"/>
 					<line x1="320" y1="41" x2="320" y2="194"/><line x1="392" y1="160" x2="392" y2="194"/><line x1="464" y1="108" x2="464" y2="194"/><line x1="536" y1="160" x2="536" y2="194"/>
 				</g>
-				<g stroke="#0000ee"><circle cx="104" cy="200" r="2.5"/><circle cx="176" cy="200" r="2.5"/><circle cx="248" cy="200" r="2.5"/><circle cx="320" cy="200" r="2.5"/><circle cx="392" cy="200" r="2.5"/><circle cx="464" cy="200" r="2.5"/><circle cx="536" cy="200" r="2.5"/></g>
+				<g stroke="var(--v-blue)"><circle cx="104" cy="200" r="2.5"/><circle cx="176" cy="200" r="2.5"/><circle cx="248" cy="200" r="2.5"/><circle cx="320" cy="200" r="2.5"/><circle cx="392" cy="200" r="2.5"/><circle cx="464" cy="200" r="2.5"/><circle cx="536" cy="200" r="2.5"/></g>
 			</g>
-			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif" text-anchor="middle">
+			<g font-size="11" fill="var(--muted)" text-anchor="middle">
 				<text x="320" y="32">40</text><text x="176" y="99">20</text><text x="464" y="99">60</text>
 				<text x="104" y="151">10</text><text x="248" y="151">30</text><text x="392" y="151">50</text><text x="536" y="151">70</text>
-				<text x="400" y="214" fill="#0000ee">sorted order, left to right</text>
+				<text x="400" y="214" fill="var(--v-blue)">sorted order, left to right</text>
 				<text x="232" y="56">smaller</text><text x="408" y="56">larger</text>
 			</g>
 		</svg>

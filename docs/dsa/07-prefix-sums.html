@@ -5,16 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Prefix sums &amp; difference arrays — Bibliotheca</title>
 <meta name="description" content="Prefix sums from first principles: range sums in O(1), 2D prefix sums, counting subarrays with a hash map, and difference arrays for range updates. In Go, with step-through animations.">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#ebebe9">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../assets/icon-180.png">
-<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/inhouse.css">
 <link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/mode.js"></script>
 </head>
 <body data-page="dsa/07-prefix-sums">
 <header class="site-head"><div class="inner">
-	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<a class="wordmark" href="../index.html">Bibliotheca <span>a library for one</span></a>
 	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
 </div></header>
 
@@ -36,19 +37,19 @@
 	<figure>
 		<svg class="illus draw" viewBox="0 0 460 178" aria-labelledby="fig1">
 			<title id="fig1">The sum of a[2..5] is the running total after six elements minus the running total after two</title>
-			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+			<g fill="none" stroke="var(--ink)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
 				<rect x="60" y="18" width="50" height="36" rx="3"/><rect x="116" y="18" width="50" height="36" rx="3"/><rect x="172" y="18" width="50" height="36" rx="3"/>
 				<rect x="228" y="18" width="50" height="36" rx="3"/><rect x="284" y="18" width="50" height="36" rx="3"/><rect x="340" y="18" width="50" height="36" rx="3"/>
 				<path d="M60 78 L390 78"/><path d="M60 72 L60 84"/><path d="M390 72 L390 84"/>
-				<path d="M60 104 L166 104" stroke="#c8102e"/><path d="M60 98 L60 110" stroke="#c8102e"/><path d="M166 98 L166 110" stroke="#c8102e"/>
-				<path d="M172 124 L172 130 L390 130 L390 124" stroke="#0000ee"/>
+				<path d="M60 104 L166 104" stroke="var(--v-red)"/><path d="M60 98 L60 110" stroke="var(--v-red)"/><path d="M166 98 L166 110" stroke="var(--v-red)"/>
+				<path d="M172 124 L172 130 L390 130 L390 124" stroke="var(--v-blue)"/>
 			</g>
-			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif">
+			<g font-size="11" fill="var(--muted)">
 				<text x="85" y="40" text-anchor="middle">a[0]</text><text x="141" y="40" text-anchor="middle">a[1]</text><text x="197" y="40" text-anchor="middle">a[2]</text>
 				<text x="253" y="40" text-anchor="middle">a[3]</text><text x="309" y="40" text-anchor="middle">a[4]</text><text x="365" y="40" text-anchor="middle">a[5]</text>
 				<text x="52" y="82" text-anchor="end">p[6]</text><text x="398" y="82">total of six</text>
-				<text x="52" y="108" text-anchor="end" fill="#c8102e">p[2]</text><text x="174" y="108" fill="#c8102e">total of two</text>
-				<text x="281" y="150" text-anchor="middle" fill="#0000ee">a[2] + … + a[5] = p[6] − p[2]</text>
+				<text x="52" y="108" text-anchor="end" fill="var(--v-red)">p[2]</text><text x="174" y="108" fill="var(--v-red)">total of two</text>
+				<text x="281" y="150" text-anchor="middle" fill="var(--v-blue)">a[2] + … + a[5] = p[6] − p[2]</text>
 			</g>
 		</svg>
 		<figcaption>Fig. 1 — The long total minus the short total leaves exactly the stretch you asked about.</figcaption>

@@ -5,16 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Hash maps &amp; sets — Bibliotheca</title>
 <meta name="description" content="Hash maps from first principles: hash functions and buckets, collisions and chaining, load factor and resizing, Go map semantics, the counting and two-sum patterns, and the worst case. With step-through animations.">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#ebebe9">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../assets/icon-180.png">
-<link rel="preload" href="../assets/fonts/TimelessSerifVF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/inhouse.css">
 <link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/mode.js"></script>
 </head>
 <body data-page="dsa/04-hashing">
 <header class="site-head"><div class="inner">
-	<a class="wordmark" href="../index.html">Bibliotheca <span>— a library for one</span></a>
+	<a class="wordmark" href="../index.html">Bibliotheca <span>a library for one</span></a>
 	<nav aria-label="Primary"><a href="../index.html">Library</a><a href="../plan.html">The plan</a><a href="index.html" aria-current="page">DSA</a><a href="../courses/index.html">Courses</a></nav>
 </div></header>
 
@@ -36,26 +37,26 @@
 	<figure>
 		<svg class="illus draw" viewBox="0 0 480 230" aria-labelledby="fig1">
 			<title id="fig1">Three keys go through a hash function into four buckets; cat and bee both land in bucket 2 and form a chain</title>
-			<g fill="none" stroke="#141414" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+			<g fill="none" stroke="var(--ink)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
 				<path d="M150 70 L230 70 L230 160 L150 160 Z"/>
 				<path d="M78 46 C110 50 130 70 148 92"/><path d="M137 87 L149 93 L143 81"/>
 				<path d="M78 116 L146 116"/><path d="M136 110 L148 116 L136 122"/>
 				<path d="M78 186 C110 182 130 160 148 140"/><path d="M137 145 L149 139 L143 151"/>
 				<path d="M300 30 L340 30 L340 200 L300 200 Z"/>
 				<path d="M300 72 L340 72"/><path d="M300 115 L340 115"/><path d="M300 157 L340 157"/>
-				<path d="M232 100 C260 100 270 60 296 52" stroke="#0000ee"/><path d="M285 50 L297 52 L288 60" stroke="#0000ee"/>
-				<path d="M232 116 C262 120 272 132 296 135" stroke="#c8102e"/><path d="M285 130 L297 135 L286 141" stroke="#c8102e"/>
-				<path d="M232 130 C258 140 270 134 296 137" stroke="#c8102e"/>
+				<path d="M232 100 C260 100 270 60 296 52" stroke="var(--v-blue)"/><path d="M285 50 L297 52 L288 60" stroke="var(--v-blue)"/>
+				<path d="M232 116 C262 120 272 132 296 135" stroke="var(--v-red)"/><path d="M285 130 L297 135 L286 141" stroke="var(--v-red)"/>
+				<path d="M232 130 C258 140 270 134 296 137" stroke="var(--v-red)"/>
 				<path d="M360 125 L400 125 L400 147 L360 147 Z"/><path d="M420 125 L460 125 L460 147 L420 147 Z"/>
-				<path d="M340 136 L358 136" stroke="#c8102e"/><path d="M400 136 L418 136" stroke="#c8102e"/>
+				<path d="M340 136 L358 136" stroke="var(--v-red)"/><path d="M400 136 L418 136" stroke="var(--v-red)"/>
 			</g>
-			<g font-size="11" fill="#757575" font-family="Timeless Sans, sans-serif" text-anchor="middle">
-				<text x="56" y="50" fill="#141414">dog</text><text x="56" y="120" fill="#141414">cat</text><text x="56" y="190" fill="#141414">bee</text>
-				<text x="190" y="112" fill="#141414">hash(k)</text><text x="190" y="128">mod 4</text>
+			<g font-size="11" fill="var(--muted)" text-anchor="middle">
+				<text x="56" y="50" fill="var(--ink)">dog</text><text x="56" y="120" fill="var(--ink)">cat</text><text x="56" y="190" fill="var(--ink)">bee</text>
+				<text x="190" y="112" fill="var(--ink)">hash(k)</text><text x="190" y="128">mod 4</text>
 				<text x="290" y="54" text-anchor="end">0</text><text x="290" y="97" text-anchor="end">1</text><text x="290" y="140" text-anchor="end">2</text><text x="290" y="182" text-anchor="end">3</text>
 				<text x="320" y="225">buckets</text>
-				<text x="380" y="140" fill="#141414">cat</text><text x="440" y="140" fill="#141414">bee</text>
-				<text x="410" y="172" fill="#c8102e">collision: a chain</text>
+				<text x="380" y="140" fill="var(--ink)">cat</text><text x="440" y="140" fill="var(--ink)">bee</text>
+				<text x="410" y="172" fill="var(--v-red)">collision: a chain</text>
 			</g>
 		</svg>
 		<figcaption>Fig. 1 — Hash, then index. Finding a key means one hash, one jump, and a walk along a short chain.</figcaption>
