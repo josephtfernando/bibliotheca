@@ -17,7 +17,7 @@ self.addEventListener('activate', (e) => {
 	e.waitUntil(
 		(async () => {
 			const { version } = await (await fetch(LIST, { cache: 'no-store' })).json().catch(() => ({}));
-			if (version) for (const k of await caches.keys()) if (k !== 'bib-' + version) await caches.delete(k);
+			if (version) for (const k of await caches.keys()) if (k.startsWith('bib-') && k !== 'bib-' + version) await caches.delete(k);
 			await self.clients.claim();
 		})()
 	);
@@ -34,7 +34,7 @@ self.addEventListener('fetch', (e) => {
 			const fresh = fetch(e.request)
 				.then(async (res) => {
 					if (res.ok) {
-						const names = await caches.keys();
+						const names = (await caches.keys()).filter((k) => k.startsWith('bib-'));
 						if (names.length) (await caches.open(names[names.length - 1])).put(e.request, res.clone());
 					}
 					return res;
